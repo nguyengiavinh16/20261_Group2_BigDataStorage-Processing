@@ -74,8 +74,14 @@ def bronze_uri(cfg: dict, *parts: str) -> str:
 
 
 def get_spark(app_name: str, cfg: dict):
+    import os
+    import sys
+
     from pyspark.sql import SparkSession
 
+    # Python workers (mapInPandas) default to `python3`, which on a Windows host is not the venv (or not
+    # Python at all); use the driver's interpreter unless the image/operator already set one.
+    os.environ.setdefault("PYSPARK_PYTHON", sys.executable)
     builder = SparkSession.builder.appName(app_name)
     for key, value in spark_conf(cfg).items():
         builder = builder.config(key, value)

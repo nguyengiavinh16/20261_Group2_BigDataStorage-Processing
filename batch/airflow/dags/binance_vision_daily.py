@@ -1,10 +1,12 @@
-"""Daily: download data.binance.vision trades for the watchlist → Bronze (BAT-03; Silver step = BAT-04).
+"""Daily: data.binance.vision trades for the watchlist → Bronze (BAT-03) → silver.trades (BAT-04).
 
-Logic lives in cg_batch.bronze (unit-tested); this file only wires Airflow tasks.
-- idempotent: re-running a date never duplicates (same sha256 in Bronze → skipped),
+Logic lives in cg_batch.bronze / cg_batch.jobs (unit-tested); this file only wires Airflow tasks.
+- idempotent: re-running a date never duplicates (same sha256 in Bronze → skipped; Silver MERGE on event_id),
 - incremental: only missing days are downloaded, verified against binance.vision .CHECKSUM,
 - bounded: config data_budget (max_symbols, max_days_history) unless allow_over_budget is set,
-- heavy work runs in Spark (BAT-04 SparkApplication), not in the Airflow worker.
+- non-USD pairs (pump pairs are SYM/BTC) also fetch <QUOTE>USDT 1m klines → silver.minute_price → USD notional,
+- heavy work runs in Spark: silver_trades submits the SparkApplication cg_batch.jobs.bronze_to_silver_trades
+  and waits for it (needs batch/k8s/airflow-spark-submit.rbac.yaml).
 
 Manual runs (Trigger DAG w/ config), e.g. the evaluation shortlist or a backfill:
     {"pump_ids": ["GTO-BTC:binance:1604419200000000"], "allow_over_budget": true}
@@ -60,7 +62,7 @@ def binance_vision_daily():
 
     @task(max_active_tis_per_dagrun=4)
     def download_to_bronze(item: dict) -> dict:
-        """Stream zip → s3://<bucket>/bronze/binance_vision/spot/trades/<SYMBOL>/<date>.zip, verify .CHECKSUM."""
+        """Stream zip → s3://<bucket>/bronze/binance_vision/spot/<dataset>/<SYMBOL>/<date>.zip, verify .CHECKSUM."""
         from cg_batch.bronze import BronzeItem, transfer
         from cg_batch.storage import s3_client
         from cryptoguard_common.config import load_config
@@ -81,8 +83,30 @@ def binance_vision_daily():
             )
         return summary
 
-    # BAT-04 appends: submit the SparkApplication cg_batch.jobs.bronze_to_silver_trades for the planned days.
-    summarize(download_to_bronze.expand(item=plan()))
+    @task
+    def silver_trades(results: list[dict], run_id: str | None = None) -> None:
+        """Run cg_batch.jobs.bronze_to_silver_trades as a SparkApplication for this run's days; wait for it."""
+        import os
+
+        from airflow.exceptions import AirflowSkipException
+
+        from cg_batch import spark_k8s
+        from cg_batch.bronze import silver_args
+
+        args = silver_args(list(results))
+        if not args:
+            raise AirflowSkipException("no trade files in Bronze for this run")
+        job = "bronze_to_silver_trades"
+        manifest = spark_k8s.spark_application(
+            name=spark_k8s.app_name(job, run_id or ""),
+            job=job,
+            args=args,
+            env=spark_k8s.job_env(os.environ),
+        )
+        spark_k8s.submit_and_wait(manifest)
+
+    results = download_to_bronze.expand(item=plan())
+    summarize(results) >> silver_trades(results)
 
 
 binance_vision_daily()

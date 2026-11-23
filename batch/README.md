@@ -104,3 +104,36 @@ kubectl -n cg-batch exec airflow-scheduler-0 -c scheduler -- airflow dags unpaus
 kubectl -n cg-batch exec airflow-scheduler-0 -c scheduler -- airflow dags trigger binance_vision_daily \
   --conf '{"pump_ids": ["GTO-BTC:binance:1604419200000000"], "allow_over_budget": true}'
 ```
+
+### Bronze → Silver trades (BAT-04)
+
+`jobs/bronze_to_silver_trades.py` takes `--date` (repeatable) and optional `--symbol`; the DAG task
+`silver_trades` submits it as a SparkApplication (`cg_batch.spark_k8s`) with the days and symbols of the trade
+files the run has in Bronze, and waits for it. Per run:
+
+1. `klines_1m` files of those days → `silver.minute_price` (MERGE on asset + minute). The Bronze step fetches
+   `<QUOTE>USDT` 1-minute klines for every non-USD pair (all pump pairs are `SYM/BTC`), ~74 KB per day.
+2. Trades files (+ the Kafka archive `bronze/kafka/canonical.trades.v1/dt=<day>/` once ING-08 writes it) →
+   `cg_batch.silver` in `mapInPandas` → dedup on `event_id` → `MERGE INTO silver.trades`. `quote_qty_usd` =
+   `quote_qty` × the quote's USD price of the same minute; a row stored before its price existed gets it
+   filled in on the next run, nothing else is ever updated.
+3. One JSON log line `silver trades merged` with per-day/source counts (`records_in`, `records_valid`,
+   `rejected` by reason, `usd_missing`), `duplicates_in_batch`, `already_in_silver`, `inserted`.
+
+```bash
+# host (Spark local mode; .env as for BAT-02)
+PYTHONPATH=batch/src python -m cg_batch.jobs.bronze_to_silver_trades --date 2020-11-03 --symbol GTOBTC
+# cluster, once: Airflow may create SparkApplications in cg-batch
+kubectl apply -f batch/k8s/airflow-spark-submit.rbac.yaml
+make image-batch image-airflow
+kubectl -n cg-batch rollout restart statefulset/airflow-scheduler deployment/airflow-webserver
+# a full run without unpausing the DAG (a paused DAG does not download anything on its own)
+kubectl -n cg-batch exec airflow-scheduler-0 -c scheduler -- airflow dags test binance_vision_daily 2026-11-23 \
+  -c '{"pump_ids": ["GTO-BTC:binance:1604419200000000"], "allow_over_budget": true}'
+kubectl -n cg-batch get sparkapplication
+```
+
+Verified (2026-11-23, GTO-BTC pump, 8 days): host run inserted 5,132 trades (no klines yet → all
+`usd_missing`); the DAG run then uploaded the 8 BTCUSDT klines files (588,813 bytes), skipped the 8 trades
+files, merged 11,520 BTC minute prices and re-merged the trades: 0 inserted, 5,132 already in Silver,
+`quote_qty_usd` filled for all of them (GTO ≈ $0.0055; pump day $164k vs $12k–$72k on baseline days).

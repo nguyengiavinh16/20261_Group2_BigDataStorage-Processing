@@ -7,11 +7,32 @@ Measured in BAT-01: 2026 files carry 16-digit `time` values (µs), see docs/sour
 from datetime import date
 
 BASE_URL = "https://data.binance.vision/data/spot/daily/trades"
+KLINES_URL = "https://data.binance.vision/data/spot/daily/klines"
+# Binance kline/candlestick fields (spot REST docs, same order in the daily CSV files, no header).
+KLINE_COLUMNS = (
+    "open_time",
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume",
+    "close_time",
+    "quote_volume",
+    "trades",
+    "taker_buy_base",
+    "taker_buy_quote",
+    "ignore",
+)
 
 
 def daily_trades_url(native_symbol: str, day: date | str) -> str:
     d = day.isoformat() if isinstance(day, date) else day
     return f"{BASE_URL}/{native_symbol}/{native_symbol}-trades-{d}.zip"
+
+
+def daily_klines_url(native_symbol: str, day: date | str, interval: str = "1m") -> str:
+    d = day.isoformat() if isinstance(day, date) else day
+    return f"{KLINES_URL}/{native_symbol}/{interval}/{native_symbol}-{interval}-{d}.zip"
 
 
 def checksum_url(file_url: str) -> str:

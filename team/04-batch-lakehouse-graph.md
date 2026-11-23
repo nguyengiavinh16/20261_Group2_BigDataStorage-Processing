@@ -83,8 +83,9 @@ Bronze trên MinIO (local) hoặc GCS (cloud), luôn truy cập qua S3 API (`cg_
   - *Cần R1 xử lý (INF-05/INF-10):* (1) image `minio/minio:RELEASE.2025-04-22…` đã bị gỡ khỏi Docker Hub và quay.io; local tạm dùng `cgr.dev/chainguard/minio:latest` (chỉ đổi image). (2) `up-local.sh` đang cài chart Airflow mới nhất (1.22.0, tức Airflow 3.2.2), không khớp với image 2.10.5, nên cần `--version 1.16.0`. (3) Nếu helm chạy với `--wait` thì phải đặt `migrateDatabaseJob/createUserJob.useHelmHooks=false`, nếu không sẽ kẹt mãi.
 
 ### P2: Silver, Gold, nhãn
-- [ ] **BAT-04** Job `bronze_to_silver_trades` (binance.vision + Bronze Kafka canonical), MERGE theo `event_id`, đếm chất lượng.
-- [ ] **BAT-05** `minute_price`, `gold.symbol_features_1m` (applyInPandas với hàm chung), `gold.symbol_baseline` + export Redis. Parity test với R3.
+- [x] **BAT-04** Job `bronze_to_silver_trades` (binance.vision + Bronze Kafka canonical), MERGE theo `event_id`, đếm chất lượng.
+  - *Kết quả (2026-11-23, branch `thai`):* job chạy được trên host và dưới dạng SparkApplication do DAG `binance_vision_daily` submit (task `silver_trades`, cần `batch/k8s/airflow-spark-submit.rbac.yaml`). Vụ GTO-BTC (8 ngày): 5.132 trade vào `silver.trades`, chạy lại thì 0 dòng mới, không trùng `event_id`. Cặp BTC được quy sang USD bằng klines 1m `BTCUSDT` (Bronze `klines_1m`, khoảng 74 KB/ngày) nạp vào `silver.minute_price` ngay trong job này (phần `minute_price` từ klines của BAT-05 coi như xong); trade lưu trước khi có giá sẽ được điền `quote_qty_usd` ở lần chạy sau. Ngày pump có volume $164k so với $12k–72k ở các ngày baseline, nên rủi ro "`volume_z` luôn null" ở BAT-01 đã có lời giải phía batch; phía stream (R3) vẫn cần quyết. Đếm chất lượng theo ngày và nguồn (`records_in`, `records_valid`, `rejected` theo lý do, `usd_missing`) được ghi log; bảng `gold.data_quality_daily` thuộc BAT-14. Nhánh đọc Kafka archive (`canonical.trades.v1`, jsonl.gz, kiểm schema) đã có và có unit test, nhưng chưa chạy thật vì ING-08 chưa ghi dữ liệu.
+- [ ] **BAT-05** `minute_price` (từ klines: xong trong BAT-04), `gold.symbol_features_1m` (applyInPandas với hàm chung), `gold.symbol_baseline` + export Redis. Parity test với R3.
 - [ ] **BAT-06** Labels: OFAC, darklist, pump dataset → `silver.labels`; `gold.pump_cases` (kèm kiểm tra `has_trade_data`).
 
 ### P3: On-chain và graph
