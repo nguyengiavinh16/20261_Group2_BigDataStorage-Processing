@@ -27,9 +27,16 @@ def spark_conf(cfg: dict) -> dict[str, str]:
         conf["spark.jars.packages"] = ",".join(PACKAGES)
     # Windows host without winutils.exe: packages go through SparkContext.addFile → chmod → winutils and
     # fail. In local mode the driver JVM runs the tasks, so putting the (already resolved) jars on its
-    # classpath is enough, e.g. CG_SPARK__DRIVER_EXTRA_CLASSPATH=C:/Users/<you>/.ivy2/jars/*
+    # classpath is enough, e.g. CG_SPARK__DRIVER_EXTRA_CLASSPATH=D:/DevCache/ivy2/jars/*
     if sp.get("driver_extra_classpath"):
         conf["spark.driver.extraClassPath"] = str(sp["driver_extra_classpath"])
+    # Host runs: keep downloaded jars and scratch files off a small system drive (default ~/.ivy2, %TEMP%).
+    if sp.get("ivy_dir"):
+        conf["spark.jars.ivy"] = str(sp["ivy_dir"])
+    java_opts = "-Duser.timezone=UTC"
+    if sp.get("local_dir"):
+        conf["spark.local.dir"] = str(sp["local_dir"])
+        java_opts += f" -Djava.io.tmpdir={sp['local_dir']}"
     # Only effective for host runs (local mode); SparkApplication sets driver memory in its spec.
     if sp.get("driver_memory"):
         conf["spark.driver.memory"] = str(sp["driver_memory"])
@@ -38,8 +45,8 @@ def spark_conf(cfg: dict) -> dict[str, str]:
         "spark.sql.session.timeZone": "UTC",
         # JVM default zone leaks into the Postgres JDBC handshake; Windows maps Vietnam to the legacy
         # "Asia/Saigon", which postgres:16 rejects (seen in BAT-02). Everything is UTC anyway (ADR-0004).
-        "spark.driver.extraJavaOptions": "-Duser.timezone=UTC",
-        "spark.executor.extraJavaOptions": "-Duser.timezone=UTC",
+        "spark.driver.extraJavaOptions": java_opts,
+        "spark.executor.extraJavaOptions": java_opts,
         cat: "org.apache.iceberg.spark.SparkCatalog",
         f"{cat}.catalog-impl": "org.apache.iceberg.jdbc.JdbcCatalog",
         f"{cat}.uri": f"jdbc:postgresql://{pg['host']}:{pg['port']}/{ice['jdbc_db']}",

@@ -82,6 +82,10 @@ CG_SPARK__JARS_PACKAGES=false
 CG_SPARK__DRIVER_EXTRA_CLASSPATH=C:/Users/<you>/.ivy2/jars/*
 ```
 
+Small system drive: `CG_SPARK__IVY_DIR` (where Ivy downloads the jars, default `~/.ivy2`) and
+`CG_SPARK__LOCAL_DIR` (Spark scratch + JVM temp, default `%TEMP%`) move host-run files elsewhere, e.g.
+`D:/DevCache/ivy2` and `D:/DevCache/tmp/spark`; then the classpath above becomes `D:/DevCache/ivy2/jars/*`.
+
 ### Bronze ingestion DAG (BAT-03)
 
 `airflow/dags/binance_vision_daily.py` wires `cg_batch.bronze`: plan (watchlist × run date, or explicit

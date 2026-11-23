@@ -40,7 +40,12 @@ def test_with_catalog_renames_only_the_catalog():
 
 def test_spark_conf_jars_switch():
     # explicit values: load_config also reads the developer's .env, which may hold the Windows override
-    default = {"CG_SPARK__JARS_PACKAGES": "true", "CG_SPARK__DRIVER_EXTRA_CLASSPATH": ""}
+    default = {
+        "CG_SPARK__JARS_PACKAGES": "true",
+        "CG_SPARK__DRIVER_EXTRA_CLASSPATH": "",
+        "CG_SPARK__IVY_DIR": "",
+        "CG_SPARK__LOCAL_DIR": "",
+    }
     conf = spark_conf(load_config("local", env=default))
     assert "spark.jars.packages" in conf and "spark.driver.extraClassPath" not in conf
     assert conf["spark.driver.extraJavaOptions"] == "-Duser.timezone=UTC"
@@ -53,6 +58,7 @@ def test_spark_conf_jars_switch():
         load_config(
             "local",
             env={
+                **default,
                 "CG_SPARK__JARS_PACKAGES": "false",
                 "CG_SPARK__DRIVER_EXTRA_CLASSPATH": "C:/Users/me/.ivy2/jars/*",
             },
@@ -60,6 +66,21 @@ def test_spark_conf_jars_switch():
     )
     assert windows_host["spark.driver.extraClassPath"] == "C:/Users/me/.ivy2/jars/*"
     assert "spark.jars.packages" not in windows_host
+    assert "spark.local.dir" not in windows_host and "spark.jars.ivy" not in windows_host
+
+
+def test_spark_conf_cache_and_scratch_dirs():
+    env = {
+        "CG_SPARK__DRIVER_EXTRA_CLASSPATH": "",
+        "CG_SPARK__IVY_DIR": "D:/DevCache/ivy2",
+        "CG_SPARK__LOCAL_DIR": "D:/DevCache/tmp/spark",
+    }
+    conf = spark_conf(load_config("local", env=env))
+    assert conf["spark.jars.ivy"] == "D:/DevCache/ivy2"
+    assert conf["spark.local.dir"] == "D:/DevCache/tmp/spark"
+    assert conf["spark.driver.extraJavaOptions"] == (
+        "-Duser.timezone=UTC -Djava.io.tmpdir=D:/DevCache/tmp/spark"
+    )
 
 
 def test_dockerfile_bakes_the_same_jars_as_packages():
