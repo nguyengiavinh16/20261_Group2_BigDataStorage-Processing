@@ -1,4 +1,4 @@
-"""Daily: data.binance.vision trades for the watchlist → Bronze (BAT-03) → silver.trades (BAT-04).
+"""Daily: binance.vision trades → Bronze (BAT-03) → silver.trades (BAT-04) → gold features (BAT-05).
 
 Logic lives in cg_batch.bronze / cg_batch.jobs (unit-tested); this file only wires Airflow tasks.
 - idempotent: re-running a date never duplicates (same sha256 in Bronze → skipped; Silver MERGE on event_id),
@@ -6,7 +6,8 @@ Logic lives in cg_batch.bronze / cg_batch.jobs (unit-tested); this file only wir
 - bounded: config data_budget (max_symbols, max_days_history) unless allow_over_budget is set,
 - non-USD pairs (pump pairs are SYM/BTC) also fetch <QUOTE>USDT 1m klines → silver.minute_price → USD notional,
 - heavy work runs in Spark: silver_trades submits the SparkApplication cg_batch.jobs.bronze_to_silver_trades
-  and waits for it (needs batch/k8s/airflow-spark-submit.rbac.yaml).
+  and waits for it (needs batch/k8s/airflow-spark-submit.rbac.yaml); gold_features does the same for
+  cg_batch.jobs.gold_symbol_features and exports baselines to Redis (tomorrow's, or the pump day's).
 
 Manual runs (Trigger DAG w/ config), e.g. the evaluation shortlist or a backfill:
     {"pump_ids": ["GTO-BTC:binance:1604419200000000"], "allow_over_budget": true}
@@ -92,6 +93,7 @@ def binance_vision_daily():
 
         from cg_batch import spark_k8s
         from cg_batch.bronze import silver_args
+        from cryptoguard_common.config import load_config
 
         args = silver_args(list(results))
         if not args:
@@ -102,11 +104,43 @@ def binance_vision_daily():
             job=job,
             args=args,
             env=spark_k8s.job_env(os.environ),
+            **spark_k8s.resources(load_config()),
+        )
+        spark_k8s.submit_and_wait(manifest)
+
+    @task
+    def gold_features(
+        results: list[dict],
+        ds: str | None = None,
+        params: dict | None = None,
+        run_id: str | None = None,
+    ) -> None:
+        """Run cg_batch.jobs.gold_symbol_features for the same days (BAT-05); export baselines to Redis."""
+        import os
+
+        from airflow.exceptions import AirflowSkipException
+
+        from cg_batch import spark_k8s
+        from cg_batch.bronze import export_as_of, silver_args
+        from cryptoguard_common.config import load_config
+
+        args = silver_args(list(results))
+        if not args:
+            raise AirflowSkipException("no trade files in Bronze for this run")
+        p = params or {}
+        as_of = export_as_of(ds, pump_ids=p.get("pump_ids"), dates=p.get("dates"))
+        job = "gold_symbol_features"
+        manifest = spark_k8s.spark_application(
+            name=spark_k8s.app_name(job, run_id or ""),
+            job=job,
+            args=args + (["--export-as-of", as_of] if as_of else []),
+            env=spark_k8s.job_env(os.environ),
+            **spark_k8s.resources(load_config()),
         )
         spark_k8s.submit_and_wait(manifest)
 
     results = download_to_bronze.expand(item=plan())
-    summarize(results) >> silver_trades(results)
+    summarize(results) >> silver_trades(results) >> gold_features(results)
 
 
 binance_vision_daily()

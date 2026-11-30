@@ -39,6 +39,17 @@ def job_env(environ: Mapping[str, str]) -> dict[str, str]:
     }
 
 
+def resources(cfg: Mapping) -> dict:
+    """spark_application sizing from config `spark.*` (local.yaml: driver 1g, executor 2g, 1 executor)."""
+    sp = cfg.get("spark") or {}
+    out = {
+        "driver_memory": sp.get("driver_memory"),
+        "executor_memory": sp.get("executor_memory"),
+        "executor_instances": sp.get("executor_instances"),
+    }
+    return {k: (int(v) if k == "executor_instances" else str(v)) for k, v in out.items() if v}
+
+
 def spark_application(
     *,
     name: str,

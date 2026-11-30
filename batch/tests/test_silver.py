@@ -4,7 +4,7 @@ import zipfile
 
 import pytest
 
-from cg_batch import silver
+from cg_batch import silver, spark_io
 from cg_batch.jobs import bronze_to_silver_trades as job
 from cryptoguard_common.contracts import validate
 from cryptoguard_common.paths import contracts_dir
@@ -134,32 +134,32 @@ def test_job_select_keys():
 
 def test_job_day_predicate_merges_contiguous_days():
     days = ["2020-11-02", "2018-08-17", "2020-11-03", "2020-10-31", "2020-11-01"]
-    assert [(a.isoformat(), b.isoformat()) for a, b in job.day_ranges(days)] == [
+    assert [(a.isoformat(), b.isoformat()) for a, b in spark_io.day_ranges(days)] == [
         ("2018-08-17", "2018-08-18"),
         ("2020-10-31", "2020-11-04"),
     ]
-    assert job.day_predicate("t.event_ts", ["2020-11-03"]) == (
+    assert spark_io.day_predicate("t.event_ts", ["2020-11-03"]) == (
         "((t.event_ts >= TIMESTAMP '2020-11-03 00:00:00'"
         " AND t.event_ts < TIMESTAMP '2020-11-04 00:00:00'))"
     )
     with pytest.raises(ValueError):
-        job.day_predicate("t.event_ts", [])
+        spark_io.day_predicate("t.event_ts", [])
 
 
 def test_job_frames_and_schema():
     rows = [f"{i},0.00001,10,0.0001,1604419200000,true,true" for i in range(5)]
     content = zipped(*rows, "9,y,1,1,1604419200000,true,true")
     recs = silver.trade_records(content, "GTOBTC", ingest_ts_us=INGEST, prices=BTC_PRICES)
-    frames = list(job.to_frames(recs, silver.OUT_FIELDS, "2020-11-03", size=2))
+    frames = list(spark_io.to_frames(recs, silver.OUT_FIELDS, "2020-11-03", size=2))
     assert [len(f) for f in frames] == [2, 2, 2]  # 5 rows + 1 reject, in chunks of 2
     last = frames[-1]
     assert list(last.columns) == [*silver.OUT_FIELDS, "dt"] and set(last["dt"]) == {"2020-11-03"}
     assert str(last["event_ts_us"].dtype) == "Int64"
     assert last["event_ts_us"].isna().tolist() == [False, True]
-    assert job.spark_schema(("event_id", "price", "event_ts_us")) == (
+    assert spark_io.spark_schema(("event_id", "price", "event_ts_us")) == (
         "event_id string, price double, event_ts_us bigint, dt string"
     )
-    assert job.spark_schema(silver.OUT_FIELDS).count(",") == len(silver.OUT_FIELDS)
+    assert spark_io.spark_schema(silver.OUT_FIELDS).count(",") == len(silver.OUT_FIELDS)
 
 
 def test_job_quality_report():

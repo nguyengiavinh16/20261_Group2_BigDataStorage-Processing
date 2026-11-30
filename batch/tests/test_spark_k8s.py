@@ -104,3 +104,17 @@ def test_submit_and_wait_replaces_previous_app_and_fails_on_error():
 
     with pytest.raises(ApiError):
         spark_k8s.submit_and_wait(manifest(), poll_s=0, api=Forbidden(["COMPLETED"]))
+
+
+def test_resources_come_from_config():
+    cfg = {"spark": {"driver_memory": "1g", "executor_memory": "2g", "executor_instances": 1}}
+    assert spark_k8s.resources(cfg) == {
+        "driver_memory": "1g",
+        "executor_memory": "2g",
+        "executor_instances": 1,
+    }
+    assert spark_k8s.resources({}) == {}
+    app = spark_k8s.spark_application(
+        name="cg-x", job="labels", args=[], env={}, **spark_k8s.resources(cfg)
+    )
+    assert app["spec"]["executor"]["memory"] == "2g" and app["spec"]["driver"]["memory"] == "1g"

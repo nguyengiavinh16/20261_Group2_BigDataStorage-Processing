@@ -203,3 +203,20 @@ def test_silver_args_cover_trade_files_now_in_bronze():
         "GTOBTC",
     ]
     assert bronze.silver_args([res("GTOBTC", "2020-11-04", "missing")]) == []
+
+
+def test_export_as_of():
+    assert bronze.export_as_of("2026-11-22") == "2026-11-23"  # tomorrow's live baseline
+    pid = "GTO-BTC:binance:1604419200000000"
+    assert (
+        bronze.export_as_of("2026-11-22", pump_ids=[pid], pump_candidates=PUMP_ROWS) == "2020-11-03"
+    )
+    assert bronze.export_as_of("x", pump_ids=[pid, pid], pump_candidates=PUMP_ROWS) is None
+    assert bronze.export_as_of("2026-11-22", dates=["2026-11-20"]) is None
+
+
+def test_default_opener_verifies_certificates():
+    import ssl
+
+    ctx = bronze._ssl_context()
+    assert ctx.verify_mode == ssl.CERT_REQUIRED and ctx.check_hostname

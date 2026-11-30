@@ -12,11 +12,12 @@ klines of <QUOTE>USDT for the same days: silver.minute_price converts their noti
 
 import csv
 import hashlib
+import ssl
 import tempfile
 import urllib.error
 import urllib.request
 from dataclasses import asdict, dataclass
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from cg_batch.sources.binance_files import (
@@ -25,7 +26,7 @@ from cg_batch.sources.binance_files import (
     daily_trades_url,
     parse_checksum,
 )
-from cg_batch.sources.pump_dataset import replay_days
+from cg_batch.sources.pump_dataset import announce_day, replay_days
 from cryptoguard_common.paths import contracts_dir
 from cryptoguard_common.reference import USD_QUOTES, symbol_map
 
@@ -155,12 +156,27 @@ def plan(
     ]
 
 
+def _ssl_context() -> ssl.SSLContext:
+    """Verified TLS with the certifi CA bundle when installed: the images' system store (Debian) lacks newer
+    roots such as Sectigo Public Server Authentication Root R46 used by sanctionslistservice.ofac.treas.gov."""
+    try:
+        import certifi
+    except ImportError:
+        return ssl.create_default_context()
+    return ssl.create_default_context(cafile=certifi.where())
+
+
+def https_open(req, timeout: float = 60.0):
+    """Default opener: urllib.request.urlopen with full certificate verification (never disabled)."""
+    return urllib.request.urlopen(req, timeout=timeout, context=_ssl_context())
+
+
 def _open(url: str, opener, timeout: float = 60.0):
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     return opener(req, timeout=timeout)
 
 
-def fetch_checksum(url: str, opener=urllib.request.urlopen) -> str | None:
+def fetch_checksum(url: str, opener=https_open) -> str | None:
     """sha256 from `<file>.CHECKSUM`, None if binance.vision has no file for that day (404)."""
     try:
         with _open(checksum_url(url), opener) as resp:
@@ -185,7 +201,7 @@ def bronze_sha256(s3, bucket: str, key: str) -> str | None:
 
 
 def transfer(
-    item: BronzeItem, s3, bucket: str, *, opener=urllib.request.urlopen, tmp_dir: str | None = None
+    item: BronzeItem, s3, bucket: str, *, opener=https_open, tmp_dir: str | None = None
 ) -> dict:
     """Download one day file into Bronze if needed. Returns {status, ..., key} for summarize()."""
     base = {
@@ -224,7 +240,7 @@ def transfer_url(
     s3,
     bucket: str,
     *,
-    opener=urllib.request.urlopen,
+    opener=https_open,
     tmp_dir: str | None = None,
 ) -> dict:
     """Snapshot a source that publishes no checksum (OFAC, darklist, pump CSV) into a dated Bronze key.
@@ -292,3 +308,26 @@ def silver_args(results: list[dict]) -> list[str]:
     days = sorted({r["day"] for r in present})
     symbols = sorted({r["native_symbol"] for r in present})
     return [a for d in days for a in ("--date", d)] + [a for s in symbols for a in ("--symbol", s)]
+
+
+def export_as_of(
+    ds: str,
+    *,
+    pump_ids: list[str] | None = None,
+    dates: list[str] | None = None,
+    pump_candidates=None,
+) -> str | None:
+    """Baseline date the run exports to Redis (BAT-05), or None.
+
+    Scheduled run of day ds → tomorrow's live baseline (built from ds and the days before). One pump event →
+    its announce day, so a replay of that event sees the baseline the detector would have had. Explicit
+    dates or several events → no export (one Redis key per symbol/exchange/hour cannot hold several).
+    """
+    if pump_ids:
+        if len(pump_ids) != 1:
+            return None
+        rows = pump_candidates if pump_candidates is not None else load_pump_candidates()
+        return announce_day(int(rows[pump_ids[0]]["announce_ts_us"])).isoformat()
+    if dates:
+        return None
+    return (date.fromisoformat(ds) + timedelta(days=1)).isoformat()

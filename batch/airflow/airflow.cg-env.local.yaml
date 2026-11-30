@@ -12,6 +12,8 @@ env:
   - {name: CG_STORAGE__ENDPOINT, value: "http://cg-minio.cg-storage:9000"}
   - {name: CG_POSTGRES__HOST, value: cg-postgres.cg-storage}
   - {name: CG_POSTGRES__PORT, value: "5432"}
+  - {name: CG_REDIS__URL, value: "redis://cg-redis.cg-serving:6379/0"}   # BAT-05/09 exports
+  - {name: CG_MONGO__URI, value: "mongodb://cg-mongo.cg-serving:27017"}
 extraEnvFrom: |
   - secretRef:
       name: cg-batch-env
