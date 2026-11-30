@@ -66,6 +66,8 @@ def test_job_env_forwards_settings_but_not_secrets_or_image_paths():
         "CG_ROOT": "/opt/cg",
         "CG_SPARK__JARS_PACKAGES": "true",
         "AIRFLOW_HOME": "/opt/airflow",
+        "CG_APPLY_DDL_UI_SVC_PORT": "tcp://10.96.68.31:4040",  # injected by Kubernetes
+        "CG_REDIS_SERVICE_HOST": "10.96.72.103",
     }
     assert spark_k8s.job_env(env) == {
         "CG_PROFILE": "local",

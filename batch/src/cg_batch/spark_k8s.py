@@ -29,11 +29,16 @@ def app_name(job: str, run_key: str) -> str:
 
 
 def job_env(environ: Mapping[str, str]) -> dict[str, str]:
-    """CG_* settings forwarded to the job (profile, endpoints, overrides). Secrets come from SECRET instead."""
+    """CG_* settings forwarded to the job (profile, endpoints, overrides). Secrets come from SECRET instead.
+
+    Only what load_config reads (CG_PROFILE, CG_<SECTION>__<KEY>): Kubernetes also injects service variables
+    such as CG_APPLY_DDL_UI_SVC_PORT for every Service named cg-*, which are not settings.
+    """
     return {
         k: v
         for k, v in sorted(environ.items())
         if k.startswith("CG_")
+        and ("__" in k or k == "CG_PROFILE")
         and k not in SECRET_KEYS | IMAGE_KEYS
         and not k.startswith(IMAGE_PREFIXES)
     }
