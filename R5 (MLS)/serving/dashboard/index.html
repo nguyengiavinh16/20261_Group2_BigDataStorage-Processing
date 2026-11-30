@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CryptoGuard · Feed cảnh báo</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <strong>CryptoGuard</strong>
+    <nav>
+      <a href="index.html" class="active">Feed</a>
+      <a href="cases.html">Cases</a>
+    </nav>
+    <span id="status" class="status">đang kết nối…</span>
+    <span class="links">
+      <a href="/docs" target="_blank" rel="noopener">API</a>
+      <!-- Grafana (O7/O8) và Superset (O5): đặt URL trong config của R1 khi có -->
+    </span>
+  </header>
+
+  <main class="feed-layout">
+    <section class="filters" aria-label="Bộ lọc">
+      <label>Loại
+        <select id="f-type">
+          <option value="">Tất cả</option>
+          <option>PUMP_SUSPECTED</option>
+          <option>DUMP_PHASE</option>
+          <option>WASH_TRADING_SUSPECTED</option>
+          <option>CROSS_VENUE_DIVERGENCE</option>
+          <option>SPOOFING_SUSPECTED</option>
+          <option>RISKY_FUNDING_INFLOW</option>
+        </select>
+      </label>
+      <label>Symbol
+        <input id="f-symbol" placeholder="ABC-USDT" maxlength="20">
+      </label>
+      <label>Rủi ro ≥
+        <select id="f-risk">
+          <option value="0">0</option>
+          <option value="0.5">0.5</option>
+          <option value="0.7" selected>0.7</option>
+          <option value="0.9">0.9</option>
+        </select>
+      </label>
+      <p class="muted">Alert mới hiện ở đầu trong ≤ 2 s sau khi vào Mongo.</p>
+      <p id="error" class="error" hidden></p>
+    </section>
+    <section id="feed" class="feed" aria-live="polite"></section>
+  </main>
+  <script type="module" src="index.js"></script>
+</body>
+</html>
