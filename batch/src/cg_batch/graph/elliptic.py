@@ -1,9 +1,11 @@
 """Validate the graph algorithm (cg_batch.graph.taint) on the Elliptic Bitcoin dataset (BAT-10).
 
     PYTHONPATH=batch/src python -m cg_batch.graph.elliptic --dir data/raw/elliptic --out data/raw/elliptic/report.json
+    ... --direction both --max-hops 6     # sensitivity runs (results in batch/README.md, BAT-10)
 
 Data: Kaggle "ellipticco/elliptic-data-set" (login required, downloaded by hand; not redistributable).
-Only two small files are read:  # VERIFY: names/columns as published on Kaggle
+Checked on the 2026-11-30 download: 46,564 labelled transactions (4,545 illicit), 234,355 edges, 49 time steps.
+Files read:
 - elliptic_txs_classes.csv   txId,class   class '1' = illicit, '2' = licit, 'unknown'
 - elliptic_txs_edgelist.csv  txId1,txId2  directed payment flow between transactions
 - elliptic_txs_features.csv  (no header) column 2 = time_step 1..49 — only the first two columns are used.
@@ -14,6 +16,8 @@ score every other labelled node and compare to its true class.
 - taint: propagate_taint(edges with weight 1, seeds, decay, max_hops) — the production algorithm, USD → 1.
 - hops: 1 / (1 + hops_from_seeds), 0 if unreachable within max_hops.
 - baselines: degree (in + out) and random.
+- direction: forward = edges as published (production taint follows money downstream), reverse = upstream,
+  both = undirected. coverage = share of hidden illicit nodes with taint > 0.
 Metrics: ROC AUC (Mann-Whitney, ties = 0.5) and precision@k (k = number of hidden illicit nodes), pooled over
 steps (each step's ranking is evaluated separately, then averaged weighted by its hidden illicit count).
 """
@@ -102,11 +106,25 @@ def scores_for_step(
     }
 
 
+DIRECTIONS = ("forward", "reverse", "both")
+
+
+def oriented(edges: list[tuple[str, str]], direction: str) -> list[tuple[str, str]]:
+    if direction == "forward":
+        return list(edges)
+    if direction == "reverse":
+        return [(d, s) for s, d in edges]
+    if direction == "both":
+        return list(edges) + [(d, s) for s, d in edges]
+    raise ValueError(f"direction must be one of {DIRECTIONS}")
+
+
 def evaluate(
     classes: Mapping[str, int],
     steps: Mapping[str, int],
     edges: list[tuple[str, str]],
     *,
+    direction: str = "forward",
     reveal: float = 0.3,
     repeats: int = 5,
     decay: float = 0.5,
@@ -114,6 +132,8 @@ def evaluate(
     seed: int = 7,
 ) -> dict:
     rng = random.Random(seed)
+    n_edges = len(edges)
+    edges = oriented(edges, direction)
     by_step: dict[int, list[tuple[str, str]]] = defaultdict(list)
     for s, d in edges:
         if steps.get(s) is not None and steps.get(s) == steps.get(d):
@@ -125,6 +145,7 @@ def evaluate(
 
     methods = ("taint", "hops", "degree", "random")
     acc = {m: {"auc": 0.0, "p_at_k": 0.0, "w": 0} for m in methods}
+    reached = hidden_illicit = 0
     per_step = []
     for step in sorted(labelled_by_step):
         nodes = labelled_by_step[step]
@@ -140,6 +161,8 @@ def evaluate(
                 hidden, by_step[step], revealed, decay=decay, max_hops=max_hops, rng=rng
             )
             row = {"time_step": step, "seeds": len(revealed), "hidden_illicit": k}
+            hidden_illicit += k
+            reached += sum(1 for n in hidden if classes[n] == 1 and sc[n]["taint"] > 0)
             for m in methods:
                 s = [sc[n][m] for n in hidden]
                 auc, p = roc_auc(s, labels), precision_at_k(s, labels, k)
@@ -158,6 +181,7 @@ def evaluate(
     }
     return {
         "protocol": {
+            "direction": direction,
             "reveal": reveal,
             "repeats": repeats,
             "decay": decay,
@@ -166,7 +190,8 @@ def evaluate(
         },
         "nodes_labelled": len(classes),
         "illicit": sum(classes.values()),
-        "edges": len(edges),
+        "edges": n_edges,
+        "coverage": round(reached / hidden_illicit, 4) if hidden_illicit else None,
         "summary": summary,
         "per_step": per_step,
     }
@@ -178,12 +203,22 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--out", type=Path, default=None)
     p.add_argument("--reveal", type=float, default=0.3)
     p.add_argument("--repeats", type=int, default=5)
+    p.add_argument("--direction", choices=DIRECTIONS, default="forward")
+    p.add_argument("--max-hops", type=int, default=3)
+    p.add_argument("--decay", type=float, default=0.5)
     args = p.parse_args(argv)
-    report = evaluate(*load(args.dir), reveal=args.reveal, repeats=args.repeats)
+    report = evaluate(
+        *load(args.dir),
+        direction=args.direction,
+        reveal=args.reveal,
+        repeats=args.repeats,
+        decay=args.decay,
+        max_hops=args.max_hops,
+    )
     text = json.dumps(report, indent=2)
     if args.out:
         args.out.write_text(text, encoding="utf-8")
-    print(json.dumps(report["summary"], indent=2))
+    print(json.dumps({"coverage": report["coverage"], **report["summary"]}, indent=2))
 
 
 if __name__ == "__main__":

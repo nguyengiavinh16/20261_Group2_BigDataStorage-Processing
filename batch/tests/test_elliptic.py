@@ -1,5 +1,7 @@
 import random
 
+import pytest
+
 from cg_batch.graph import elliptic
 
 
@@ -60,3 +62,15 @@ def test_evaluate_skips_steps_with_too_few_illicit(tmp_path):
     write_dataset(tmp_path, steps=1, illicit=3)
     report = elliptic.evaluate(*elliptic.load(tmp_path), repeats=1)
     assert report["per_step"] == [] and report["summary"]["taint"]["auc"] is None
+
+
+def test_direction_changes_what_taint_reaches(tmp_path):
+    write_dataset(tmp_path, steps=2)
+    data = elliptic.load(tmp_path)
+    fwd = elliptic.evaluate(*data, repeats=2)
+    both = elliptic.evaluate(*data, direction="both", repeats=2)
+    assert fwd["protocol"]["direction"] == "forward" and fwd["edges"] == both["edges"]
+    assert 0 < fwd["coverage"] <= both["coverage"] <= 1
+    assert elliptic.oriented([("a", "b")], "reverse") == [("b", "a")]
+    with pytest.raises(ValueError):
+        elliptic.oriented([], "sideways")

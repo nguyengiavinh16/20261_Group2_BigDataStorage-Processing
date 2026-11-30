@@ -209,3 +209,22 @@ downloading the Kaggle dataset by hand (login needed; only `elliptic_txs_classes
 and the first two columns of `elliptic_txs_features.csv` are read). Per time step, 30 % of the illicit
 transactions are revealed as seeds; taint, hops, degree and random scores of the other labelled transactions are
 compared by ROC AUC and precision@k.
+
+Results (2026-11-30, Kaggle download: 46,564 labelled transactions, 4,545 illicit, 234,355 edges, 48 usable
+time steps, reveal 30 %, 5 repeats, decay 0.5; reports in `data/raw/elliptic/report_<direction>_<hops>.json`,
+not committed). Coverage = share of hidden illicit transactions with taint > 0.
+
+| Setup | Coverage | taint AUC / P@k | hops | degree | random |
+|---|---|---|---|---|---|
+| **forward, 3 hops** (= production) | 0.109 | **0.549** / 0.187 | 0.549 / 0.187 | 0.380 / 0.036 | 0.501 / 0.143 |
+| reverse, 3 | 0.115 | 0.548 / 0.191 | 0.547 / 0.191 | 0.380 / 0.036 | 0.501 / 0.143 |
+| forward, 6 | 0.129 | 0.559 / 0.203 | 0.558 / 0.203 | 0.380 / 0.036 | 0.501 / 0.143 |
+| both, 3 | 0.682 | **0.788** / 0.604 | 0.769 / 0.523 | 0.380 / 0.036 | 0.501 / 0.143 |
+| both, 6 | 0.912 | **0.838** / 0.611 | 0.788 / 0.523 | 0.380 / 0.036 | 0.501 / 0.143 |
+
+Reading: taint always beats degree and random, and beats plain hops once it can reach the nodes (USD-share
+weighting helps). Following money downstream only reaches ~11 % of the hidden illicit nodes: in Elliptic the
+illicit transactions are linked in both directions. Production stays downstream (the meaning of "received dirty
+money"); proposal for v1.2 (needs R3/R5 review): add an upstream exposure score (reverse taint) as a separate
+feature/reason instead of mixing it into risk_score. Elliptic is Bitcoin (transaction graph), Ethereum is an
+account graph, so these numbers validate the algorithm, not the Ethereum risk scores themselves.

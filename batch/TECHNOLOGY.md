@@ -195,8 +195,25 @@ Mỗi phần theo cùng một khung: **mục đích → làm thế nào → côn
 - **Mục đích:** chứng minh taint tốt hơn baseline đơn giản trên một bộ dữ liệu có nhãn thật (Bitcoin).
 - **Làm thế nào:** với mỗi time step, lộ 30 % giao dịch illicit làm seed, chấm điểm phần còn lại bằng taint,
   hops, degree, random; so sánh **ROC AUC** và **precision@k**.
-- **Trạng thái:** code + test xong (dữ liệu tổng hợp: taint AUC 0,83, random ≈ 0,5); dữ liệu Kaggle cần đăng
-  nhập nên phải tải tay.
+- **Dữ liệu:** 46.564 giao dịch có nhãn (4.545 illicit), 234.355 cạnh, 48 time step dùng được; lộ 30 %, lặp 5 lần.
+  *Coverage* = tỷ lệ giao dịch illicit bị ẩn mà taint chạm tới (taint > 0).
+
+| Cấu hình (chiều, số hop) | Coverage | taint AUC / P@k | hops AUC / P@k | degree AUC / P@k | random AUC / P@k |
+|---|---|---|---|---|---|
+| **forward, 3** (= production) | 0,109 | **0,549** / 0,187 | 0,549 / 0,187 | 0,380 / 0,036 | 0,501 / 0,143 |
+| reverse, 3 | 0,115 | 0,548 / 0,191 | 0,547 / 0,191 | 0,380 / 0,036 | 0,501 / 0,143 |
+| forward, 6 | 0,129 | 0,559 / 0,203 | 0,558 / 0,203 | 0,380 / 0,036 | 0,501 / 0,143 |
+| both, 3 | 0,682 | **0,788** / 0,604 | 0,769 / 0,523 | 0,380 / 0,036 | 0,501 / 0,143 |
+| both, 6 | 0,912 | **0,838** / 0,611 | 0,788 / 0,523 | 0,380 / 0,036 | 0,501 / 0,143 |
+
+- **Đọc kết quả:** taint luôn tốt hơn degree và random, và tốt hơn hops khi chạm được tới node (trọng số theo tỷ
+  lệ tiền giúp xếp hạng tốt hơn). Chỉ đi xuôi dòng tiền thì taint chỉ chạm ~11 % node illicit bị ẩn, nên AUC
+  chỉ 0,55; coi cạnh hai chiều thì AUC 0,79–0,84, precision@k ≈ 0,60 (gấp hơn 4 lần random): các giao dịch
+  illicit trong Elliptic liên kết với nhau theo cả hai hướng.
+- **Quyết định:** production giữ chiều xuôi (ý nghĩa "đã nhận tiền bẩn"); đề xuất v1.2 (cần R3/R5 duyệt): thêm
+  điểm "upstream exposure" (taint ngược) thành feature/lý do riêng, không trộn vào `risk_score`. Elliptic là đồ
+  thị giao dịch Bitcoin, Ethereum là đồ thị tài khoản, nên đây là kiểm chứng thuật toán, chưa phải kiểm chứng điểm
+  rủi ro trên Ethereum.
 
 ### BAT-13 — Danh sách ví sàn giao dịch
 - **Mục đích:** ví sàn nhận tiền từ mọi người, nếu để taint lan qua thì cả mạng lưới sẽ "bẩn" giả.
@@ -268,6 +285,7 @@ Tất cả chạy bằng `airflow dags test` trong pod scheduler (DAG vẫn paus
 | `aws_eth_transfers_daily` → `silver_onchain` | ETH 2026-11-20 | 1.674.615 giao dịch | 120 s |
 | `aws_eth_transfers_daily` → `wallet_graph` | như trên | 771.970 cạnh, 464.214 ví, export Redis/Mongo | 378 s |
 | `data_quality_daily` | GTO-BTC + ETH | số đếm khớp Silver | 33–58 s |
+| `cg_batch.graph.elliptic` (host) | Elliptic, 5 cấu hình | taint AUC 0,549 (xuôi) → 0,838 (hai chiều, 6 hop) | 13 s / cấu hình |
 
 Kiểm thử: **155 test** pass (có test Spark local thật cho parity Silver, graph, DQ), `ruff` sạch.
 Tài nguyên: 1 driver 1 GB + 1 executor 2 GB, trên Docker Desktop 8 GB.
@@ -289,7 +307,7 @@ Tài nguyên: 1 driver 1 GB + 1 executor 2 GB, trên Docker Desktop 8 GB.
 - **Taint chưa lan trên dữ liệu thật:** trong ngày 2026-11-20 không ví OFAC/darklist nào chuyển USDC/USDT/WETH,
   nên điểm chỉ có ở seed. Thuật toán đã được chứng minh bằng test so với bản tham chiếu; cần thêm ngày có ví
   seed hoạt động, hoặc thêm ETH native (bảng `transactions`, 0,8 GB/ngày — vượt budget local).
-- **BAT-10 Elliptic:** chờ tải dữ liệu Kaggle để có số AUC thật.
+- **Taint một chiều phủ thấp** (BAT-10: chỉ ~11 % node illicit trên Elliptic): đề xuất thêm điểm upstream exposure.
 - **Ví sàn:** mới có OKX; Binance cần đọc API proof-of-reserves; Coinbase/Kraken chưa có nguồn công khai.
 - **BAT-11 (GCP):** backfill 3–6 tháng, 50+ symbol, đo thời gian theo 2/4/6 executor, xử lý skew (ví sàn là node
   siêu lớn), compaction Iceberg. Nhờ S3 API + config, phần code không phải đổi, chỉ đổi profile `cloud`.
