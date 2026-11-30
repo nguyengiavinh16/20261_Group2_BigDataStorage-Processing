@@ -85,20 +85,30 @@ Bronze trên MinIO (local) hoặc GCS (cloud), luôn truy cập qua S3 API (`cg_
 ### P2: Silver, Gold, nhãn
 - [x] **BAT-04** Job `bronze_to_silver_trades` (binance.vision + Bronze Kafka canonical), MERGE theo `event_id`, đếm chất lượng.
   - *Kết quả (2026-11-23, branch `thai`):* job chạy được trên host và dưới dạng SparkApplication do DAG `binance_vision_daily` submit (task `silver_trades`, cần `batch/k8s/airflow-spark-submit.rbac.yaml`). Vụ GTO-BTC (8 ngày): 5.132 trade vào `silver.trades`, chạy lại thì 0 dòng mới, không trùng `event_id`. Cặp BTC được quy sang USD bằng klines 1m `BTCUSDT` (Bronze `klines_1m`, khoảng 74 KB/ngày) nạp vào `silver.minute_price` ngay trong job này (phần `minute_price` từ klines của BAT-05 coi như xong); trade lưu trước khi có giá sẽ được điền `quote_qty_usd` ở lần chạy sau. Ngày pump có volume $164k so với $12k–72k ở các ngày baseline, nên rủi ro "`volume_z` luôn null" ở BAT-01 đã có lời giải phía batch; phía stream (R3) vẫn cần quyết. Đếm chất lượng theo ngày và nguồn (`records_in`, `records_valid`, `rejected` theo lý do, `usd_missing`) được ghi log; bảng `gold.data_quality_daily` thuộc BAT-14. Nhánh đọc Kafka archive (`canonical.trades.v1`, jsonl.gz, kiểm schema) đã có và có unit test, nhưng chưa chạy thật vì ING-08 chưa ghi dữ liệu.
-- [ ] **BAT-05** `minute_price` (từ klines: xong trong BAT-04), `gold.symbol_features_1m` (applyInPandas với hàm chung), `gold.symbol_baseline` + export Redis. Parity test với R3.
-- [ ] **BAT-06** Labels: OFAC, darklist, pump dataset → `silver.labels`; `gold.pump_cases` (kèm kiểm tra `has_trade_data`).
+- [x] **BAT-05** `minute_price` (từ klines: xong trong BAT-04), `gold.symbol_features_1m` (applyInPandas với hàm chung), `gold.symbol_baseline` + export Redis. Parity test với R3.
+  - *Kết quả (2026-11-30):* `cg_batch.gold`, job `gold_symbol_features`, task `gold_features` trong `binance_vision_daily`; parity với `window_features` của detector có test. `airflow dags test` vụ GTO-BTC (8 ngày, không tải thêm file nào): 2.236 dòng `gold.symbol_features_1m` (ngày pump max `volume_z` 296), 48 key `baseline:GTO-BTC:<exchange>:<giờ>` lên Redis (TTL 3 ngày, as-of 2020-11-03).
+- [x] **BAT-06** Labels: OFAC, darklist, pump dataset → `silver.labels`; `gold.pump_cases` (kèm kiểm tra `has_trade_data`).
+  - *Kết quả (2026-11-30):* `cg_batch.labels`, job `labels`, DAG `labels_refresh`; valid_from/valid_to dựng lại từ toàn bộ snapshot Bronze. `airflow dags test`: snapshot OFAC SDN.XML 29,7 MB, darklist 98 KB, pump CSV 37 KB vào Bronze (chạy lại thì `skipped`); `silver.labels` 1.666 dòng (OFAC 127 ví EVM `sanctioned`, darklist 652 `scam`/`phishing`, pump 887), `gold.pump_cases` 318 vụ (314 `has_trade_data`). Sửa kèm: tải HTTPS dùng CA bundle `certifi` (kho CA Debian của image thiếu root Sectigo R46 mà OFAC dùng), vẫn kiểm chứng chỉ đầy đủ.
 
 ### P3: On-chain và graph
-- [ ] **BAT-07** DAG + job AWS ETH `token_transfers` (lọc token tracked) → `silver.onchain_transfers` (decimals, USD as-of).
-- [ ] **BAT-08** `gold.wallet_edges` (gộp theo src, dst, token).
-- [ ] **BAT-09** Taint (Pregel hoặc join lặp, khớp bản reference), hops, PageRank (GraphFrames), fan-in/out → `gold.wallet_risk`; export Redis và Mongo. Ghi công thức risk vào `batch/README.md`.
+- [x] **BAT-07** DAG + job AWS ETH `token_transfers` (lọc token tracked) → `silver.onchain_transfers` (decimals, USD as-of).
+  - *Kết quả (2026-11-30):* `cg_batch.onchain`, job `onchain_transfers`, DAG `aws_eth_transfers_daily` chạy tay, budget 1 ngày. Ngày 2026-11-20: Spark đọc thẳng bucket AWS ẩn danh (351,8 MB), Bronze giữ token tracked = 172 MB; `silver.onchain_transfers` 1.674.615 dòng (USDC 683k, USDT 706k, WETH 285k), 0 reject, 0 thiếu USD (WETH theo giá ETHUSDT 1m). Lần đầu executor 1g bị OOM: `spark_k8s` cố định 1g, nay lấy từ config `spark.*` (local: executor 2g).
+- [x] **BAT-08** `gold.wallet_edges` (gộp theo src, dst, token).
+  - *Kết quả (2026-11-30):* `spark_graph.wallet_edges` = `risk.aggregate_edges`, overwrite partition `as_of_date`. Ngày 2026-11-20: 771.970 cạnh, 464.214 ví.
+- [ ] **BAT-09** Taint (Pregel hoặc join lặp, khớp bản reference), hops, PageRank (GraphFrames hoặc join lặp), fan-in/out → `gold.wallet_risk`; export Redis và Mongo. Ghi công thức risk vào `batch/README.md`.
+  - *Tiến độ (2026-11-30):* code + test xong; dùng join lặp thay GraphFrames (không cần jar thêm). Test Spark so khớp reference trên cùng một đồ thị (taint, hops, nearest seed, PageRank, fan-in/out, risk). Công thức v1.1 trong `batch/README.md`. Chạy thật 2026-11-20: `gold.wallet_risk` 464.214 ví; export Redis 629 `wallet_risk:*` (TTL 3 ngày) + 263 `exchange_wallet:*`, Mongo 629 document. **Chưa tick:** không ví seed nào (OFAC/darklist) có giao dịch USDC/USDT/WETH trong ngày này nên taint không lan (max hops 0); cần một ngày có ví seed hoạt động (vượt budget 1 ngày, phải xin phép tải thêm).
 - [ ] **BAT-10** Kiểm chứng thuật toán graph trên Elliptic (so với baseline đơn giản, báo AUC/precision).
-- [ ] **BAT-13** Lập `exchange_wallets.csv` (mỗi dòng có nguồn công khai `source_url`) + export Redis `exchange_wallet:*`.
-- [ ] **BAT-14** `gold.data_quality_daily` từ Bronze DLQ + Silver counts (+ metric stream từ ING-09) → O7.
+  - *Tiến độ (2026-11-30):* code + test xong (`cg_batch.graph.elliptic`: AUC/precision@k so với degree và random). Cần tự tải Elliptic từ Kaggle (cần đăng nhập) rồi chạy.
+- [x] **BAT-13** Lập `exchange_wallets.csv` (mỗi dòng có nguồn công khai `source_url`) + export Redis `exchange_wallet:*`.
+  - *Kết quả (2026-11-30):* 263 ví OKX (DefiLlama adapter, commit pin) qua `cg_batch.tools.exchange_wallets`; export 263 key `exchange_wallet:*` lên Redis (đã kiểm trên cluster). Binance (API PoR) chưa thêm, chưa có nguồn cho Coinbase/Kraken (`docs/source-notes.md` §7).
+- [x] **BAT-14** `gold.data_quality_daily` từ Bronze DLQ + Silver counts (+ metric stream từ ING-09) → O7.
+  - *Kết quả (2026-11-30):* `cg_batch.quality`, job `data_quality`, DAG `data_quality_daily`; đếm lại từ Bronze bằng cùng parser của Silver, MERGE theo (dt, source). `airflow dags test` cho 2020-11-02/03 (GTO-BTC): 4 dòng (`binance_vision` 416 / 2.296 trade, `binance_vision_klines_1m` 1.440 phút), 0 lỗi, 0 gap, khớp số của BAT-04. Phần DLQ và nguồn `live` có code + test nhưng chưa có dữ liệu thật (chờ ING-08/09); onchain chạy khi có BAT-07.
 
 ### P4: Scale (cloud)
 - [ ] **BAT-11** Backfill trên GCP (3–6 tháng, 50+ symbol, 3 tháng ETH); tối ưu partition, skew (ví sàn là node siêu lớn), compaction Iceberg; đo bảng scale.
+  - *Ghi chú (2026-11-30):* không làm ở pha local (cần GCP).
 - [ ] **BAT-12** (Tùy chọn) GDELT 15 phút → tín hiệu "có tin tức" theo asset cho reason `NO_NEWS`.
+  - *Ghi chú (2026-11-30):* tùy chọn, bỏ qua ở pha này.
 
 ## 7. Quy tắc kỹ thuật riêng
 

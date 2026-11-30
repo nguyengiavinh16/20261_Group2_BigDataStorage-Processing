@@ -5,7 +5,7 @@
 | bronze_to_silver_trades | BAT-04 | bronze/binance_vision/{klines_1m,trades}, bronze/kafka/canonical.trades.v1 | silver.minute_price, silver.trades |
 | gold_symbol_features | BAT-05 | silver.trades | gold.symbol_features_1m, gold.symbol_baseline (+ Redis export) |
 | labels | BAT-06 | bronze/ofac, bronze/darklist, bronze/pump_dataset, (bronze/elliptic) | silver.labels, gold.pump_cases |
-| onchain_transfers | BAT-07 | bronze/aws_eth/token_transfers | silver.onchain_transfers |
+| onchain_transfers | BAT-07 | s3://aws-public-blockchain (anonymous) → bronze/aws_eth/token_transfers, bronze klines_1m | silver.onchain_transfers (+ silver.minute_price ETH) |
 | wallet_graph | BAT-08/09 | silver.onchain_transfers, silver.labels | gold.wallet_edges, gold.wallet_risk (+ Redis/Mongo export) |
-| data_quality | BAT-14 | bronze/kafka/dlq.*, silver.* | gold.data_quality_daily |
+| data_quality | BAT-14 | bronze trades/klines/aws_eth, bronze/kafka/canonical.trades.v1 + dlq.* | gold.data_quality_daily |
 """

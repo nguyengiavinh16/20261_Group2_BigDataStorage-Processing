@@ -21,13 +21,27 @@ batch/
 - **Silver**: cleaned, typed, deduplicated Iceberg tables `cg.silver.*`.
 - **Gold**: features, baselines, graph, risk, evaluation tables `cg.gold.*`.
 
-## Wallet risk formula (v1, to refine in BAT-09; document every change here)
+## Wallet risk formula (v1.1, BAT-09; document every change here)
+
+Reference implementation: `cg_batch/graph/risk.py` (pure) = `cg_batch/graph/spark_graph.py` (Spark, compared in
+`tests/test_graph.py`). Parameters: `config/base.yaml` → `graph`.
 
 ```
-label_score = max(confidence of direct bad labels valid at as_of)            (0 if none)
-risk_score  = max(label_score, taint_score)                                  # v1
-is_exchange_wallet → risk_score capped at 0.3 (they receive everything)
+seeds        = wallets with a label in graph.seed_labels valid at the end of as_of (valid_from ≤ T < valid_to)
+label_score  = max(confidence of those labels)             ofac 1.0, darklist 0.6, manual 0.8 (labels.confidence)
+taint_score  = cg_batch.graph.taint.propagate_taint over USD edges of graph.window_days, decay 0.5, 3 hops;
+               seeds = 1.0, exchange wallets receive taint but never pass it on
+risk_score   = label_score            if the wallet is a seed   (its taint is 1.0 by definition)
+             = taint_score            otherwise
+             → min(risk_score, 0.3)   if the wallet is in contracts/reference/exchange_wallets.csv
+hops_to_nearest_bad / nearest_bad_address = BFS from the seeds (≤ 3 hops, not through exchange wallets),
+               ties → smallest seed address; nearest_bad_source = that seed's most confident bad label source
+pagerank, fan_in, fan_out, totals, first/last seen = features for R5's model, NOT in risk_score (v1.1)
 ```
+
+Why not blend PageRank/fan-in into the score yet: no ground truth on Ethereum to fit weights; BAT-10 measures the
+taint part on Elliptic instead. Export: Redis `wallet_risk:<address>` only if risk ≥ 0.1 (TTL 3 days), Mongo
+`wallet_risk` if risk ≥ 0.01, `_id` = address (an address the API cannot find has no known risk).
 
 ## Sources and spike tools (BAT-01)
 
@@ -137,3 +151,59 @@ Verified (2026-11-23, GTO-BTC pump, 8 days): host run inserted 5,132 trades (no 
 `usd_missing`); the DAG run then uploaded the 8 BTCUSDT klines files (588,813 bytes), skipped the 8 trades
 files, merged 11,520 BTC minute prices and re-merged the trades: 0 inserted, 5,132 already in Silver,
 `quote_qty_usd` filled for all of them (GTO ≈ $0.0055; pump day $164k vs $12k–$72k on baseline days).
+
+### Gold features + baselines (BAT-05)
+
+`jobs/gold_symbol_features.py --date D [--symbol S] [--export-as-of D']`, task `gold_features` of
+`binance_vision_daily`. Features per 60 s window are `cryptoguard_common.features.window_features` (the detector's
+function) for every exchange and for `ALL`; the baseline of day D uses the `detector.baseline_days` before D, with
+quiet minutes counted as 0 USD and minutes with unknown USD left out; `volume_z` = shared `volume_zscore`. Both
+gold tables are MERGEd. `--export-as-of` writes `baseline:<symbol>:<exchange>:<hour>` to Redis (TTL 3 days):
+D+1 on a scheduled run (what the live detector needs tomorrow), the pump day for a single-pump replay.
+
+### Labels (BAT-06)
+
+DAG `labels_refresh` archives `SDN.XML` and the darklist once per day and the pump dataset once per git commit,
+then `jobs/labels.py --date D` rebuilds the labels of every source from all Bronze snapshots
+(`cg_batch.labels.labels_from_snapshots`: valid_from = first snapshot listing an address, valid_to = first one
+without it) and MERGEs `silver.labels` on `label_id`; `gold.pump_cases` comes from
+`contracts/reference/pump_events_candidates.csv`.
+
+### On-chain transfers (BAT-07)
+
+DAG `aws_eth_transfers_daily` (manual, `{"dates": ["YYYY-MM-DD"]}`, budget `data_budget.max_eth_days` = 1):
+archives ETHUSDT 1m klines of D-1..D, then `jobs/onchain_transfers.py --date D` reads
+`s3://aws-public-blockchain/v1.0/eth/token_transfers/date=D/` anonymously (≈ 352 MB, per-bucket s3a settings in
+`spark_session.py`), writes the tracked tokens once to `bronze/aws_eth/token_transfers/date=D/`, and turns them
+into OnchainTransfer v1 (`cg_batch.onchain`: padded addresses → 20 bytes, decimals, USD as of the block minute
+with a 5-minute look-back, WETH priced as ETH, `status = confirmed`) → MERGE `silver.onchain_transfers`.
+Native ETH value transfers are not in `token_transfers` (they need `transactions`, 0.8 GB/day): out of budget.
+
+### Wallet graph (BAT-08/09)
+
+`jobs/wallet_graph.py --date D [--no-export]`, task `wallet_graph` after `silver_onchain`: overwrites the D
+partition of `gold.wallet_edges` and `gold.wallet_risk` (formula above), then exports to Redis and Mongo.
+Iterative DataFrame joins, no GraphFrames (extra jar not in the image; 3 + 10 rounds are plain joins).
+
+### Exchange wallets (BAT-13)
+
+`contracts/reference/exchange_wallets.csv`: every row cites a public `source_url` pinned to a commit. Rows are
+generated, never typed: `python -m cg_batch.tools.exchange_wallets --file <adapter.js> --exchange okx
+--source-url <url>` copies the `ethereum.owners` literal of a DefiLlama-Adapters CEX file (sources in
+docs/source-notes.md §7). The wallet_graph job loads them (taint stop, risk cap) and writes
+`exchange_wallet:<address>` = exchange to Redis (no TTL).
+
+### Data quality (BAT-14)
+
+`jobs/data_quality.py --date D`, DAG `data_quality_daily`: one `gold.data_quality_daily` row per (dt, source),
+recomputed from Bronze with the same parsers as the Silver jobs, so a re-run gives the same row. Column
+definitions per source are in the `cg_batch/quality.py` docstring (shared with R2 and R5):
+`binance_vision`, `binance_vision_klines_1m`, `live`, `aws_eth`, plus `dlq_count` from `bronze/kafka/dlq.*`.
+
+### Elliptic validation (BAT-10)
+
+`python -m cg_batch.graph.elliptic --dir data/raw/elliptic --out data/raw/elliptic/report.json` after
+downloading the Kaggle dataset by hand (login needed; only `elliptic_txs_classes.csv`, `elliptic_txs_edgelist.csv`
+and the first two columns of `elliptic_txs_features.csv` are read). Per time step, 30 % of the illicit
+transactions are revealed as seeds; taint, hops, degree and random scores of the other labelled transactions are
+compared by ROC AUC and precision@k.

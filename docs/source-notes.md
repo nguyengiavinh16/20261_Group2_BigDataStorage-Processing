@@ -152,3 +152,20 @@ Pitfalls:
 | 3 | AWS addresses are 32-byte padded | Silent zero matches in graph joins | Normalise in BAT-07 (`evm.normalize_address`), add a test | R4 (BAT-07) |
 | 4 | OFAC has no listing dates; darklist is stale (2020) | Historical labels (`valid_from`) are approximate | Archive SDN.XML daily from now on; document the limitation in O6 | R4 (BAT-06), R5 |
 | 5 | Pump labels are on 2018–2021 BTC pairs, but the live stream runs on 2026 USDT pairs | The evaluation is offline-only; live alerts have no ground truth | Expected (brief §7). Say so explicitly in the O6 report | R5 |
+
+## 7. Exchange wallets (BAT-13, 2026-11-30)
+
+| | |
+|---|---|
+| Source | DefiLlama-Adapters, CEX proof-of-reserves adapters (public GitHub) |
+| OKX | `projects/okex/index.js` at commit `c21ae75efefe2c47605dfa2d46c050ecb28927f0` (2026-11-18): `ethereum.owners` = **263 unique addresses**; the last 25 are commented `// OKX proof of reserves, 2026-11-01 snapshot`, the others carry no comment |
+| Binance | `projects/binance/index.js` has no address literal: it fetches `https://www.binance.com/bapi/apex/v1/public/apex/market/por/address` (Binance PoR) at run time. Not added yet: reading that API from this machine was not approved |
+| Coinbase, Kraken | no CEX adapter in the repo (only `coinbase-btc`); no row |
+
+Pitfalls:
+- A PoR list proves custody, not "deposit address": `wallet_role = reserve`. Hot/deposit wallets would need
+  another public source (e.g. Etherscan labels, which block automated reads).
+- Lists change: always pin `source_url` to a commit and regenerate with `cg_batch.tools.exchange_wallets`.
+- Only OKX is covered, so taint stops at OKX wallets but still flows through Binance/Coinbase/Kraken wallets;
+  wallet_risk of those exchanges' wallets is not capped yet.
+
