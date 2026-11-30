@@ -1,5 +1,7 @@
 # batch/: lakehouse, labels, graph (owner: R4)
 
+Technology overview, benefits and a detailed walk-through of every part (Vietnamese): [TECHNOLOGY.md](TECHNOLOGY.md).
+
 ```
 batch/
 ├── ddl/iceberg_tables.sql         # Silver/Gold table definitions = batch contract
