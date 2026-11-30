@@ -82,6 +82,13 @@ replay:
   speed: 50.0                             # 1.0 = real time
   topic_prefix: replay.
 
+labels:                                   # BAT-06: silver.labels confidence per source (label.v1)
+  confidence:
+    ofac: 1.0                             # sanctioned by law
+    darklist: 0.6                         # community list, stale since 2020 (docs/source-notes.md §4)
+    pump_dataset: 0.9                     # Telegram announcements, not confirmed trades
+    manual: 0.8
+
 data_budget:                              # guard rails for downloads
   max_days_history: 30
   max_symbols: 20
