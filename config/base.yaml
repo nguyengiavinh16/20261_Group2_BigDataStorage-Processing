@@ -89,6 +89,16 @@ labels:                                   # BAT-06: silver.labels confidence per
     pump_dataset: 0.9                     # Telegram announcements, not confirmed trades
     manual: 0.8
 
+graph:                                    # BAT-08/09 wallet graph and risk (batch/README.md formula)
+  window_days: 1                          # transfers aggregated into gold.wallet_edges per run
+  decay: 0.5                              # taint kept per hop (cg_batch.graph.taint)
+  max_hops: 3
+  seed_labels: [sanctioned, scam, phishing, illicit, mixer]
+  exchange_risk_cap: 0.3                  # exchange wallets receive everything
+  pagerank_iterations: 10
+  redis_min_risk: 0.1                     # wallet_risk:<address> only above this (data-contracts §4)
+  mongo_min_risk: 0.01                    # Mongo wallet_risk: wallets with any risk (API 404 = never risky)
+
 data_budget:                              # guard rails for downloads
   max_days_history: 30
   max_symbols: 20
