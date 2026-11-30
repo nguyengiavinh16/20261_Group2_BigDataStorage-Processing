@@ -92,3 +92,4 @@ labels:                                   # BAT-06: silver.labels confidence per
 data_budget:                              # guard rails for downloads
   max_days_history: 30
   max_symbols: 20
+  max_eth_days: 1                         # BAT-07: AWS token_transfers ≈ 352 MB per day

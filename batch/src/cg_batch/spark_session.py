@@ -65,7 +65,18 @@ def spark_conf(cfg: dict) -> dict[str, str]:
         "spark.hadoop.fs.s3a.access.key": access,
         "spark.hadoop.fs.s3a.secret.key": secret,
         "spark.hadoop.fs.s3a.impl": "org.apache.hadoop.fs.s3a.S3AFileSystem",
+        # BAT-07: AWS Public Blockchain is read anonymously, straight from AWS (per-bucket s3a overrides).
+        # VERIFY: class name for hadoop-aws 3.3.x (AWS SDK v1); 3.4.x keeps it as a v2 adapter.
+        f"{AWS_PUBLIC}.aws.credentials.provider": (
+            "org.apache.hadoop.fs.s3a.AnonymousAWSCredentialsProvider"
+        ),
+        f"{AWS_PUBLIC}.endpoint": "s3.us-east-2.amazonaws.com",
+        f"{AWS_PUBLIC}.endpoint.region": "us-east-2",
+        f"{AWS_PUBLIC}.path.style.access": "false",
     }
+
+
+AWS_PUBLIC = "spark.hadoop.fs.s3a.bucket.aws-public-blockchain"
 
 
 def bronze_uri(cfg: dict, *parts: str) -> str:
