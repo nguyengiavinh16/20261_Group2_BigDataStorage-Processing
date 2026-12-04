@@ -19,6 +19,10 @@ TYPES = {
     "event_ts_us": "bigint",
     "ingest_ts_us": "bigint",
     "minute_ts_us": "bigint",
+    # silver.trades_quarantine
+    "kafka_partition": "int",
+    "kafka_offset": "bigint",
+    "kafka_ts_us": "bigint",
     # gold.symbol_features_1m / symbol_baseline
     "window_seconds": "int",
     "window_start_ts_us": "bigint",
@@ -165,10 +169,10 @@ def list_keys(s3, bucket: str, prefix: str) -> Iterator[str]:
             yield obj["Key"]
 
 
-def total_records(spark, table: str) -> int:
+def total_records(spark, table: str, branch: str = "main") -> int:
     rows = spark.sql(
-        f"SELECT summary['total-records'] AS n FROM {table}.snapshots"
-        " ORDER BY committed_at DESC LIMIT 1"
+        f"SELECT s.summary['total-records'] AS n FROM {table}.refs r"
+        f" JOIN {table}.snapshots s ON s.snapshot_id = r.snapshot_id WHERE r.name = '{branch}'"
     ).collect()
     return int(rows[0]["n"]) if rows and rows[0]["n"] is not None else 0
 
@@ -185,15 +189,24 @@ def minute_prices(spark, catalog: str, days: Iterable[str]) -> dict[tuple[str, i
 
 
 def merge_into(
-    spark, table: str, src, on: str, *, when_matched: str = "", insert: bool = True
+    spark,
+    table: str,
+    src,
+    on: str,
+    *,
+    when_matched: str = "",
+    insert: bool = True,
+    branch: str = "main",
 ) -> int:
     """MERGE `src` into `table` (`t` = target, `s` = source); returns the net number of rows added.
 
-    `when_matched` is an optional clause such as "WHEN MATCHED THEN UPDATE SET *".
+    `when_matched` is an optional clause such as "WHEN MATCHED THEN UPDATE SET *". `branch` = an existing
+    Iceberg branch to write instead of the published table.
     """
     view = f"cg_src_{table.replace('.', '_')}"
     src.createOrReplaceTempView(view)
     clauses = [c for c in (when_matched, "WHEN NOT MATCHED THEN INSERT *" if insert else "") if c]
-    before = total_records(spark, table)
-    spark.sql(f"MERGE INTO {table} t USING {view} s ON {on} {' '.join(clauses)}")
-    return total_records(spark, table) - before
+    target = table if branch == "main" else f"{table}.branch_{branch}"
+    before = total_records(spark, table, branch)
+    spark.sql(f"MERGE INTO {target} t USING {view} s ON {on} {' '.join(clauses)}")
+    return total_records(spark, table, branch) - before

@@ -10,6 +10,7 @@ PACKAGES = [
     "org.apache.iceberg:iceberg-aws-bundle:1.6.1",
     "org.postgresql:postgresql:42.7.3",
     "org.apache.hadoop:hadoop-aws:3.3.4",
+    "org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3",  # BAT-15, must equal the Spark version
 ]
 
 
@@ -65,6 +66,8 @@ def spark_conf(cfg: dict) -> dict[str, str]:
         "spark.hadoop.fs.s3a.access.key": access,
         "spark.hadoop.fs.s3a.secret.key": secret,
         "spark.hadoop.fs.s3a.impl": "org.apache.hadoop.fs.s3a.S3AFileSystem",
+        # Iceberg locations are s3://; remove_orphan_files lists them through Hadoop (BAT-17)
+        "spark.hadoop.fs.s3.impl": "org.apache.hadoop.fs.s3a.S3AFileSystem",
         # BAT-07: AWS Public Blockchain is read anonymously, straight from AWS (per-bucket s3a overrides).
         # VERIFY: class name for hadoop-aws 3.3.x (AWS SDK v1); 3.4.x keeps it as a v2 adapter.
         f"{AWS_PUBLIC}.aws.credentials.provider": (

@@ -13,7 +13,7 @@ def test_real_ddl_file_parses_into_namespaces_and_tables():
         ("namespace", "cg.gold"),
     ]
     tables = [name for kind, name in objects if kind == "table"]
-    assert len(tables) == 11
+    assert len(tables) == 13
     assert {"cg.silver.trades", "cg.gold.pump_cases", "cg.gold.data_quality_daily"} <= set(tables)
     assert all("--" not in s for s in statements)
 

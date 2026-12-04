@@ -99,6 +99,23 @@ graph:                                    # BAT-08/09 wallet graph and risk (bat
   redis_min_risk: 0.1                     # wallet_risk:<address> only above this (data-contracts §4)
   mongo_min_risk: 0.01                    # Mongo wallet_risk: wallets with any risk (API 404 = never risky)
 
+stream_lakehouse:                         # BAT-15: canonical.trades.v1 → Silver/Gold (Spark Structured Streaming)
+  trigger_seconds: 60                     # one Iceberg commit per table per trigger: lower = more small files
+  max_offsets_per_trigger: 50000          # back-pressure: bounds the micro-batch after an outage
+  max_future_seconds: 60                  # event_ts beyond broker time + this → FUTURE_EVENT
+  shuffle_partitions: 4                   # also the number of state stores; fixed by the first checkpoint
+  checkpoint_prefix: checkpoints/stream_lakehouse
+
+quality_gate:                             # BAT-16: audit of the silver.trades branch before it is published
+  max_reject_ratio: 0.01
+  max_usd_missing_ratio: 0.05             # no USD price → volume_z null → the pump rule can never fire
+
+maintenance:                              # BAT-17: Iceberg tables
+  snapshot_days: 7                        # time travel kept
+  snapshots_min: 5
+  orphan_days: 3                          # files no snapshot references (crashed writers)
+  metadata_versions: 20
+
 data_budget:                              # guard rails for downloads
   max_days_history: 30
   max_symbols: 20

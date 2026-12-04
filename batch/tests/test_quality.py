@@ -1,8 +1,3 @@
-import os
-import shutil
-
-import pytest
-
 from cg_batch import quality
 from cg_batch.jobs import data_quality as job
 
@@ -54,28 +49,6 @@ def test_rows_and_dlq_attribution():
         computed_at_ts_us=5,
     )
     assert set(out[0]) == set(quality.DQ_FIELDS)
-
-
-@pytest.fixture(scope="module")
-def spark():
-    pytest.importorskip("pyspark")
-    if not (os.environ.get("JAVA_HOME") or shutil.which("java")):
-        pytest.skip("no Java for a local Spark session")
-    import sys
-
-    from pyspark.sql import SparkSession
-
-    os.environ.setdefault("PYSPARK_PYTHON", sys.executable)
-    session = (
-        SparkSession.builder.master("local[1]")
-        .appName("cg-test-quality")
-        .config("spark.sql.shuffle.partitions", "2")
-        .config("spark.ui.enabled", "false")
-        .config("spark.sql.session.timeZone", "UTC")
-        .getOrCreate()
-    )
-    yield session
-    session.stop()
 
 
 TRADES = (

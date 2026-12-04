@@ -1,6 +1,4 @@
 import json
-import os
-import shutil
 
 import pytest
 
@@ -187,33 +185,6 @@ def test_labelled_rows_and_window():
     assert [r["address"] for r in rows] == sorted([S, D, C])
     assert risk.window_days(AS_OF, 2) == ["2026-11-19", "2026-11-20"]
     assert risk.exchange_wallets() == risk.exchange_wallets()  # loads the reference CSV
-
-
-def _java() -> bool:
-    return bool(os.environ.get("JAVA_HOME") or shutil.which("java"))
-
-
-@pytest.fixture(scope="module")
-def spark():
-    pytest.importorskip("pyspark")
-    if not _java():
-        pytest.skip("no Java for a local Spark session")
-    import sys
-
-    from pyspark.sql import SparkSession
-
-    os.environ.setdefault("PYSPARK_PYTHON", sys.executable)
-    session = (
-        SparkSession.builder.master("local[1]")
-        .appName("cg-test-graph")
-        .config("spark.sql.shuffle.partitions", "2")
-        .config("spark.ui.enabled", "false")
-        .config("spark.driver.memory", "1g")
-        .config("spark.sql.session.timeZone", "UTC")
-        .getOrCreate()
-    )
-    yield session
-    session.stop()
 
 
 TRANSFER_SCHEMA = (

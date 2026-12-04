@@ -29,6 +29,18 @@ CREATE TABLE IF NOT EXISTS cg.silver.trades (
 ) USING iceberg
 PARTITIONED BY (days(event_ts), exchange);
 
+-- Messages of canonical.trades.v1 the streaming job could not load (BAT-15), with their Kafka position.
+CREATE TABLE IF NOT EXISTS cg.silver.trades_quarantine (
+  topic           STRING    NOT NULL,
+  kafka_partition INT       NOT NULL,
+  kafka_offset    BIGINT    NOT NULL,
+  kafka_ts_us     BIGINT    NOT NULL,   -- broker time; with topic/partition/offset = merge key
+  kafka_ts        TIMESTAMP NOT NULL,
+  reject_reason   STRING    NOT NULL,   -- PARSE_ERROR | SCHEMA_ERROR | FUTURE_EVENT
+  raw_value       STRING
+) USING iceberg
+PARTITIONED BY (days(kafka_ts));
+
 -- OnchainTransfer v1 rows from AWS public blockchain token_transfers (+ archived stream).
 CREATE TABLE IF NOT EXISTS cg.silver.onchain_transfers (
   event_id        STRING    NOT NULL,
@@ -126,6 +138,15 @@ CREATE TABLE IF NOT EXISTS cg.gold.alerts_history (
   replay_run_id STRING, detected_at TIMESTAMP
 ) USING iceberg
 PARTITIONED BY (days(detected_at));
+
+-- Live stream health per event-time minute (BAT-15): written once, when the watermark closes the minute.
+CREATE TABLE IF NOT EXISTS cg.gold.stream_quality_1m (
+  window_start TIMESTAMP, window_start_ts_us BIGINT, exchange STRING, symbol STRING,
+  records_in BIGINT, duplicates BIGINT,
+  missing_ids BIGINT,                   -- Binance only (consecutive trade ids): holes inside the minute
+  p95_ingest_lag_ms DOUBLE, max_ingest_lag_ms DOUBLE
+) USING iceberg
+PARTITIONED BY (days(window_start));
 
 -- Output O7 (data quality report), one row per source per day.
 CREATE TABLE IF NOT EXISTS cg.gold.data_quality_daily (

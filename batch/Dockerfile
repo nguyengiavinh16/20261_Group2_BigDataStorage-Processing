@@ -10,6 +10,11 @@ ADD --chmod=644 ${MAVEN}/org/apache/iceberg/iceberg-aws-bundle/1.6.1/iceberg-aws
 ADD --chmod=644 ${MAVEN}/org/postgresql/postgresql/42.7.3/postgresql-42.7.3.jar /opt/spark/jars/
 ADD --chmod=644 ${MAVEN}/org/apache/hadoop/hadoop-aws/3.3.4/hadoop-aws-3.3.4.jar /opt/spark/jars/
 ADD --chmod=644 ${MAVEN}/com/amazonaws/aws-java-sdk-bundle/1.12.262/aws-java-sdk-bundle-1.12.262.jar /opt/spark/jars/
+# BAT-15: Kafka source; token-provider, kafka-clients and commons-pool2 are its runtime dependencies (pom 3.5.3)
+ADD --chmod=644 ${MAVEN}/org/apache/spark/spark-sql-kafka-0-10_2.12/3.5.3/spark-sql-kafka-0-10_2.12-3.5.3.jar /opt/spark/jars/
+ADD --chmod=644 ${MAVEN}/org/apache/spark/spark-token-provider-kafka-0-10_2.12/3.5.3/spark-token-provider-kafka-0-10_2.12-3.5.3.jar /opt/spark/jars/
+ADD --chmod=644 ${MAVEN}/org/apache/kafka/kafka-clients/3.4.1/kafka-clients-3.4.1.jar /opt/spark/jars/
+ADD --chmod=644 ${MAVEN}/org/apache/commons/commons-pool2/2.11.1/commons-pool2-2.11.1.jar /opt/spark/jars/
 WORKDIR /app
 # Ubuntu 22.04's pip 22 + setuptools 59 ignore PEP 621 [project] metadata: libs/common got installed as
 # "UNKNOWN" with no modules and no deps (seen in BAT-02). Upgrade first.

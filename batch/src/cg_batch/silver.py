@@ -50,6 +50,7 @@ KLINES_SOURCE = "binance_vision_klines_1m"
 MINUTE = 60
 RAW_MAX = 200
 
+DATASET_URI = "cg://silver/trades"  # Airflow Dataset: binance_vision_daily updates it, data_quality_daily reacts
 Prices = Mapping[tuple[str, int], float]  # (asset, minute_ts_us) → USD price
 
 
@@ -103,10 +104,14 @@ def trade_records(
         yield {k: rec.get(k) for k in OUT_FIELDS}
 
 
+def _no_constant(name: str):
+    raise ValueError(f"not JSON: {name}")  # NaN passes "exclusiveMinimum: 0" of the schema
+
+
 def live_trade_record(line: str, *, prices: Prices | None = None) -> dict:
     """One line of the Kafka archive of canonical.trades.v1 (ING-08 jsonl: one message value per line)."""
     try:
-        rec = json.loads(line)
+        rec = json.loads(line, parse_constant=_no_constant)
     except ValueError:
         return _reject(OUT_FIELDS, "PARSE_ERROR", line, source="live")
     if not isinstance(rec, dict) or not is_valid(rec, "canonical_trade.v1"):

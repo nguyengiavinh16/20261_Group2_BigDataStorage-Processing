@@ -67,6 +67,47 @@ def canonical_symbols(symbols: list[str]) -> list[str]:
     return sorted({natives.get(s, s) for s in symbols})
 
 
+def features_df(trades, computed_at: int, baselines: dict[str, list[dict]] | None = None):
+    """Trades → FEATURE_COLUMNS per (symbol, exchange | ALL, window). `baselines` = {day: gold.symbol_baseline
+    rows}, when they are already known (stream); the batch job derives them from these features instead."""
+    from pyspark.sql import functions as sf
+
+    cols, by_day = gold.FEATURE_COLUMNS, baselines or {}
+
+    def features_fn(pdf):
+        recs = gold.symbol_features(
+            pandas_records(pdf),
+            symbol=pdf["symbol"].iloc[0],
+            window_seconds=WINDOW_SECONDS,
+            computed_at_ts_us=computed_at,
+        )
+        recs = gold.apply_baseline(recs, by_day.get(pdf["dt"].iloc[0], ()))
+        return concat_frames(to_frames(({k: r[k] for k in cols} for r in recs), cols), cols)
+
+    return (
+        trades.select(*TRADE_COLUMNS)
+        .withColumn("dt", sf.date_format(sf.expr("timestamp_micros(event_ts_us)"), "yyyy-MM-dd"))
+        .groupBy("symbol", "dt")
+        .applyInPandas(features_fn, spark_schema(cols, extra=()))
+    )
+
+
+def merge_features(spark, catalog: str, features, days: list[str]) -> int:
+    """FEATURE_COLUMNS rows → MERGE gold.symbol_features_1m (a recomputed window replaces the old row)."""
+    from pyspark.sql import functions as sf
+
+    keys = ("symbol", "exchange", "window_seconds", "window_start_ts_us")
+    return merge_into(
+        spark,
+        f"{catalog}.gold.symbol_features_1m",
+        features.withColumn("window_start", sf.expr("timestamp_micros(window_start_ts_us)")),
+        " AND ".join(f"t.{k} = s.{k}" for k in keys)
+        + " AND "
+        + day_predicate("t.window_start", days),
+        when_matched="WHEN MATCHED THEN UPDATE SET *",
+    )
+
+
 def export_baselines(redis_client, rows: list[dict]) -> int:
     pipe = redis_client.pipeline(transaction=False)
     for r in rows:
@@ -100,23 +141,9 @@ def main(argv: list[str] | None = None) -> None:
     trades = spark.table(f"{catalog}.silver.trades").where(day_predicate("event_ts", read_days))
     if symbols:
         trades = trades.where(sf.col("symbol").isin(symbols))
-    trades = trades.select(*TRADE_COLUMNS).withColumn(
-        "dt", sf.date_format(sf.expr("timestamp_micros(event_ts_us)"), "yyyy-MM-dd")
-    )
     feature_cols = gold.FEATURE_COLUMNS
     feature_schema = spark_schema(feature_cols, extra=())
-
-    def features_fn(pdf):
-        recs = gold.symbol_features(
-            pandas_records(pdf),
-            symbol=pdf["symbol"].iloc[0],
-            window_seconds=WINDOW_SECONDS,
-            computed_at_ts_us=computed_at,
-        )
-        rows = ({k: r[k] for k in feature_cols} for r in recs)
-        return concat_frames(to_frames(rows, feature_cols), feature_cols)
-
-    features = trades.groupBy("symbol", "dt").applyInPandas(features_fn, feature_schema).persist()
+    features = features_df(trades, computed_at).persist()
     target_days = [date.fromisoformat(d) for d in days]
 
     def baseline_parts(pdf):
@@ -136,25 +163,14 @@ def main(argv: list[str] | None = None) -> None:
         return concat_frames(to_frames(rows, cols), cols)
 
     grouped = features.groupBy("symbol", "exchange")
-    out_features = grouped.applyInPandas(with_baseline_fn, feature_schema).withColumn(
-        "window_start", sf.expr("timestamp_micros(window_start_ts_us)")
-    )
+    out_features = grouped.applyInPandas(with_baseline_fn, feature_schema)
     baselines = (
         grouped.applyInPandas(baseline_fn, spark_schema(gold.BASELINE_COLUMNS, extra=()))
         .withColumn("as_of_date", sf.to_date("as_of_date"))
         .persist()
     )
 
-    table_cols = [*feature_cols[:5], "window_start", *feature_cols[5:]]
-    keys = ("symbol", "exchange", "window_seconds", "window_start_ts_us")
-    on = " AND ".join(f"t.{k} = s.{k}" for k in keys)
-    merged = merge_into(
-        spark,
-        f"{catalog}.gold.symbol_features_1m",
-        out_features.select(*table_cols),
-        on + " AND " + day_predicate("t.window_start", days),
-        when_matched="WHEN MATCHED THEN UPDATE SET *",
-    )
+    merged = merge_features(spark, catalog, out_features, days)
     base_keys = ("symbol", "exchange", "hour_of_day", "as_of_date")
     merge_into(
         spark,
