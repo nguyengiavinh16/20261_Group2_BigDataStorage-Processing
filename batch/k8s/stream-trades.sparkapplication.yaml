@@ -1,0 +1,46 @@
+# BAT-15: always-on Spark Structured Streaming job, canonical.trades.v1 → silver.trades, gold.* (docs:
+# batch/STREAMING.md). Needs: Kafka (make up), make up-batch, make image-batch, secret cg-batch-env, new tables
+# created by apply-ddl.sparkapplication.yaml.
+#   kubectl apply -f batch/k8s/stream-trades.sparkapplication.yaml
+#   kubectl -n cg-batch logs -f cg-stream-trades-driver | grep -E 'micro-batch merged|stream progress'
+#   kubectl -n cg-batch delete sparkapplication cg-stream-trades      # stop; the checkpoint keeps the position
+# Never run a second copy on the same checkpoint.
+apiVersion: sparkoperator.k8s.io/v1beta2
+kind: SparkApplication
+metadata:
+  name: cg-stream-trades
+  namespace: cg-batch
+  labels: {app.kubernetes.io/part-of: cryptoguard, cg/task: BAT-15}
+spec:
+  type: Python
+  pythonVersion: "3"
+  mode: cluster
+  image: cg-batch:dev
+  imagePullPolicy: IfNotPresent
+  mainApplicationFile: local:///app/batch/src/cg_batch/jobs/stream_trades.py
+  arguments: []
+  sparkVersion: "3.5.3"
+  restartPolicy:                       # a failed query ends the app; it resumes from its checkpoint
+    type: OnFailure
+    onFailureRetries: 20
+    onFailureRetryInterval: 30
+    onSubmissionFailureRetries: 5
+    onSubmissionFailureRetryInterval: 30
+  driver:
+    cores: 1
+    memory: 1g
+    serviceAccount: spark-operator-spark
+    env: &cg-env
+      - {name: CG_PROFILE, value: local}
+      - {name: CG_POSTGRES__HOST, value: cg-postgres.cg-storage}
+      - {name: CG_POSTGRES__PORT, value: "5432"}
+      - {name: CG_STORAGE__ENDPOINT, value: "http://cg-minio.cg-storage:9000"}
+      - {name: CG_KAFKA__BOOTSTRAP_SERVERS, value: "cg-kafka-kafka-bootstrap.cg-kafka:9092"}
+    envFrom: &cg-secret
+      - secretRef: {name: cg-batch-env}
+  executor:
+    instances: 1
+    cores: 1
+    memory: 1g
+    env: *cg-env
+    envFrom: *cg-secret

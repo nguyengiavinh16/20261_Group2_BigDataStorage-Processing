@@ -10,6 +10,7 @@ Write one whenever you: change a contract incompatibly, pick/replace a technolog
 | [0003](ADR-0003-pyflink-pure-logic.md) | PyFlink for streaming; business logic in pure Python | Accepted |
 | [0004](ADR-0004-microsecond-timestamps.md) | Integer epoch-microsecond timestamps in all messages | Accepted |
 | [0005](ADR-0005-iceberg-jdbc-catalog.md) | Iceberg tables with a JDBC (Postgres) catalog | Accepted |
+| [0006](ADR-0006-streaming-lakehouse.md) | Spark Structured Streaming writes live trades into the lakehouse | Proposed |
 
 Template:
 
