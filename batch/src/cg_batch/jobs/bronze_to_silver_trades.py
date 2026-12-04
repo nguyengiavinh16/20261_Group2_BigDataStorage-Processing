@@ -12,18 +12,23 @@
    bronze/kafka/canonical.trades.v1/dt=<day>/ (ING-08 jsonl.gz) → mapInPandas(cg_batch.silver) → dedup on
    event_id → MERGE INTO silver.trades: a new event_id is inserted; an existing row is kept as is, except that
    a null quote_qty_usd is filled in once the price is known. Re-running the same days inserts nothing.
-4. One log line with counts per day and source (records_in, valid, rejected by reason, usd_missing) plus
+4. Write-Audit-Publish (BAT-16): step 3 writes to an Iceberg branch, audit_silver measures it, and main is
+   fast-forwarded to it only if cg_batch.audit finds nothing. Otherwise the job fails, readers keep the old data
+   and the branch stays readable 7 days: SELECT … FROM cg.silver.trades.branch_<name>. If the streaming job
+   committed to main meanwhile, the fast-forward is refused; a re-run (Airflow retry) starts from the new main.
+5. One log line with counts per day and source (records_in, valid, rejected by reason, usd_missing) plus
    in-batch duplicates and rows inserted: the inputs of gold.data_quality_daily (BAT-14).
 """
 
 import argparse
+import hashlib
 import logging
 import time
 from collections import defaultdict
 from collections.abc import Iterable
 from datetime import date
 
-from cg_batch import silver
+from cg_batch import audit, silver
 from cg_batch.spark_io import (
     day_predicate,
     list_keys,
@@ -104,15 +109,48 @@ def _live_days(cfg: dict, s3, days: list[str]) -> list[str]:
     ]
 
 
-def _merge(spark, table: str, src, on: str, *, fill_usd: bool) -> int:
-    """MERGE `src` into `table`; returns the number of rows inserted (from snapshot summaries)."""
-    update = (
-        "WHEN MATCHED AND t.quote_qty_usd IS NULL AND s.quote_qty_usd IS NOT NULL "
-        "THEN UPDATE SET t.quote_qty_usd = s.quote_qty_usd"
-        if fill_usd
-        else ""
+FILL_USD = (
+    "WHEN MATCHED AND t.quote_qty_usd IS NULL AND s.quote_qty_usd IS NOT NULL "
+    "THEN UPDATE SET t.quote_qty_usd = s.quote_qty_usd"
+)
+
+
+def audit_branch(days: list[str], symbols: list[str]) -> str:
+    """Same arguments → same branch, so a retry replaces the branch of the failed attempt."""
+    return "audit_" + hashlib.sha1(repr((days, sorted(symbols))).encode()).hexdigest()[:10]
+
+
+def audit_silver(spark, table: str, branch: str, days: list[str]) -> dict:
+    """What cg_batch.audit needs to know about the days just written, on the branch and on main."""
+    where = day_predicate("event_ts", days)
+    bad = " OR ".join(
+        f"{c} IS NULL OR isnan({c}) OR {c} <= 0 OR {c} = double('Infinity')"
+        for c in ("price", "qty")
     )
-    return merge_into(spark, table, src, on, when_matched=update)
+    return (
+        spark.sql(
+            f"SELECT count(*) AS branch_rows, count(*) - count(DISTINCT event_id) AS duplicate_ids,"
+            f" count_if({bad}) AS bad_values,"
+            f" (SELECT count(*) FROM {table} WHERE {where}) AS main_rows"
+            f" FROM {table}.branch_{branch} WHERE {where}"
+        )
+        .first()
+        .asDict()
+    )
+
+
+def start_branch(spark, table: str, branch: str) -> None:
+    # not CREATE OR REPLACE: Iceberg refuses to replace while main is still empty (first load that failed)
+    spark.sql(f"ALTER TABLE {table} DROP BRANCH IF EXISTS {branch}")
+    spark.sql(f"ALTER TABLE {table} CREATE BRANCH {branch} RETAIN 7 DAYS")
+
+
+def publish_branch(spark, table: str, branch: str) -> None:
+    catalog, name = table.split(".", 1)
+    spark.sql(
+        f"CALL {catalog}.system.fast_forward(table => '{name}', branch => 'main', to => '{branch}')"
+    )
+    spark.sql(f"ALTER TABLE {table} DROP BRANCH {branch}")
 
 
 def _counts(records) -> list[dict]:
@@ -168,7 +206,7 @@ def load_minute_prices(spark, cfg: dict, s3, days: list[str]) -> dict:
     on = "t.asset = s.asset AND t.minute_ts_us = s.minute_ts_us AND " + day_predicate(
         "t.minute_ts", days
     )
-    inserted = _merge(spark, f"{catalog}.silver.minute_price", src, on, fill_usd=False)
+    inserted = merge_into(spark, f"{catalog}.silver.minute_price", src, on)
     records.unpersist()
     return {"files": n_files, "inserted": inserted, "report": report}
 
@@ -222,7 +260,7 @@ def load_trades(spark, cfg: dict, s3, days: list[str], symbols: list[str]) -> di
     prices = minute_prices(spark, catalog, days)
     records, files, live_days = trade_records_df(spark, cfg, s3, days, symbols, prices)
     if records is None:
-        return {"files": 0, "live_days": [], "inserted": 0, "report": []}
+        return {"files": 0, "live_days": [], "inserted": 0, "report": [], "audit_failures": []}
     records = records.persist()
     report = _counts(records)
     deduped = records.where(sf.col("reject_reason").isNull()).dropDuplicates(["event_id"]).persist()
@@ -231,10 +269,19 @@ def load_trades(spark, cfg: dict, s3, days: list[str], symbols: list[str]) -> di
         *silver.TRADE_FIELDS[:-1], "event_ts", "source"
     )
     on = "t.event_id = s.event_id AND " + day_predicate("t.event_ts", days)
-    inserted = _merge(spark, f"{catalog}.silver.trades", src, on, fill_usd=True)
+    table, branch = f"{catalog}.silver.trades", audit_branch(days, symbols)
+    start_branch(spark, table, branch)
+    inserted = merge_into(spark, table, src, on, when_matched=FILL_USD, branch=branch)
+    metrics = audit.merge_metrics(report, audit_silver(spark, table, branch, days))
+    failed = audit.failures(metrics, cfg["quality_gate"])
+    if not failed:
+        publish_branch(spark, table, branch)
     records.unpersist()
     deduped.unpersist()
     return {
+        "audit": metrics,
+        "audit_failures": failed,
+        "audit_branch": branch if failed else None,
         "files": len(files),
         "live_days": live_days,
         "inserted": inserted,
@@ -261,8 +308,8 @@ def main(argv: list[str] | None = None) -> None:
     rejected = sum(sum(r["rejected"].values()) for r in trades["report"])
     log_kv(
         log,
-        logging.WARNING if rejected else logging.INFO,
-        "silver trades merged",
+        logging.WARNING if rejected or trades["audit_failures"] else logging.INFO,
+        "silver trades NOT published" if trades["audit_failures"] else "silver trades merged",
         job="bronze_to_silver_trades",
         days=days,
         symbols=args.symbol,
@@ -275,6 +322,8 @@ def main(argv: list[str] | None = None) -> None:
     spark.stop()
     if not trades["files"] and not trades["live_days"]:
         log_kv(log, logging.WARNING, "no trade files in Bronze for these days", days=days)
+    if trades["audit_failures"]:
+        raise SystemExit(f"audit failed, nothing published: {trades['audit_failures']}")
 
 
 if __name__ == "__main__":
