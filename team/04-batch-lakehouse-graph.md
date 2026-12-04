@@ -104,6 +104,15 @@ Bronze trên MinIO (local) hoặc GCS (cloud), luôn truy cập qua S3 API (`cg_
 - [x] **BAT-14** `gold.data_quality_daily` từ Bronze DLQ + Silver counts (+ metric stream từ ING-09) → O7.
   - *Kết quả (2026-11-30):* `cg_batch.quality`, job `data_quality`, DAG `data_quality_daily`; đếm lại từ Bronze bằng cùng parser của Silver, MERGE theo (dt, source). `airflow dags test` cho 2020-11-02/03 (GTO-BTC): 4 dòng (`binance_vision` 416 / 2.296 trade, `binance_vision_klines_1m` 1.440 phút), 0 lỗi, 0 gap, khớp số của BAT-04. Phần DLQ và nguồn `live` có code + test nhưng chưa có dữ liệu thật (chờ ING-08/09); onchain chạy khi có BAT-07.
 
+### Nâng cao (thêm 2026-12-04, theo `levelupproject.txt`; giải thích từng cách xử lý: `batch/STREAMING.md`)
+- [x] **BAT-15** Streaming lakehouse: Kafka `canonical.trades.v1` → `silver.trades`, `gold.symbol_features_1m` trong khoảng 1 phút; quarantine, giao dịch trễ, chống trùng, chịu lỗi (ADR-0006, Proposed).
+  - *Kết quả (2026-12-04):* chạy trên kind với Kafka thật. 24.761 dòng không mất không trùng sau khi giết driver giữa batch; phát lại 5.132 giao dịch GTO thật thì chèn 0 dòng. **Chưa có dữ liệu live thật** (chờ ING-06).
+- [x] **BAT-16** Cổng Write–Audit–Publish cho `silver.trades` bằng nhánh Iceberg.
+  - *Kết quả (2026-12-04):* `airflow dags test` vụ GTO-BTC đạt và công bố; ép ngưỡng thì job fail và `main` giữ nguyên.
+- [x] **BAT-17** `data_quality_daily` chạy theo Airflow Dataset; DAG `lakehouse_maintenance`.
+  - *Kết quả (2026-12-04):* Dataset kích hoạt đúng 8 ngày vừa nạp; bảo trì dry-run 13 bảng, chạy thật trên 2 bảng Gold. Chưa xóa snapshot cũ trên cụm.
+- *Cần báo nhóm:* R1: `up-local.sh` cài Strimzi `latest` (1.x) chỉ còn API `v1`, trong khi manifest dùng `v1beta2`; cần pin 0.51.0 (đã kiểm) hoặc đổi manifest. R2/R3: duyệt ADR-0006 và thêm `batch/stream_trades (R4)` vào `consumers` của `canonical.trades.v1`. R5: hai bảng mới `silver.trades_quarantine`, `gold.stream_quality_1m`.
+
 ### P4: Scale (cloud)
 - [ ] **BAT-11** Backfill trên GCP (3–6 tháng, 50+ symbol, 3 tháng ETH); tối ưu partition, skew (ví sàn là node siêu lớn), compaction Iceberg; đo bảng scale.
   - *Ghi chú (2026-11-30):* không làm ở pha local (cần GCP).

@@ -16,9 +16,14 @@ Manual runs (Trigger DAG w/ config), e.g. the evaluation shortlist or a backfill
 
 from datetime import datetime, timedelta
 
+from airflow.datasets import Dataset
 from airflow.decorators import dag, task
 from airflow.exceptions import AirflowFailException
 from airflow.models.param import Param
+
+from cg_batch.silver import DATASET_URI
+
+SILVER_TRADES = Dataset(DATASET_URI)
 
 
 @dag(
@@ -84,9 +89,13 @@ def binance_vision_daily():
             )
         return summary
 
-    @task
-    def silver_trades(results: list[dict], run_id: str | None = None) -> None:
-        """Run cg_batch.jobs.bronze_to_silver_trades as a SparkApplication for this run's days; wait for it."""
+    @task(outlets=[SILVER_TRADES])
+    def silver_trades(results: list[dict], run_id: str | None = None, outlet_events=None) -> None:
+        """Run cg_batch.jobs.bronze_to_silver_trades as a SparkApplication for this run's days; wait for it.
+
+        The job publishes only what passes its audit (BAT-16). Success updates the Dataset, with the days, which
+        starts data_quality_daily; a failed audit fails this task, so neither gold_features nor that run starts.
+        """
         import os
 
         from airflow.exceptions import AirflowSkipException
@@ -107,6 +116,9 @@ def binance_vision_daily():
             **spark_k8s.resources(load_config()),
         )
         spark_k8s.submit_and_wait(manifest)
+        outlet_events[SILVER_TRADES].extra = {
+            "dates": [v for flag, v in zip(args[::2], args[1::2], strict=True) if flag == "--date"]
+        }
 
     @task
     def gold_features(

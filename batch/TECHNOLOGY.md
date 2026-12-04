@@ -2,6 +2,7 @@
 
 > Phạm vi: phần việc của R4 (thư mục `batch/`, `contracts/reference/*.csv`, `docs/source-notes.md`).
 > Trạng thái: pha local (cụm kind), số liệu đo ngày 2026-11-23 → 2026-11-30 trên branch `thai`.
+> Luồng nâng cao (streaming, cổng chất lượng, bảo trì, BAT-15…17): [STREAMING.md](STREAMING.md).
 > Hướng dẫn chạy từng bước: [batch/README.md](README.md). Nguồn dữ liệu chi tiết: [docs/source-notes.md](../docs/source-notes.md).
 
 ## Mục lục
@@ -88,7 +89,7 @@ Dữ liệu thật (file Parquet) nằm trên **MinIO** qua giao thức S3.
 | Delta Lake / Hudi | Iceberg trung lập với engine (Spark, Flink, Trino đều đọc tốt), catalog JDBC đơn giản; Delta mạnh nhất khi đi cùng Databricks |
 | Hive Metastore | Thêm một dịch vụ Java nặng; JDBC catalog đủ cho quy mô dự án |
 | GraphFrames | Cần thêm jar vào image và phụ thuộc phiên bản Spark; thuật toán chỉ cần 3 vòng taint + 10 vòng PageRank, viết bằng join DataFrame lặp là đủ và kiểm được với bản tham chiếu |
-| Spark Structured Streaming cho phần batch | Batch theo ngày đủ cho nhãn, baseline, graph; streaming đã do Flink (R3) đảm nhiệm |
+| Spark Structured Streaming cho nhãn, baseline, graph | Batch theo ngày là đủ. Riêng giao dịch live đã có job streaming từ BAT-15 ([STREAMING.md](STREAMING.md)); cảnh báo vẫn do Flink (R3) |
 | Tải AWS về rồi mới xử lý | Spark đọc thẳng bucket công khai của AWS (ẩn danh), chỉ ghi phần token được theo dõi vào Bronze: đỡ một bản sao 352 MB |
 
 ## 4. Kiến trúc Lakehouse Bronze → Silver → Gold

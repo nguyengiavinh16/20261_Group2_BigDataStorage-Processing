@@ -41,6 +41,12 @@ DLQ_TOPICS = {"dlq.normalizer.v1": "live", "dlq.detector.v1": "detector"}
 MINUTES_PER_DAY = 1440
 
 
+def run_days(dates: list[str] | None, dataset_extras: Iterable[Mapping], ds: str) -> list[str]:
+    """Days of one data_quality_daily run: asked for > published by the triggering updates > the run date."""
+    published = {d for extra in dataset_extras for d in (extra or {}).get("dates", ())}
+    return sorted(set(dates or published or {ds}))
+
+
 def reason_category(reason: str | None) -> str:
     if reason is None:
         return "valid"
