@@ -1,0 +1,253 @@
+# =============================================================================
+# FILE: infra/k8s/40-apps/collectors.yaml
+# THUỘC PHẦN: Người 1 – Hạ tầng Ứng dụng (vận hành Collectors của Người 2)
+#
+# NÓ LÀM GÌ:
+#   Tạo 5 Deployment chạy độc lập cho 5 nguồn thu thập dữ liệu thời gian thực:
+#     1. `collector-binance`  : luồng giao dịch sàn Binance (MVP bắt buộc)
+#     2. `collector-coinbase` : luồng giao dịch sàn Coinbase (MVP bắt buộc)
+#     3. `collector-kraken`   : luồng giao dịch sàn Kraken
+#     4. `collector-okx`      : luồng giao dịch sàn OKX
+#     5. `collector-eth`      : luồng chuyển token ERC-20 từ Ethereum WebSocket RPC
+#   Tất cả dùng chung image `cryptoguard/app:latest`, chỉ khác tham số `command`,
+#   và đều mở cổng `metrics` (`9100`) cho Prometheus thu thập.
+#
+# VÌ SAO CẦN:
+#   Tách mỗi sàn thành 1 Deployment riêng giúp cô lập lỗi: nếu sàn OKX bảo trì
+#   hoặc đổi API làm `collector-okx` khởi động lại, luồng Binance và Coinbase vẫn
+#   chạy êm ru không bị ảnh hưởng một giây nào!
+#
+# ĐẦU VÀO / ĐẦU RA:
+#   - Đầu vào: WebSocket công khai của 4 sàn + ETH RPC, `config/pairs.yaml` trong
+#     image, ConfigMap `cryptoguard-config` và Secret `cryptoguard-secrets`.
+#   - Đầu ra: Các topic `raw.trades.{binance,coinbase,kraken,okx}` và `raw.eth.transfers`.
+#
+# CÁCH CHẠY:
+#   kubectl apply -f infra/k8s/40-apps/collectors.yaml
+#   # Nếu muốn tiết kiệm RAM chỉ chạy 2 sàn MVP (Binance + Coinbase):
+#   # kubectl -n cryptoguard scale deploy collector-kraken collector-okx collector-eth --replicas=0
+#
+# THUẬT NGỮ:
+#   Deployment = K8s luôn canh giữ đủ `replicas: 1`; nếu Pod chết (hoặc bị kill ở
+#                bài demo 60-chaos), K8s lập tức bật Pod mới thay thế trong vài giây.
+# =============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: collector-binance
+  namespace: cryptoguard
+  labels:
+    app: collector-binance
+    component: collector
+    source: binance
+    app.kubernetes.io/part-of: cryptoguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: collector-binance
+  template:
+    metadata:
+      labels:
+        app: collector-binance
+        component: collector
+        source: binance
+        app.kubernetes.io/part-of: cryptoguard
+    spec:
+      containers:
+        - name: collector
+          image: cryptoguard/app:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "ingest.collectors.binance"]
+          ports:
+            - containerPort: 9100
+              name: metrics
+          envFrom:
+            - configMapRef:
+                name: cryptoguard-config
+            - secretRef:
+                name: cryptoguard-secrets
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: collector-coinbase
+  namespace: cryptoguard
+  labels:
+    app: collector-coinbase
+    component: collector
+    source: coinbase
+    app.kubernetes.io/part-of: cryptoguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: collector-coinbase
+  template:
+    metadata:
+      labels:
+        app: collector-coinbase
+        component: collector
+        source: coinbase
+        app.kubernetes.io/part-of: cryptoguard
+    spec:
+      containers:
+        - name: collector
+          image: cryptoguard/app:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "ingest.collectors.coinbase"]
+          ports:
+            - containerPort: 9100
+              name: metrics
+          envFrom:
+            - configMapRef:
+                name: cryptoguard-config
+            - secretRef:
+                name: cryptoguard-secrets
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: collector-kraken
+  namespace: cryptoguard
+  labels:
+    app: collector-kraken
+    component: collector
+    source: kraken
+    app.kubernetes.io/part-of: cryptoguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: collector-kraken
+  template:
+    metadata:
+      labels:
+        app: collector-kraken
+        component: collector
+        source: kraken
+        app.kubernetes.io/part-of: cryptoguard
+    spec:
+      containers:
+        - name: collector
+          image: cryptoguard/app:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "ingest.collectors.kraken"]
+          ports:
+            - containerPort: 9100
+              name: metrics
+          envFrom:
+            - configMapRef:
+                name: cryptoguard-config
+            - secretRef:
+                name: cryptoguard-secrets
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: collector-okx
+  namespace: cryptoguard
+  labels:
+    app: collector-okx
+    component: collector
+    source: okx
+    app.kubernetes.io/part-of: cryptoguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: collector-okx
+  template:
+    metadata:
+      labels:
+        app: collector-okx
+        component: collector
+        source: okx
+        app.kubernetes.io/part-of: cryptoguard
+    spec:
+      containers:
+        - name: collector
+          image: cryptoguard/app:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "ingest.collectors.okx"]
+          ports:
+            - containerPort: 9100
+              name: metrics
+          envFrom:
+            - configMapRef:
+                name: cryptoguard-config
+            - secretRef:
+                name: cryptoguard-secrets
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: collector-eth
+  namespace: cryptoguard
+  labels:
+    app: collector-eth
+    component: collector
+    source: eth
+    app.kubernetes.io/part-of: cryptoguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: collector-eth
+  template:
+    metadata:
+      labels:
+        app: collector-eth
+        component: collector
+        source: eth
+        app.kubernetes.io/part-of: cryptoguard
+    spec:
+      containers:
+        - name: collector
+          image: cryptoguard/app:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "ingest.collectors.eth"]
+          ports:
+            - containerPort: 9100
+              name: metrics
+          envFrom:
+            - configMapRef:
+                name: cryptoguard-config
+            - secretRef:
+                name: cryptoguard-secrets
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi

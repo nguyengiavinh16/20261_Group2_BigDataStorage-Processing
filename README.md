@@ -18,9 +18,10 @@ Toàn bộ hệ thống chạy trên **Kubernetes**: trước mắt chạy trên
 Repo này thay thế hoàn toàn code W1 (PaySim). Code W1 được lưu dạng zip ở `_backup/W1_backup_2026-11-16.zip`, nằm ngoài repo. Một số quy ước của W1 vẫn được giữ lại: tên topic kết thúc bằng `.v<major>`, message dạng JSON kèm JSON Schema, cấu trúc DLQ.
 
 Trạng thái hiện tại:
-- Phần **logic thuần** (parse, chuẩn hóa, feature, rule, taint, metric đánh giá) **đã có code thật và có test**: 63 test pass, ruff sạch.
-- Phần **wiring với engine** (Flink job, Spark job, Airflow DAG, Kafka sink, API handler) mới là **khung**. Docstring mô tả rõ yêu cầu, còn hàm thì `raise NotImplementedError("<TASK-ID>")`.
-- Manifest K8s và script `make up` **chưa được chạy thử trên cluster thật**. R1 kiểm chứng ở task INF-03.
+- Đã tích hợp đầy đủ các phân hệ từ `GiaVinh/` vào cấu trúc chuẩn của repo (`cryptoguard_common`, `ingest`, `streaming`, `batch`, `ml`, `serving`, `infra`, `scripts`, `reports`).
+- Bộ `docker-compose.yml`, `infra/docker/`, `infra/monitoring/` (Grafana O7/O8), `infra/trino/`, `infra/k8s/`, `batch/airflow/dags/`, `serving/dashboard/`, và `ml/artifacts/` đã sẵn sàng.
+- Kiểm thử đơn vị: chạy `$env:PYTHONPATH = "libs\common\src"; pytest -q` (hoặc `make test` trên WSL2/Linux).
+- Tham khảo báo cáo chi tiết các hạng mục đã hoàn thiện tại [Progress.md](Progress.md).
 
 | Thư mục | Nội dung | Trạng thái | Người phụ trách |
 |---|---|---|---|

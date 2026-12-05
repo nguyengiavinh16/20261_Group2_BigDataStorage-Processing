@@ -1,0 +1,39 @@
+# =============================================================================
+# FILE: infra/monitoring/grafana/provisioning/datasources/prometheus.yml
+# THUỘC PHẦN: Người 1 – Hạ tầng & Giám sát
+#
+# NÓ LÀM GÌ:
+#   Tự động nối dây từ Grafana (người vẽ biểu đồ) sang Prometheus (kho chứa số
+#   liệu) ngay lần đầu Grafana bật lên, không cần sinh viên phải bấm chuột cài
+#   đặt bằng tay trên giao diện web.
+#
+# VÌ SAO CẦN:
+#   Khi xóa container tạo lại (`docker compose down -v`), nếu cài bằng tay thì sẽ
+#   mất sạch cấu hình. File provisioning này giúp bật máy lên là có sẵn kết nối.
+#
+# ĐẦU VÀO / ĐẦU RA:
+#   - Đầu vào: Địa chỉ `http://prometheus:9090` trong mạng nội bộ Docker Compose.
+#   - Đầu ra: Datasource có mã cố định `uid: prometheus` để các file JSON
+#     dashboard gọi đúng tên mà không bao giờ lệch.
+#
+# CÁCH CHẠY:
+#   Grafana tự đọc thư mục `/etc/grafana/provisioning/datasources/` lúc khởi động.
+#
+# THUẬT NGỮ:
+#   provisioning = cài đặt tự động bằng file cấu hình thay vì bấm tay trên giao diện.
+#   uid          = mã định danh duy nhất của nguồn dữ liệu trong Grafana.
+# =============================================================================
+
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: "15s"
+      httpMethod: POST

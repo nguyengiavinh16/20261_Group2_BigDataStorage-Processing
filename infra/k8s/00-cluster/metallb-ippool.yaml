@@ -1,0 +1,51 @@
+# =============================================================================
+# FILE: infra/k8s/00-cluster/metallb-ippool.yaml
+# THUỘC PHẦN: Người 1 – Hạ tầng mạng Kubernetes (MetalLB)
+#
+# NÓ LÀM GÌ:
+#   Khi chạy K8s trên đám mây (AWS, GCP), tạo một Service kiểu `LoadBalancer` sẽ
+#   được nhà mạng cấp ngay một IP thật. Nhưng khi tự dựng trên máy ảo (VirtualBox,
+#   VMware, Proxmox), không có "nhà mạng đám mây" nào cả — IP sẽ treo mãi ở chữ
+#   `<pending>`. MetalLB đóng vai người phát số nhà: lấy một dải IP còn trống
+#   trong mạng LAN của VM để cấp cho FastAPI, Grafana, MinIO Console...
+#
+# VÌ SAO CẦN:
+#   Nhờ MetalLB, cả nhóm có thể mở trình duyệt gõ thẳng `http://192.168.56.240:8000/ui`
+#   như một trang web thật sự mà không phải chạy `kubectl port-forward` mỏi tay.
+#
+# ĐẦU VÀO / ĐẦU RA:
+#   - Đầu vào: Đã cài MetalLB controller trước đó, và dải IP `addresses` bên dưới
+#     phải nằm CÙNG MẠNG LAN với các VM nhưng KHÔNG TRÙNG với dải cấp DHCP.
+#   - Đầu ra: Mọi Service có `type: LoadBalancer` sẽ tự nhận IP từ dải này.
+#
+# CÁCH CHẠY:
+#   1. Cài MetalLB trước:
+#      kubectl apply -f https://raw.githubusercontent.com/metallb/metallb/v0.14.8/config/manifests/metallb-native.yaml
+#      kubectl -n metallb-system wait --for=condition=ready pod --all --timeout=120s
+#   2. Sửa lại dải `addresses` bên dưới cho khớp dải IP của VM bạn, rồi chạy:
+#      kubectl apply -f infra/k8s/00-cluster/metallb-ippool.yaml
+#
+# THUẬT NGỮ:
+#   IPAddressPool   = rổ chứa các địa chỉ IP dành riêng để phát cho LoadBalancer.
+#   L2Advertisement = phát loa ARP trong mạng LAN để báo "IP này đang nằm ở VM nào".
+# =============================================================================
+
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: cryptoguard-lan-pool
+  namespace: metallb-system
+spec:
+  # LƯU Ý QUAN TRỌNG: Đổi dải IP dưới đây cho khớp subnet của các máy ảo!
+  # Ví dụ: nếu 3 VM của bạn có IP 192.168.56.101 -> .103, hãy dành .240 -> .250 cho MetalLB.
+  addresses:
+    - 192.168.56.240-192.168.56.250
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: cryptoguard-l2-adv
+  namespace: metallb-system
+spec:
+  ipAddressPools:
+    - cryptoguard-lan-pool

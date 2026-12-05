@@ -1,0 +1,43 @@
+# =============================================================================
+# FILE: infra/k8s/10-kafka/strimzi-values.yaml
+# THUỘC PHẦN: Người 1 – Hạ tầng Kafka trên Kubernetes (Strimzi Operator)
+#
+# NÓ LÀM GÌ:
+#   Cấu hình Helm để cài "quản gia tự động" Strimzi Kafka Operator.
+#   Thay vì sinh viên phải tự cài Java, tự viết script khởi động 3 máy chủ Kafka
+#   và tự nối chúng lại, Strimzi đọc bản vẽ `kafka-cluster.yaml` và `topics.yaml`
+#   rồi tự tạo Pod, tự gắn ổ cứng, và tự hồi sinh broker nếu bị sập.
+#
+# VÌ SAO CẦN:
+#   Vận hành Kafka phân tán 3 node bằng tay trên Kubernetes rất dễ lỗi mạng và
+#   mất dữ liệu. Strimzi là tiêu chuẩn công nghiệp để chạy Kafka trên K8s.
+#
+# ĐẦU VÀO / ĐẦU RA:
+#   - Đầu vào: Namespace `cryptoguard` đã tồn tại.
+#   - Đầu ra: Pod `strimzi-cluster-operator` chạy trong namespace `cryptoguard`,
+#     lắng nghe các Custom Resource `Kafka`, `KafkaNodePool`, `KafkaTopic`.
+#
+# CÁCH CHẠY:
+#   helm upgrade --install strimzi-kafka-operator \
+#     oci://quay.io/strimzi-helm/strimzi-kafka-operator \
+#     --version 0.44.0 \
+#     --namespace cryptoguard \
+#     -f infra/k8s/10-kafka/strimzi-values.yaml
+#
+# THUẬT NGỮ:
+#   Operator        = chương trình đóng vai kỹ sư trực ca 24/7 trên K8s.
+#   watchNamespaces = danh sách khu vực mà Operator có trách nhiệm trông coi.
+# =============================================================================
+
+watchNamespaces:
+  - cryptoguard
+
+replicas: 1
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 384Mi

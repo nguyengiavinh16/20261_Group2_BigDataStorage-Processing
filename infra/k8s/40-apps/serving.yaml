@@ -1,0 +1,175 @@
+# =============================================================================
+# FILE: infra/k8s/40-apps/serving.yaml
+# THUỘC PHẦN: Người 1 – Hạ tầng Serving (vận hành Sink & API của Người 5)
+#
+# NÓ LÀM GÌ:
+#   Triển khai chặng cuối cùng của luồng dữ liệu đưa kết quả tới tay người dùng:
+#     1. `alert-sink` : đọc cảnh báo từ topic `alerts`, gom thành `cases` và ghi
+#                       bền vững xuống MongoDB.
+#     2. `api`        : máy chủ FastAPI (`uvicorn`) mở cổng `8000` cung cấp REST API,
+#                       WebSocket `/ws/alerts` và trang giao diện Web `/ui`.
+#     3. `Service` (`LoadBalancer`) + `Ingress`: mở cửa cho giảng viên và cả nhóm
+#        truy cập thẳng Dashboard cảnh báo từ trình duyệt bên ngoài cụm K8s.
+#
+# VÌ SAO CẦN:
+#   Không có tầng Serving này, mọi cảnh báo gian lận chỉ nằm im dạng chữ JSON trong
+#   Kafka mà người giám sát sàn không thể xem biểu đồ hay nhận thông báo tức thì.
+#
+# ĐẦU VÀO / ĐẦU RA:
+#   - Đầu vào: Kafka `alerts`, MongoDB `mongo.cryptoguard.svc:27017`, Redis `redis-master:6379`.
+#   - Đầu ra:
+#     + HTTP/WebSocket tại `http://<METALLB_EXTERNAL_IP>:8000/ui`
+#     + Ingress host `cryptoguard.local` (qua Traefik có sẵn trên k3s)
+#     + Metric Prometheus tại cổng `9100` (`metrics`)
+#
+# CÁCH CHẠY:
+#   kubectl apply -f infra/k8s/40-apps/serving.yaml
+#   kubectl -n cryptoguard get svc api
+#
+# THUẬT NGỮ:
+#   LoadBalancer   = xin MetalLB cấp một IP riêng trong mạng LAN để mở thẳng cổng 8000.
+#   readinessProbe = K8s tự gõ `/health` kiểm tra API đã khởi động xong chưa mới cho khách vào.
+# =============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alert-sink
+  namespace: cryptoguard
+  labels:
+    app: alert-sink
+    component: serving
+    app.kubernetes.io/part-of: cryptoguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: alert-sink
+  template:
+    metadata:
+      labels:
+        app: alert-sink
+        component: serving
+        app.kubernetes.io/part-of: cryptoguard
+    spec:
+      containers:
+        - name: alert-sink
+          image: cryptoguard/app:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "serving.sinks.alerts_to_mongo"]
+          ports:
+            - containerPort: 9100
+              name: metrics
+          envFrom:
+            - configMapRef:
+                name: cryptoguard-config
+            - secretRef:
+                name: cryptoguard-secrets
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: cryptoguard
+  labels:
+    app: api
+    component: serving
+    app.kubernetes.io/part-of: cryptoguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+        component: serving
+        app.kubernetes.io/part-of: cryptoguard
+    spec:
+      containers:
+        - name: api
+          image: cryptoguard/app:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - uvicorn
+            - serving.api.main:app
+            - "--host"
+            - "0.0.0.0"
+            - "--port"
+            - "8000"
+          ports:
+            - containerPort: 8000
+              name: http
+            - containerPort: 9100
+              name: metrics
+          envFrom:
+            - configMapRef:
+                name: cryptoguard-config
+            - secretRef:
+                name: cryptoguard-secrets
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 160Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: cryptoguard
+  labels:
+    app: api
+    component: serving
+spec:
+  type: LoadBalancer
+  selector:
+    app: api
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+    - name: metrics
+      port: 9100
+      targetPort: 9100
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: cryptoguard-api-ingress
+  namespace: cryptoguard
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: cryptoguard.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  number: 8000

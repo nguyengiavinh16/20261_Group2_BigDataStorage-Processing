@@ -1,0 +1,96 @@
+# =============================================================================
+# FILE: infra/monitoring/prometheus/alert_rules.yml
+# THUỘC PHẦN: Người 1 – Hạ tầng & Giám sát
+#
+# NÓ LÀM GÌ:
+#   Định nghĩa các "chuông báo cháy" tự động cho hệ thống CryptoGuard.
+#   Cứ mỗi 15 giây, Prometheus lấy số liệu vừa ghi được để so với các công thức
+#   trong file này: nếu Collector 2 phút liền không nhận được tin nào, hoặc kho
+#   chứa tin lỗi (DLQ) tăng lên, hoặc phát hiện gian lận quá chậm (> 10 giây),
+#   chuông sẽ chuyển sang trạng thái FIRING (đang kêu).
+#
+# VÌ SAO CẦN:
+#   Không ai ngồi nhìn màn hình 24/24 giờ. Nếu sàn Binance chặn IP hoặc đổi cấu
+#   trúc JSON lúc nửa đêm, luật báo động giúp nhóm biết ngay khâu nào bị gãy
+#   (đáp ứng yêu cầu O7 Data Quality và O8 System Health trong project brief).
+#
+# ĐẦU VÀO / ĐẦU RA:
+#   - Đầu vào: Các metric theo hợp đồng tại `infra/monitoring/METRICS.md`.
+#   - Đầu ra: Trạng thái cảnh báo trên Prometheus (`http://localhost:9090/alerts`)
+#     và hiển thị trên Grafana.
+#
+# CÁCH CHẠY:
+#   Được nạp tự động bởi `prometheus.yml` khi bật profile `monitoring`.
+#
+# THUẬT NGỮ:
+#   rate(metric[2m])       = tốc độ tăng trung bình mỗi giây trong 2 phút qua.
+#   for: 2m                = điều kiện xấu phải kéo dài liên tục 2 phút mới báo,
+#                            tránh báo nhầm khi mạng chỉ chập chờn 1–2 giây.
+#   histogram_quantile(0.95) = phân vị thứ 95 (95% trường hợp nhanh hơn mức này).
+# =============================================================================
+
+groups:
+  - name: cryptoguard_system_and_dq_alerts
+    interval: 15s
+    rules:
+      # 1. Collector bị câm (tốc độ tin nhắn = 0 suốt 2 phút liền)
+      # Ví dụ đời thực: ống nước dẫn vào bể bỗng nhiên khô cong 2 phút -> hoặc
+      # mất điện máy bơm, hoặc nguồn nước (sàn) đã khóa van chặn IP.
+      - alert: CollectorMessageRateZero
+        expr: rate(cg_collector_messages_total[2m]) == 0
+        for: 2m
+        labels:
+          severity: critical
+          team: ingestion
+        annotations:
+          summary: "Collector {{ $labels.source }} không nhận được bản tin nào trong 2 phút"
+          description: "Tốc độ cg_collector_messages_total của nguồn {{ $labels.source }} bằng 0 suốt 2 phút. Kiểm tra kết nối WebSocket hoặc lỗi chặn IP (Binance ở Mỹ cần đổi sang data-stream.binance.vision)."
+
+      # 2. Collector báo trạng thái mất kết nối WebSocket kéo dài
+      - alert: CollectorDisconnected
+        expr: cg_collector_connected == 0
+        for: 2m
+        labels:
+          severity: warning
+          team: ingestion
+        annotations:
+          summary: "Collector {{ $labels.source }} đang mất kết nối WebSocket"
+          description: "Gauge cg_collector_connected == 0 liên tục trên 2 phút tại {{ $labels.instance }}."
+
+      # 3. Kho bản ghi lỗi (DLQ) đang phình to -> dữ liệu bẩn hoặc sàn đổi schema
+      - alert: NormalizerDLQGrowth
+        expr: sum by (source, reason) (increase(cg_normalizer_dlq_total[5m])) > 0
+        for: 1m
+        labels:
+          severity: warning
+          team: data-quality
+        annotations:
+          summary: "Phát sinh bản ghi lỗi vào DLQ từ nguồn {{ $labels.source }} ({{ $labels.reason }})"
+          description: "Normalizer vừa đẩy {{ $value | printf \"%.0f\" }} bản ghi lỗi vào dlq.* trong 5 phút qua với lý do {{ $labels.reason }}."
+
+      # 4. Độ trễ phát hiện gian lận đầu-cuối (p95) vượt ngưỡng SLA 10 giây (mục 6 - O1)
+      # Lưu ý: metric cg_detector_event_to_alert_ms đo bằng mili-giây -> 10s = 10000ms.
+      - alert: HighEventToAlertLatencyP95
+        expr: >
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(cg_detector_event_to_alert_ms_bucket[5m]))
+          ) > 10000
+        for: 2m
+        labels:
+          severity: critical
+          team: detection
+        annotations:
+          summary: "Độ trễ từ lúc khớp lệnh tới lúc phát cảnh báo (p95) vượt 10 giây"
+          description: "p95 của cg_detector_event_to_alert_ms đang là {{ $value | printf \"%.0f\" }} ms (> 10000 ms). Kiểm tra tải CPU/RAM của Detector hoặc nghẽn Kafka."
+
+      # 5. Hàng đợi Kafka bị ứ đọng (Consumer Lag cao - kích hoạt khi có kafka-exporter)
+      - alert: KafkaConsumerLagHigh
+        expr: sum by (consumergroup, topic) (kafka_consumergroup_lag) > 10000
+        for: 2m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "Nhóm đọc {{ $labels.consumergroup }} bị tồn đọng trên topic {{ $labels.topic }}"
+          description: "Consumer lag đạt {{ $value | printf \"%.0f\" }} bản ghi (> 10.000) suốt 2 phút. Cần tăng parallelism của Flink hoặc số replica xử lý."

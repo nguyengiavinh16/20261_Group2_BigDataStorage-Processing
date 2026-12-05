@@ -1,0 +1,44 @@
+# =============================================================================
+# FILE: requirements/batch.txt
+# THUỘC PHẦN: Người 4 – Batch, Lakehouse & Graph
+#
+# NÓ LÀM GÌ:
+#   Danh sách các thư viện Python cần thiết cho mảng xử lý dữ liệu theo lô
+#   (batch): tải file lịch sử về kho Bronze (MinIO), đọc/ghi bảng Iceberg bằng
+#   PySpark, phân tích file XML lồng nhau an toàn, và đọc file Parquet.
+#
+#   Hãy tưởng tượng bạn chuẩn bị vào bếp nấu bữa tiệc lớn cho cả tuần:
+#   `base.txt` là muối tiêu có sẵn trong bếp, còn `batch.txt` là nồi áp suất
+#   công nghiệp (PySpark), xe tải chở nguyên liệu (boto3, requests) và dụng cụ
+#   gọt vỏ chuyên dụng (defusedxml, pyarrow).
+#
+# VÌ SAO CẦN:
+#   Tách riêng `batch.txt` vì `pyspark` và `pyarrow` khá nặng (~400 MB). Các
+#   container nhẹ như collector hay FastAPI không cần gánh thêm thư viện này,
+#   nhờ vậy build nhanh hơn và tốn ít RAM hơn.
+#
+# ĐẦU VÀO / ĐẦU RA:
+#   - Đầu vào: `pip` đọc file này khi build `infra/docker/spark/Dockerfile` và
+#     `infra/docker/airflow/Dockerfile`.
+#   - Đầu ra: Môi trường Python đủ công cụ chạy mọi module trong `batch/`.
+#
+# CÁCH CHẠY:
+#   pip install -r requirements/batch.txt
+#   (Lưu ý: khi chạy pytest trên máy cá nhân không có Java/Spark, chỉ cần cài
+#   các gói nhẹ: `pip install requests defusedxml boto3`).
+#
+# THUẬT NGỮ:
+#   - PySpark: giao diện Python của Apache Spark — công cụ chia nhỏ dữ liệu lớn
+#     (hàng trăm GB) cho nhiều nhân CPU/máy tính cùng xử lý song song.
+#   - Parquet: định dạng lưu bảng theo cột (columnar), nén rất gọn và đọc cực
+#     nhanh so với CSV; dùng cho dữ liệu Ethereum từ AWS và bên trong Iceberg.
+#   - defusedxml: thư viện đọc XML an toàn, chống tấn công "bom XML" (XML bomb)
+#     khi đọc file danh sách trừng phạt OFAC tải từ Internet.
+# =============================================================================
+-r base.txt
+pyspark==3.5.3                # động cơ xử lý batch cho Silver/Gold trên Iceberg
+boto3>=1.34,<2                # kết nối kho S3/MinIO (Bronze) và AWS Public Blockchain
+requests>=2.31,<3             # tải dữ liệu HTTP từ binance.vision, OFAC, GitHub, GDELT
+defusedxml>=0.7.1,<1          # parse XML của OFAC an toàn, chống XML entity expansion
+pyarrow>=15.0,<19             # đọc/ghi Parquet tốc độ cao và tăng tốc PySpark Pandas UDF
+pandas>=2.1,<3                # thao tác bảng nhỏ trong bộ nhớ (reference, Elliptic)

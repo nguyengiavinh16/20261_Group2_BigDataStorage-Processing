@@ -1,0 +1,11 @@
+# =============================================================================
+# FILE: requirements/base.txt
+# NÓ LÀM GÌ: Danh sách thư viện Python mà package `common` cần. Mọi phần khác
+#            đều cài file này trước (các file requirements khác có dòng "-r base.txt").
+# CÁCH CÀI:  pip install -r requirements/base.txt
+# =============================================================================
+confluent-kafka>=2.6,<3       # nói chuyện với Kafka
+prometheus-client>=0.21,<1    # mở cổng metric cho Prometheus
+PyYAML>=6.0,<7                # đọc file config/pairs.yaml
+redis>=5.0,<6                 # đọc/ghi Redis
+pymongo>=4.8,<5               # đọc/ghi MongoDB

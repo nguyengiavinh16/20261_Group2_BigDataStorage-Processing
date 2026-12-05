@@ -1,0 +1,138 @@
+# =============================================================================
+# FILE: infra/k8s/50-monitoring/monitors-and-rules.yaml
+# THUỘC PHẦN: Người 1 – Hạ tầng Giám sát trên Kubernetes
+#
+# NÓ LÀM GÌ:
+#   Khai báo 3 đối tượng để nối toàn bộ ứng dụng CryptoGuard vào Prometheus trên K8s:
+#     1. `PodMonitor` (`cryptoguard-apps`)      : tự động tìm mọi Pod thuộc dự án
+#        (`app.kubernetes.io/part-of: cryptoguard`) và đọc cổng `metrics` (9100) +
+#        cổng `flink-metrics` (9249) mỗi 15 giây.
+#     2. `ServiceMonitor` (`kafka-exporter`)    : đọc độ trễ đọc hàng đợi Kafka
+#        (consumer lag) ở cổng `9308`.
+#     3. `PrometheusRule` (`cryptoguard-rules`) : đem nguyên bộ 5 chuông cảnh báo
+#        từ `infra/monitoring/prometheus/alert_rules.yml` lên chạy trên K8s.
+#
+# VÌ SAO CẦN:
+#   Nhờ file này, bất cứ khi nào Collector, Flink hay API tăng/giảm số lượng Pod
+#   hoặc đổi sang máy ảo khác, Prometheus tự bám theo thu thập không sót một giây!
+#
+# ĐẦU VÀO / ĐẦU RA:
+#   - Đầu vào: Đã cài `kube-prometheus-stack` (để K8s hiểu CRD `PodMonitor`...).
+#   - Đầu ra: Toàn bộ dữ liệu chảy về Dashboard O8 & O7 trên Grafana.
+#
+# CÁCH CHẠY (kèm lệnh nạp ConfigMap Dashboard Grafana):
+#   kubectl apply -f infra/k8s/50-monitoring/monitors-and-rules.yaml
+#
+#   # Nạp 2 dashboard JSON của nhóm vào Grafana trên K8s qua ConfigMap:
+#   kubectl -n monitoring create configmap cryptoguard-dashboards \
+#     --from-file=system_o8.json=infra/monitoring/grafana/dashboards/system_o8.json \
+#     --from-file=data_quality_o7.json=infra/monitoring/grafana/dashboards/data_quality_o7.json \
+#     --dry-run=client -o yaml | kubectl apply -f -
+#   kubectl -n monitoring label configmap cryptoguard-dashboards grafana_dashboard=1 --overwrite
+#
+# THUẬT NGỮ:
+#   PodMonitor     = chỉ dẫn cho Prometheus quét trực tiếp cổng trên từng Pod.
+#   ServiceMonitor = chỉ dẫn cho Prometheus quét qua một Kubernetes Service.
+#   PrometheusRule = bộ luật cảnh báo viết dạng CRD trên Kubernetes.
+# =============================================================================
+
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: cryptoguard-apps
+  namespace: cryptoguard
+  labels:
+    app.kubernetes.io/part-of: cryptoguard
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: cryptoguard
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+      interval: 15s
+    - port: flink-metrics
+      path: /metrics
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: kafka-exporter
+  namespace: cryptoguard
+  labels:
+    app.kubernetes.io/part-of: cryptoguard
+spec:
+  selector:
+    matchLabels:
+      app: kafka-exporter
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: cryptoguard-rules
+  namespace: cryptoguard
+  labels:
+    app.kubernetes.io/part-of: cryptoguard
+spec:
+  groups:
+    - name: cryptoguard_system_and_dq_alerts
+      interval: 15s
+      rules:
+        - alert: CollectorMessageRateZero
+          expr: rate(cg_collector_messages_total[2m]) == 0
+          for: 2m
+          labels:
+            severity: critical
+            team: ingestion
+          annotations:
+            summary: "Collector {{ $labels.source }} không nhận được bản tin nào trong 2 phút"
+            description: "Tốc độ cg_collector_messages_total của nguồn {{ $labels.source }} bằng 0 suốt 2 phút trên K8s."
+
+        - alert: CollectorDisconnected
+          expr: cg_collector_connected == 0
+          for: 2m
+          labels:
+            severity: warning
+            team: ingestion
+          annotations:
+            summary: "Collector {{ $labels.source }} đang mất kết nối WebSocket"
+            description: "Gauge cg_collector_connected == 0 liên tục trên 2 phút."
+
+        - alert: NormalizerDLQGrowth
+          expr: sum by (source, reason) (increase(cg_normalizer_dlq_total[5m])) > 0
+          for: 1m
+          labels:
+            severity: warning
+            team: data-quality
+          annotations:
+            summary: "Phát sinh bản ghi lỗi vào DLQ từ nguồn {{ $labels.source }} ({{ $labels.reason }})"
+            description: "Normalizer đẩy {{ $value | printf \"%.0f\" }} bản ghi lỗi vào dlq.* trong 5 phút qua."
+
+        - alert: HighEventToAlertLatencyP95
+          expr: >
+            histogram_quantile(
+              0.95,
+              sum by (le) (rate(cg_detector_event_to_alert_ms_bucket[5m]))
+            ) > 10000
+          for: 2m
+          labels:
+            severity: critical
+            team: detection
+          annotations:
+            summary: "Độ trễ Event -> Alert (p95) vượt ngưỡng SLA 10 giây"
+            description: "p95 của cg_detector_event_to_alert_ms đang là {{ $value | printf \"%.0f\" }} ms (> 10000 ms)."
+
+        - alert: KafkaConsumerLagHigh
+          expr: sum by (consumergroup, topic) (kafka_consumergroup_lag) > 10000
+          for: 2m
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "Nhóm đọc {{ $labels.consumergroup }} bị tồn đọng trên topic {{ $labels.topic }}"
+            description: "Consumer lag đạt {{ $value | printf \"%.0f\" }} bản ghi (> 10.000) suốt 2 phút."

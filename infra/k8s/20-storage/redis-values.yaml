@@ -1,0 +1,49 @@
+# =============================================================================
+# FILE: infra/k8s/20-storage/redis-values.yaml
+# THUỘC PHẦN: Người 1 – Hạ tầng Bộ nhớ đệm tra cứu nhanh (Redis)
+#
+# NÓ LÀM GÌ:
+#   Cấu hình Helm (Bitnami Redis) dựng một cuốn "sổ tay trên RAM" siêu tốc để:
+#     - Spark Batch ghi điểm rủi ro ví (`wallet_risk:{address}`) và mức volume
+#       bình thường (`baseline:{exchange}:{symbol}:{hour_of_week}`).
+#     - Flink Detector và FastAPI tra cứu các giá trị đó dưới 1 mili-giây!
+#
+# VÌ SAO CẦN:
+#   Khi có hàng nghìn giao dịch mỗi giây, Detector không thể chạy câu lệnh SQL
+#   nặng nề xuống Iceberg để hỏi baseline. Redis giữ sẵn câu trả lời trên RAM.
+#
+# ĐẦU VÀO / ĐẦU RA:
+#   - Đầu vào: StorageClass `longhorn` (bật AOF để khởi động lại không mất cache).
+#   - Đầu ra: Dịch vụ nội bộ `redis-master.cryptoguard.svc:6379` (không mật khẩu
+#     bên trong mạng kín K8s để khớp định dạng `redis://...:6379/0` ở `common/config.py`).
+#
+# CÁCH CHẠY:
+#   helm upgrade --install redis oci://registry-1.docker.io/bitnamicharts/redis \
+#     --namespace cryptoguard \
+#     -f infra/k8s/20-storage/redis-values.yaml
+#
+# THUẬT NGỮ:
+#   AOF (Append Only File) = ghi nhật ký mọi thay đổi xuống đĩa để lỡ sập Pod vẫn
+#                            khôi phục lại được dữ liệu trên RAM.
+# =============================================================================
+
+fullnameOverride: redis
+architecture: standalone
+
+auth:
+  enabled: false
+
+master:
+  extraFlags:
+    - "--appendonly yes"
+  persistence:
+    enabled: true
+    storageClass: longhorn
+    size: 4Gi
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi

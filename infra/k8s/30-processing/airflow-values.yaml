@@ -1,0 +1,113 @@
+# =============================================================================
+# FILE: infra/k8s/30-processing/airflow-values.yaml
+# THUỘC PHẦN: Người 1 – Hạ tầng Lập lịch Batch (Apache Airflow cho Người 4)
+#
+# NÓ LÀM GÌ:
+#   Cấu hình Helm chính thức của Apache Airflow để dựng "chiếc đồng hồ báo thức"
+#   tự động chạy các DAG tải dữ liệu lịch sử (binance.vision, AWS S3, OFAC,
+#   darklist, GDELT) và kích hoạt job Spark hằng ngày.
+#
+# VÌ SAO CẦN:
+#   - Tắt Postgres và Redis đi kèm của chart Airflow để tái sử dụng Postgres có
+#     sẵn ở `20-storage/` (database `airflow`), tiết kiệm ~700 MB RAM!
+#   - Chọn `LocalExecutor` mặc định cho cụm 3 VM nhỏ (vừa nhanh vừa không cần Redis
+#     broker riêng); khi có 4 VM rộng rãi có thể đổi sang `KubernetesExecutor`.
+#   - Hỗ trợ sẵn cả 2 cách nạp DAG: đóng gói sẵn trong image `cryptoguard/airflow`
+#     (mặc định) hoặc bật `dags.gitSync` tự kéo code mới từ GitHub của nhóm.
+#
+# ĐẦU VÀO / ĐẦU RA:
+#   - Đầu vào: Image `cryptoguard/airflow:latest` (Người 4 build từ `infra/docker/airflow/Dockerfile`),
+#     Secret `cryptoguard-secrets` (khóa `AIRFLOW_CONN_URI` trỏ tới Postgres `airflow`).
+#   - Đầu ra: Airflow Webserver tại cổng 8080, Scheduler tự đọc `/opt/cryptoguard/batch/airflow/dags`.
+#
+# CÁCH CHẠY:
+#   helm repo add apache-airflow https://airflow.apache.org
+#   helm repo update
+#   helm upgrade --install airflow apache-airflow/airflow \
+#     --namespace cryptoguard \
+#     -f infra/k8s/30-processing/airflow-values.yaml
+#
+# THUẬT NGỮ:
+#   LocalExecutor = chạy các task Python ngay trong Pod Scheduler, rất tiết kiệm RAM.
+#   gitSync       = container phụ cứ mỗi 60 giây tự `git pull` các file DAG mới về.
+# =============================================================================
+
+executor: LocalExecutor
+
+images:
+  airflow:
+    repository: cryptoguard/airflow
+    tag: latest
+    pullPolicy: IfNotPresent
+
+# Tắt Postgres & Redis con của chart Airflow vì đã có sẵn ở bước 20-storage
+postgresql:
+  enabled: false
+redis:
+  enabled: false
+
+data:
+  metadataSecretName: cryptoguard-secrets
+  metadataSecretKey: AIRFLOW_CONN_URI
+
+config:
+  core:
+    dags_folder: /opt/cryptoguard/batch/airflow/dags
+    load_examples: "False"
+    parallelism: 4
+  webserver:
+    expose_config: "True"
+
+extraEnvFrom: |
+  - configMapRef:
+      name: cryptoguard-config
+  - secretRef:
+      name: cryptoguard-secrets
+
+env:
+  - name: PYTHONPATH
+    value: /opt/cryptoguard
+
+webserver:
+  replicas: 1
+  defaultUser:
+    enabled: true
+    username: admin
+    password: admin123
+  service:
+    type: ClusterIP
+  resources:
+    requests:
+      cpu: 100m
+      memory: 384Mi
+    limits:
+      cpu: 500m
+      memory: 768Mi
+
+scheduler:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 384Mi
+    limits:
+      cpu: 750m
+      memory: 768Mi
+
+triggerer:
+  enabled: false
+
+statsd:
+  enabled: false
+
+dags:
+  persistence:
+    enabled: false
+  # Nếu nhóm muốn sửa DAG trên GitHub mà không cần build lại image cryptoguard/airflow,
+  # đổi enabled: true và điền URL repo của nhóm vào bên dưới:
+  gitSync:
+    enabled: false
+    repo: https://github.com/your-org/cryptoguard.git
+    branch: main
+    subPath: batch/airflow/dags
+    wait: 60

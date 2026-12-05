@@ -1,0 +1,71 @@
+# =============================================================================
+# FILE: infra/k8s/20-storage/minio-buckets-job.yaml
+# THUỘC PHẦN: Người 1 – Hạ tầng lưu trữ Lakehouse (Khởi tạo Bucket MinIO)
+#
+# NÓ LÀM GÌ:
+#   Một công việc chạy một lần rồi nghỉ (`Job`) dùng công cụ `mc` (MinIO Client)
+#   tạo sẵn 3 ngăn kho bắt buộc theo `docs/data_contracts.md` mục 10:
+#     - `bronze`    : chứa dữ liệu thô nguyên bản (zip CSV, Parquet AWS, XML OFAC...)
+#     - `warehouse` : chứa bảng Iceberg Silver/Gold và thư mục `flink-checkpoints`
+#     - `mlflow`    : chứa file trọng số model đã train của Người 5
+#
+# VÌ SAO CẦN:
+#   Nếu chưa tạo sẵn bucket `warehouse` mà đã bật Flink hoặc Spark, job sẽ báo lỗi
+#   `NoSuchBucket` và sập ngay lập tức.
+#
+# ĐẦU VÀO / ĐẦU RA:
+#   - Đầu vào: Dịch vụ `http://minio.cryptoguard.svc:9000` và `cryptoguard-secrets`.
+#   - Đầu ra: 3 bucket `bronze`, `warehouse`, `mlflow` tồn tại sẵn sàng.
+#
+# CÁCH CHẠY:
+#   kubectl apply -f infra/k8s/20-storage/minio-buckets-job.yaml
+#   kubectl -n cryptoguard wait --for=condition=complete job/minio-init-buckets --timeout=120s
+#
+# THUẬT NGỮ:
+#   Job               = Pod chạy xong nhiệm vụ là tự tắt (`Completed`), không chạy mãi.
+#   --ignore-existing = nếu ngăn kho đã có sẵn thì bỏ qua êm thấm, không báo lỗi.
+# =============================================================================
+
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: minio-init-buckets
+  namespace: cryptoguard
+  labels:
+    app.kubernetes.io/part-of: cryptoguard
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: mc
+          image: minio/mc:RELEASE.2024-10-08T09-37-26Z
+          env:
+            - name: MINIO_USER
+              valueFrom:
+                secretKeyRef:
+                  name: cryptoguard-secrets
+                  key: S3_ACCESS_KEY
+            - name: MINIO_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: cryptoguard-secrets
+                  key: S3_SECRET_KEY
+          command:
+            - /bin/sh
+            - -c
+            - |
+              until mc alias set local http://minio.cryptoguard.svc:9000 "${MINIO_USER}" "${MINIO_PASS}"; do
+                echo "Đang chờ MinIO sẵn sàng..."
+                sleep 3
+              done
+              mc mb --ignore-existing local/bronze local/warehouse local/mlflow
+              echo "Đã khởi tạo thành công các bucket: bronze, warehouse, mlflow."
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi

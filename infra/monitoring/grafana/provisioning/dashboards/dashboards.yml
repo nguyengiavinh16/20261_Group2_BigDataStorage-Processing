@@ -1,0 +1,38 @@
+# =============================================================================
+# FILE: infra/monitoring/grafana/provisioning/dashboards/dashboards.yml
+# THUỘC PHẦN: Người 1 – Hạ tầng & Giám sát
+#
+# NÓ LÀM GÌ:
+#   Chỉ đường cho Grafana biết các bản thiết kế biểu đồ (file `.json`) đang nằm ở
+#   thư mục `/var/lib/grafana/dashboards` để tự động nạp lên màn hình chính.
+#
+# VÌ SAO CẦN:
+#   Giúp cả nhóm 5 người mở `http://localhost:3000` là thấy ngay hai bảng điều
+#   khiển "CryptoGuard – System (O8)" và "CryptoGuard – Data Quality (O7)" trong
+#   thư mục "CryptoGuard", không phải import file JSON thủ công.
+#
+# ĐẦU VÀO / ĐẦU RA:
+#   - Đầu vào: Các file `.json` trong `infra/monitoring/grafana/dashboards/`.
+#   - Đầu ra: Thư mục "CryptoGuard" trên giao diện Grafana, tự làm mới mỗi 30 giây.
+#
+# CÁCH CHẠY:
+#   Grafana tự đọc file này khi chạy `docker compose --profile monitoring up -d`.
+#
+# THUẬT NGỮ:
+#   provider = bộ nạp tự động quét một thư mục trên ổ cứng để tạo dashboard.
+# =============================================================================
+
+apiVersion: 1
+
+providers:
+  - name: CryptoGuard Dashboards
+    orgId: 1
+    folder: CryptoGuard
+    type: file
+    disableDeletion: false
+    editable: true
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

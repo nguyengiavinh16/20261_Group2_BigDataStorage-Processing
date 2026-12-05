@@ -1,0 +1,371 @@
+# =============================================================================
+# FILE: docker-compose.yml
+# THUỘC PHẦN: Người 1 – Hạ tầng (môi trường chạy trên MÁY CÁ NHÂN)
+#
+# NÓ LÀM GÌ:
+#   Một "công tắc tổng" bật cùng lúc nhiều phần mềm (Kafka, MinIO, MongoDB...)
+#   trên một máy tính, mỗi phần mềm chạy trong một "container" riêng.
+#   Container giống một chiếc hộp kín có sẵn phần mềm bên trong: không cần cài
+#   Kafka hay MongoDB vào Windows, Docker tự tải hộp về và chạy.
+#
+# VÌ SAO CẦN:
+#   Brief (mục 9, "Mẹo để không ai phải chờ ai") nói: trong lúc chờ dựng xong
+#   cụm Kubernetes, mọi người phát triển trên máy cá nhân. File này chính là
+#   phiên bản thu nhỏ của cụm K8s, chạy được trên một laptop 16 GB RAM.
+#   Bản chạy trên K8s thật nằm ở thư mục infra/k8s/.
+#
+# CÁC "PROFILE" (NHÓM DỊCH VỤ):
+#   Không bật hết một lúc để tiết kiệm RAM. Chọn nhóm bằng --profile:
+#     (mặc định)  kafka, kafka-ui, minio, postgres, mongo, redis    (~3 GB RAM)
+#     monitoring  prometheus, grafana
+#     apps        collectors, normalizer, detector, alert sink, API
+#     flink       Flink JobManager + TaskManager (chạy job PyFlink thật)
+#     mlflow      MLflow tracking server
+#     airflow     Airflow (lập lịch batch)
+#     spark       container Spark để chạy job batch
+#     trino       Trino để truy vấn SQL trên Iceberg
+#
+# CÁCH CHẠY (từ thư mục gốc repo):
+#   Copy-Item .env.example .env                       # lần đầu
+#   docker compose up -d                              # chỉ phần lõi
+#   docker compose --profile apps --profile monitoring up -d --build
+#   docker compose ps                                 # xem container nào đang chạy
+#   docker compose logs -f collector-binance          # xem log một service
+#   docker compose down                               # tắt (giữ dữ liệu)
+#   docker compose down -v                            # tắt và XÓA dữ liệu
+#
+# CỔNG MỞ RA MÁY HOST (mở trình duyệt tại http://localhost:<cổng>):
+#   9094 Kafka | 8080 Kafka UI | 9000/9001 MinIO API/Console | 5432 Postgres
+#   27017 MongoDB | 6379 Redis | 9090 Prometheus | 3000 Grafana | 8081 Flink UI
+#   5000 MLflow | 8082 Airflow | 8083 Trino | 8000 API + dashboard (/ui)
+# =============================================================================
+
+name: cryptoguard
+
+# ---------- Các khối cấu hình dùng lại (YAML anchor) ----------
+# Biến môi trường cho mọi container chạy code Python của nhóm. Bên trong mạng
+# Docker, container gọi nhau bằng tên service (kafka, minio...) thay vì localhost.
+x-app-env: &app-env
+  CG_ENV: docker
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  KAFKA_BOOTSTRAP: kafka:9092
+  S3_ENDPOINT: http://minio:9000
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin123}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  BRONZE_BUCKET: ${BRONZE_BUCKET:-bronze}
+  WAREHOUSE_BUCKET: ${WAREHOUSE_BUCKET:-warehouse}
+  PG_HOST: postgres
+  PG_USER: ${PG_USER:-cryptoguard}
+  PG_PASSWORD: ${PG_PASSWORD:-cryptoguard123}
+  ICEBERG_CATALOG_DB: ${ICEBERG_CATALOG_DB:-iceberg_catalog}
+  MONGO_URI: mongodb://${MONGO_USER:-cryptoguard}:${MONGO_PASSWORD:-cryptoguard123}@mongo:27017/?authSource=admin
+  MONGO_DB: ${MONGO_DB:-cryptoguard}
+  REDIS_URL: redis://redis:6379/0
+  MLFLOW_TRACKING_URI: http://mlflow:5000
+  METRICS_PORT: "9100"
+  WATERMARK_SECONDS: ${WATERMARK_SECONDS:-5}
+  BINANCE_WS_URL: ${BINANCE_WS_URL:-wss://stream.binance.com:9443/stream}
+  ETH_WS_URL: ${ETH_WS_URL:-wss://ethereum-rpc.publicnode.com}
+  RULE_VOLUME_Z: ${RULE_VOLUME_Z:-5.0}
+  RULE_PRICE_CHANGE_PCT: ${RULE_PRICE_CHANGE_PCT:-15.0}
+  RULE_TAKER_BUY_RATIO: ${RULE_TAKER_BUY_RATIO:-0.75}
+  RULE_DUMP_DROP_PCT: ${RULE_DUMP_DROP_PCT:-20.0}
+  ENABLE_WALLET_ENRICHMENT: ${ENABLE_WALLET_ENRICHMENT:-true}
+
+# Image Python chung cho collectors, normalizer/detector bản local, sink, API.
+x-app: &app
+  image: cryptoguard/app:dev
+  build:
+    context: .
+    dockerfile: infra/docker/python-app/Dockerfile
+  environment: *app-env
+  restart: unless-stopped
+  profiles: ["apps"]
+  depends_on:
+    kafka-init:
+      condition: service_completed_successfully
+
+services:
+  # ======================= LÕI (luôn chạy) =======================
+  kafka:
+    image: apache/kafka:3.8.0
+    hostname: kafka
+    ports: ["9094:9094"]
+    environment:
+      # Chế độ KRaft: một node vừa làm broker vừa làm controller, không cần ZooKeeper.
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Tắt tự tạo topic: gõ sai tên topic sẽ báo lỗi ngay thay vì âm thầm tạo topic mới.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    volumes: [kafka-data:/var/lib/kafka/data]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  # Tạo tất cả topic theo common/topics.py rồi tự thoát.
+  kafka-init:
+    image: cryptoguard/app:dev
+    build:
+      context: .
+      dockerfile: infra/docker/python-app/Dockerfile
+    environment: *app-env
+    command: ["python", "-m", "scripts.create_topics"]
+    depends_on:
+      kafka: {condition: service_healthy}
+    restart: "no"
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.2
+    ports: ["8080:8080"]
+    environment:
+      KAFKA_CLUSTERS_0_NAME: cryptoguard-local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    depends_on:
+      kafka: {condition: service_healthy}
+
+  minio:
+    image: minio/minio:RELEASE.2024-10-13T13-34-11Z
+    command: server /data --console-address ":9001"
+    ports: ["9000:9000", "9001:9001"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-minioadmin123}
+    volumes: [minio-data:/data]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      retries: 10
+
+  # Tạo các bucket bronze, warehouse, mlflow rồi tự thoát.
+  minio-init:
+    image: minio/mc:RELEASE.2024-10-08T09-37-26Z
+    depends_on:
+      minio: {condition: service_healthy}
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 $${MINIO_USER} $${MINIO_PASS} &&
+      mc mb --ignore-existing local/bronze local/warehouse local/mlflow &&
+      echo 'Buckets OK'"
+    environment:
+      MINIO_USER: ${S3_ACCESS_KEY:-minioadmin}
+      MINIO_PASS: ${S3_SECRET_KEY:-minioadmin123}
+    restart: "no"
+
+  postgres:
+    image: postgres:16
+    ports: ["5432:5432"]
+    environment:
+      POSTGRES_USER: ${PG_USER:-cryptoguard}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-cryptoguard123}
+      POSTGRES_DB: cryptoguard
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      # Script tạo thêm các database: iceberg_catalog, airflow, mlflow.
+      - ./infra/docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER:-cryptoguard}"]
+      interval: 5s
+      retries: 20
+
+  mongo:
+    image: mongo:7.0
+    ports: ["27017:27017"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-cryptoguard}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-cryptoguard123}
+      MONGO_INITDB_DATABASE: cryptoguard
+    volumes:
+      - mongo-data:/data/db
+      # Script tạo collection và index theo docs/data_contracts.md mục 9.
+      - ./infra/docker/mongo/init:/docker-entrypoint-initdb.d:ro
+
+  redis:
+    image: redis:7.4
+    ports: ["6379:6379"]
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redis-data:/data]
+
+  # ======================= GIÁM SÁT =======================
+  prometheus:
+    image: prom/prometheus:v2.55.0
+    profiles: ["monitoring"]
+    ports: ["9090:9090"]
+    volumes:
+      - ./infra/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/monitoring/prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    profiles: ["monitoring"]
+    ports: ["3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin123}
+    volumes:
+      - ./infra/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:v1.8.0
+    profiles: ["monitoring"]
+    command: ["--kafka.server=kafka:9092"]
+    ports: ["9308:9308"]
+    depends_on:
+      kafka: {condition: service_healthy}
+
+  # ======================= ỨNG DỤNG CỦA NHÓM =======================
+  collector-binance:
+    <<: *app
+    command: ["python", "-m", "ingest.collectors.binance"]
+  collector-coinbase:
+    <<: *app
+    command: ["python", "-m", "ingest.collectors.coinbase"]
+  collector-kraken:
+    <<: *app
+    command: ["python", "-m", "ingest.collectors.kraken"]
+    profiles: ["apps-extra"]
+  collector-okx:
+    <<: *app
+    command: ["python", "-m", "ingest.collectors.okx"]
+    profiles: ["apps-extra"]
+  collector-eth:
+    <<: *app
+    command: ["python", "-m", "ingest.collectors.eth"]
+    profiles: ["apps-extra"]
+  collector-binance-depth:
+    <<: *app
+    command: ["python", "-m", "ingest.collectors.binance_depth"]
+    profiles: ["apps-extra"]
+  eth-inflow-tracker:
+    <<: *app
+    command: ["python", "-m", "streaming.eth_inflow_tracker"]
+    profiles: ["apps-extra"]
+
+  # Normalizer và Detector bản "local" (Python thuần, không cần Flink).
+  # Khi bật profile flink thì tắt hai service này và submit job PyFlink thay thế.
+  normalizer:
+    <<: *app
+    command: ["python", "-m", "streaming.normalizer.local_runner"]
+  detector:
+    <<: *app
+    command: ["python", "-m", "streaming.detector.local_runner"]
+
+  alert-sink:
+    <<: *app
+    command: ["python", "-m", "serving.sinks.alerts_to_mongo"]
+
+  api:
+    <<: *app
+    command: ["uvicorn", "serving.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["8000:8000"]
+
+  # ======================= FLINK =======================
+  flink-jobmanager:
+    image: cryptoguard/flink:dev
+    build:
+      context: .
+      dockerfile: infra/docker/flink/Dockerfile
+    profiles: ["flink"]
+    command: jobmanager
+    ports: ["8081:8081"]
+    environment:
+      <<: *app-env
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        state.backend.type: rocksdb
+        execution.checkpointing.interval: 30s
+        state.checkpoints.dir: file:///tmp/flink-checkpoints
+    volumes: [flink-ckpt:/tmp/flink-checkpoints]
+
+  flink-taskmanager:
+    image: cryptoguard/flink:dev
+    profiles: ["flink"]
+    command: taskmanager
+    depends_on: [flink-jobmanager]
+    environment:
+      <<: *app-env
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        taskmanager.numberOfTaskSlots: 4
+        taskmanager.memory.process.size: 2048m
+        state.checkpoints.dir: file:///tmp/flink-checkpoints
+    volumes: [flink-ckpt:/tmp/flink-checkpoints]
+
+  # ======================= MLFLOW =======================
+  mlflow:
+    image: cryptoguard/mlflow:dev
+    build:
+      context: .
+      dockerfile: infra/docker/mlflow/Dockerfile
+    profiles: ["mlflow", "apps"]
+    ports: ["5000:5000"]
+    environment:
+      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-minioadmin}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-minioadmin123}
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri postgresql://${PG_USER:-cryptoguard}:${PG_PASSWORD:-cryptoguard123}@postgres:5432/mlflow
+      --serve-artifacts
+      --artifacts-destination s3://mlflow/
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  # ======================= BATCH =======================
+  spark:
+    image: cryptoguard/spark:dev
+    build:
+      context: .
+      dockerfile: infra/docker/spark/Dockerfile
+    profiles: ["spark"]
+    environment: *app-env
+    # Container "chờ sẵn": chạy job bằng `docker compose exec spark spark-submit ...`
+    command: ["sleep", "infinity"]
+    volumes: [./:/opt/cryptoguard]
+
+  airflow:
+    image: cryptoguard/airflow:dev
+    build:
+      context: .
+      dockerfile: infra/docker/airflow/Dockerfile
+    profiles: ["airflow"]
+    ports: ["8082:8080"]
+    environment:
+      <<: *app-env
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/cryptoguard/batch/airflow/dags
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${PG_USER:-cryptoguard}:${PG_PASSWORD:-cryptoguard123}@postgres:5432/airflow
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      _AIRFLOW_WWW_USER_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-admin123}
+      PYTHONPATH: /opt/cryptoguard
+    command: ["standalone"]
+    volumes: [./:/opt/cryptoguard]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  trino:
+    image: trinodb/trino:463
+    profiles: ["trino"]
+    ports: ["8083:8080"]
+    volumes:
+      - ./infra/trino/catalog:/etc/trino/catalog:ro
+
+volumes:
+  kafka-data:
+  minio-data:
+  pg-data:
+  mongo-data:
+  redis-data:
+  flink-ckpt:

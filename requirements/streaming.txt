@@ -1,0 +1,30 @@
+# =============================================================================
+# FILE: requirements/streaming.txt
+# THUỘC PHẦN: Người 2 & Người 3 – Xử lý luồng thời gian thực (PyFlink)
+#
+# NÓ LÀM GÌ:
+#   Danh sách thư viện cài đặt bên trong container Flink (Python 3.10, xem
+#   `infra/docker/flink/Dockerfile`) để chạy các job xử lý luồng:
+#     - `streaming/normalizer/flink_job.py` (Người 2: chuẩn hóa, khử trùng, DLQ)
+#     - `streaming/detector/flink_job.py`   (Người 3: tính cửa sổ, phát hiện pump)
+#
+# VÌ SAO CẦN:
+#   Image Flink gốc chỉ chạy được Java. Cài `apache-flink==1.20.0` (PyFlink) cùng
+#   các thư viện nền (`base.txt`) giúp viết job Flink hoàn toàn bằng Python và
+#   dùng chung code adapter/schema với bản chạy local.
+#   LƯU Ý: KHÔNG cài file này vào `.venv` Python 3.13 trên máy cá nhân vì
+#   `apache-flink==1.20.0` chỉ hỗ trợ Python 3.8–3.11 (chạy trong Docker Flink).
+#
+# ĐẦU VÀO / ĐẦU RA:
+#   - Đầu vào: `pip3 install` trong `infra/docker/flink/Dockerfile`.
+#   - Đầu ra : môi trường Python 3.10 trong container Flink sẵn sàng chạy job.
+#
+# CÁCH CHẠY:
+#   Tự động chạy khi build Docker:
+#     docker build -f infra/docker/flink/Dockerfile -t cryptoguard/flink:dev .
+#
+# THUẬT NGỮ:
+#   PyFlink = thư viện cho phép điều khiển động cơ xử lý luồng Apache Flink bằng Python.
+# =============================================================================
+-r base.txt
+apache-flink==1.20.0          # động cơ xử lý luồng Flink 1.20 (chạy trên Python 3.10 trong Docker)

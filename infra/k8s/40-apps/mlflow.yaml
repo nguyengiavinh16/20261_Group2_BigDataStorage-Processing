@@ -1,0 +1,113 @@
+# =============================================================================
+# FILE: infra/k8s/40-apps/mlflow.yaml
+# THUỘC PHẦN: Người 1 – Hạ tầng ML (vận hành MLflow Registry cho Người 5)
+#
+# NÓ LÀM GÌ:
+#   Triển khai máy chủ MLflow Tracking & Model Registry trên Kubernetes.
+#   - Bảng điểm các lần train (tham số, precision, recall, AUC) lưu vào database
+#     `mlflow` trên Postgres.
+#   - File mô hình thật (`.pkl`, `.json` của Isolation Forest / XGBoost) lưu vào
+#     bucket `s3://mlflow/` trên MinIO.
+#
+# VÌ SAO CẦN:
+#   Tạo nên "vòng phản hồi" (mục 4 của brief): khi Người 5 train xong model mới
+#   tốt hơn và đăng ký lên MLflow, Flink Detector đọc `MLFLOW_TRACKING_URI` nạp
+#   model mới về chạy mà không cần dừng hệ thống!
+#
+# ĐẦU VÀO / ĐẦU RA:
+#   - Đầu vào: Image `cryptoguard/mlflow:latest` (từ `infra/docker/mlflow/Dockerfile`),
+#     Postgres (`postgres.cryptoguard.svc:5432/mlflow`), MinIO (`http://minio.cryptoguard.svc:9000`).
+#   - Đầu ra: Dịch vụ `http://mlflow.cryptoguard.svc:5000`.
+#
+# CÁCH CHẠY:
+#   kubectl apply -f infra/k8s/40-apps/mlflow.yaml
+#
+# THUẬT NGỮ:
+#   backend-store-uri     = nơi cất bảng điểm & phiên bản model (Postgres).
+#   artifacts-destination = nơi cất file nhị phân nặng của model (MinIO S3).
+# =============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlflow
+  namespace: cryptoguard
+  labels:
+    app: mlflow
+    component: ml
+    app.kubernetes.io/part-of: cryptoguard
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mlflow
+  template:
+    metadata:
+      labels:
+        app: mlflow
+        component: ml
+        app.kubernetes.io/part-of: cryptoguard
+    spec:
+      containers:
+        - name: mlflow
+          image: cryptoguard/mlflow:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+              name: http
+          env:
+            - name: MLFLOW_S3_ENDPOINT_URL
+              value: http://minio.cryptoguard.svc:9000
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: cryptoguard-secrets
+                  key: S3_ACCESS_KEY
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: cryptoguard-secrets
+                  key: S3_SECRET_KEY
+            - name: PG_USER
+              valueFrom:
+                secretKeyRef:
+                  name: cryptoguard-secrets
+                  key: PG_USER
+            - name: PG_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: cryptoguard-secrets
+                  key: PG_PASSWORD
+          command:
+            - /bin/sh
+            - -c
+            - |
+              exec mlflow server \
+                --host 0.0.0.0 \
+                --port 5000 \
+                --backend-store-uri "postgresql://${PG_USER}:${PG_PASSWORD}@postgres.cryptoguard.svc:5432/mlflow" \
+                --serve-artifacts \
+                --artifacts-destination "s3://mlflow/"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mlflow
+  namespace: cryptoguard
+  labels:
+    app: mlflow
+spec:
+  type: ClusterIP
+  selector:
+    app: mlflow
+  ports:
+    - name: http
+      port: 5000
+      targetPort: 5000

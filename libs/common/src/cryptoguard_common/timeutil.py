@@ -1,5 +1,6 @@
 """All message timestamps are integer epoch microseconds UTC (ADR-0004). Convert at the edges only."""
 
+from itertools import takewhile
 import time
 from datetime import datetime, timezone
 
@@ -36,7 +37,7 @@ def iso_to_us(value: str) -> int:
     s = value.strip().replace("Z", "+00:00")
     if "." in s:
         head, _, rest = s.partition(".")
-        digits = "".join(ch for ch in rest if ch.isdigit())
+        digits = "".join(takewhile(str.isdigit, rest))
         tz = rest[len(digits) :]
         s = f"{head}.{digits[:6].ljust(6, '0')}{tz}"
     dt = datetime.fromisoformat(s)

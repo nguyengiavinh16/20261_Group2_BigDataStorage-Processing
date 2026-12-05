@@ -1,0 +1,45 @@
+# =============================================================================
+# FILE: requirements/ml.txt
+# THUỘC PHẦN: Người 5 – ML, Serving & Evaluation (mảng Học máy & Đánh giá)
+#
+# NÓ LÀM GÌ:
+#   Danh sách thư viện Python để đọc bảng dữ liệu (Parquet/CSV), huấn luyện mô
+#   hình phát hiện bơm thổi giá (Isolation Forest, XGBoost), lưu phiên bản mô
+#   hình lên kho MLflow/MinIO và chạy đánh giá độ chính xác.
+#   Giống như bộ sách giáo khoa và máy tính bỏ túi để dạy "thám tử máy" phân biệt
+#   đâu là giao dịch bình thường, đâu là vụ làm giá (pump-and-dump).
+#
+# VÌ SAO CẦN:
+#   Không có file này thì không train được mô hình học máy, không đọc được file
+#   Parquet nén từ tầng Gold và Detector cũng không có thư viện để nạp model.
+#
+# ĐẦU VÀO / ĐẦU RA:
+#   - Đầu vào: lệnh `pip install -r requirements/ml.txt`.
+#   - Đầu ra: thư viện ML được cài đặt vào `.venv` hoặc Docker image.
+#
+# CÁCH CHẠY:
+#   .\.venv\Scripts\pip install -r requirements/ml.txt
+#
+# THUẬT NGỮ:
+#   - Isolation Forest: thuật toán tìm điểm dị biệt bằng cách chia nhỏ dữ liệu
+#     ngẫu nhiên; điểm càng "lạc loài" (như học sinh cao 2m2 giữa lớp) thì càng
+#     nhanh bị tách riêng mà không cần nhãn có sẵn.
+#   - XGBoost: thuật toán kết hợp hàng trăm cây quyết định nhỏ nối tiếp nhau,
+#     cây sau sửa lỗi cho cây trước, học từ dữ liệu đã gắn nhãn có pump hay không.
+#   - SHAP: phương pháp tính xem mỗi chỉ số (volume, giá...) đóng góp bao nhiêu
+#     phần vào điểm rủi ro cuối cùng để giải thích lý do cảnh báo.
+#   - Precision / Recall: Precision là "bắt 10 vụ thì trúng thật mấy vụ" (độ chuẩn),
+#     còn Recall là "có 10 vụ thật ngoài đời thì tóm được mấy vụ" (độ phủ).
+# =============================================================================
+-r base.txt
+numpy>=1.26,<3
+pandas>=2.2,<3
+pyarrow>=17.0
+scikit-learn>=1.5,<2
+xgboost>=2.1,<4
+mlflow-skinny>=2.17
+boto3>=1.34,<2
+# Tùy chọn nâng cao để giải thích đóng góp từng đặc trưng chính xác hơn.
+# Code trong ml/explain.py đã tự kiểm tra: nếu chưa cài shap sẽ dùng công thức
+# xấp xỉ (gain * độ lệch z-score) nên không bắt buộc cài trên mọi máy:
+# shap>=0.46

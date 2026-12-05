@@ -1,0 +1,13 @@
+# =============================================================================
+# FILE: requirements/dev.txt
+# NÓ LÀM GÌ: Thư viện dùng khi phát triển và chạy test trên máy cá nhân.
+#            Cài file này là đủ để chạy toàn bộ unit test (không cần Flink/Spark).
+# CÁCH CÀI:  pip install -r requirements/dev.txt
+# =============================================================================
+-r base.txt
+-r ingest.txt
+-r serving.txt
+-r ml.txt
+pytest>=8,<9
+pytest-asyncio>=0.24,<1
+ruff>=0.7

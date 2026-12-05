@@ -1,0 +1,118 @@
+# =============================================================================
+# FILE: infra/k8s/30-processing/spark-silver-trades-example.yaml
+# THUỘC PHẦN: Người 1 – Hạ tầng Spark (Template mẫu bàn giao cho Người 4)
+#
+# NÓ LÀM GÌ:
+#   Bản khai báo mẫu (`SparkApplication`) chạy một job PySpark đọc dữ liệu lịch sử
+#   từ tầng Bronze trên MinIO và ghi bảng Iceberg vào catalog `lake` (lưu metadata
+#   trong Postgres `iceberg_catalog`, lưu file Parquet tại `s3://warehouse/`).
+#   File code `batch/spark/jobs/silver_trades.py` và image `cryptoguard/spark`
+#   do Người 4 sở hữu; Người 4 chỉ việc nhân bản file này và đổi dòng
+#   `mainApplicationFile` cho các job khác (`gold_features.py`, `wallet_graph.py`...).
+#
+# VÌ SAO CẦN:
+#   Chốt cứng cấu hình Iceberg JDBC Catalog (`lake`) giữa Spark (Người 4) và
+#   Trino (`infra/trino/catalog/lake.properties` của Người 1) để bảng Spark ghi
+#   ra là Trino truy vấn SQL thấy ngay lập tức!
+#
+# ĐẦU VÀO / ĐẦU RA:
+#   - Đầu vào: Image `cryptoguard/spark:latest`, MinIO `s3a://bronze/...`,
+#     Postgres `jdbc:postgresql://postgres.cryptoguard.svc:5432/iceberg_catalog`.
+#   - Đầu ra: Bảng Iceberg `lake.silver.trades` nằm trong `s3://warehouse/`.
+#
+# CÁCH CHẠY:
+#   kubectl apply -f infra/k8s/30-processing/spark-silver-trades-example.yaml
+#   kubectl -n cryptoguard get sparkapplications
+#   # Khi đo tốc độ mở rộng ở P4 (mục 7): đổi executor.instances thành 2, 4, 6 rồi đo thời gian!
+#
+# THUẬT NGỮ:
+#   JdbcCatalog = cách Iceberg lưu danh sách phiên bản bảng vào bảng SQL của Postgres.
+#   path-style  = kiểu đường dẫn `http://minio:9000/warehouse/...` thay vì `warehouse.minio`.
+# =============================================================================
+
+apiVersion: sparkoperator.k8s.io/v1beta2
+kind: SparkApplication
+metadata:
+  name: spark-silver-trades
+  namespace: cryptoguard
+  labels:
+    app.kubernetes.io/part-of: cryptoguard
+    component: batch
+spec:
+  type: Python
+  pythonVersion: "3"
+  mode: cluster
+  image: cryptoguard/spark:latest
+  imagePullPolicy: IfNotPresent
+  # Placeholder trỏ tới job ETL của Người 4 bên trong image cryptoguard/spark
+  mainApplicationFile: local:///opt/cryptoguard/batch/spark/jobs/silver_trades.py
+  sparkVersion: "3.5.3"
+  restartPolicy:
+    type: OnFailure
+    onFailureRetries: 2
+    onFailureRetryInterval: 15
+  sparkConf:
+    # --- Hợp đồng Iceberg Catalog tên `lake` khớp với Trino (`lake.properties`) ---
+    spark.sql.extensions: org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions
+    spark.sql.catalog.lake: org.apache.iceberg.spark.SparkCatalog
+    spark.sql.catalog.lake.type: jdbc
+    spark.sql.catalog.lake.uri: jdbc:postgresql://postgres.cryptoguard.svc:5432/iceberg_catalog
+    spark.sql.catalog.lake.warehouse: s3a://warehouse/
+    # --- Kết nối S3A tới MinIO ---
+    spark.hadoop.fs.s3a.endpoint: http://minio.cryptoguard.svc:9000
+    spark.hadoop.fs.s3a.path.style.access: "true"
+    spark.hadoop.fs.s3a.connection.ssl.enabled: "false"
+    spark.hadoop.fs.s3a.impl: org.apache.hadoop.fs.s3a.S3AFileSystem
+  driver:
+    cores: 1
+    coreLimit: "1000m"
+    memory: "1024m"
+    serviceAccount: spark-operator-spark
+    envFrom:
+      - configMapRef:
+          name: cryptoguard-config
+      - secretRef:
+          name: cryptoguard-secrets
+    env:
+      - name: SPARK_SQL_CATALOG_LAKE_JDBC_USER
+        valueFrom:
+          secretKeyRef:
+            name: cryptoguard-secrets
+            key: PG_USER
+      - name: SPARK_SQL_CATALOG_LAKE_JDBC_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: cryptoguard-secrets
+            key: PG_PASSWORD
+      - name: AWS_ACCESS_KEY_ID
+        valueFrom:
+          secretKeyRef:
+            name: cryptoguard-secrets
+            key: S3_ACCESS_KEY
+      - name: AWS_SECRET_ACCESS_KEY
+        valueFrom:
+          secretKeyRef:
+            name: cryptoguard-secrets
+            key: S3_SECRET_KEY
+  executor:
+    # Tăng từ 2 -> 4 -> 6 khi đánh giá khả năng mở rộng Batch ở giai đoạn P4
+    instances: 2
+    cores: 1
+    coreLimit: "1000m"
+    memory: "1280m"
+    envFrom:
+      - configMapRef:
+          name: cryptoguard-config
+      - secretRef:
+          name: cryptoguard-secrets
+    env:
+      - name: AWS_ACCESS_KEY_ID
+        valueFrom:
+          secretKeyRef:
+            name: cryptoguard-secrets
+            key: S3_ACCESS_KEY
+      - name: AWS_SECRET_ACCESS_KEY
+        valueFrom:
+          secretKeyRef:
+            name: cryptoguard-secrets
+            key: S3_SECRET_KEY
