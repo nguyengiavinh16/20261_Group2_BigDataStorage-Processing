@@ -1,0 +1,6 @@
+{
+  "name": "cryptoguard-dashboard",
+  "private": true,
+  "type": "module",
+  "description": "Static dashboard for the CryptoGuard API (MLS-05). No build step. Tests: node --test test/"
+}

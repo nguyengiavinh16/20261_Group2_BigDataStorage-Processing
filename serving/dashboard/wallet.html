@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CryptoGuard · Ví</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <strong>CryptoGuard</strong>
+    <nav>
+      <a href="index.html">Feed</a>
+      <a href="cases.html">Cases</a>
+      <a href="wallet.html" class="active">Ví</a>
+    </nav>
+  </header>
+  <main class="wallet-layout">
+    <h1>Điểm rủi ro ví</h1>
+    <form id="lookup" class="lookup">
+      <input id="addr" type="text" placeholder="0x… (40 ký tự hex, chữ thường)" autocomplete="off" spellcheck="false">
+      <button type="submit">Tra cứu</button>
+    </form>
+    <p id="error" class="error" hidden></p>
+    <p id="notice" class="notice" hidden></p>
+    <section id="result" hidden>
+      <h2 id="address"></h2>
+      <section id="summary" class="summary"></section>
+      <section class="panel">
+        <h2>Đường tới ví bẩn gần nhất</h2>
+        <div id="path"></div>
+      </section>
+      <section class="panel">
+        <h2>Nhãn và loại ví</h2>
+        <div id="labels"></div>
+      </section>
+      <section class="panel">
+        <h2>Dòng tiền</h2>
+        <table id="flows"><tbody></tbody></table>
+      </section>
+      <p class="muted">Điểm do batch (R4) tính và xuất ra Mongo. Đây là tín hiệu để điều tra, không phải kết luận pháp lý về ví.</p>
+    </section>
+  </main>
+  <script type="module" src="wallet.js"></script>
+</body>
+</html>
