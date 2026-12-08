@@ -1,0 +1,201 @@
+# Luồng xử lý nâng cao của R4: streaming lakehouse, cổng chất lượng, bảo trì (BAT-15 → BAT-17)
+
+> Trả lời ba ý của `levelupproject.txt`: (1) luồng xử lý phức tạp hơn, (2) nêu rõ **từng** cách xử lý,
+> (3) thêm công nghệ để giải quyết vấn đề. Phần batch có sẵn: [TECHNOLOGY.md](TECHNOLOGY.md).
+> Quyết định công nghệ: [ADR-0006](../docs/decisions/ADR-0006-streaming-lakehouse.md).
+
+## 1. Trước và sau
+
+| | Trước (BAT-01…14) | Sau |
+|---|---|---|
+| Dữ liệu live vào Silver | Chờ archiver của R2 ghi file, rồi batch chạy theo ngày | Dưới khoảng 1 phút sau khi vào Kafka |
+| Giao dịch đến trễ | Lần chạy batch sau mới có | Cửa sổ phút tương ứng được tính lại ngay |
+| Bản ghi hỏng của luồng live | Chỉ đếm trong báo cáo ngày | Giữ nguyên văn và vị trí Kafka trong bảng quarantine |
+| Dữ liệu xấu từ batch | Vào thẳng bảng chính | Phải qua kiểm tra trên nhánh riêng mới được công bố |
+| Báo cáo chất lượng | Chạy theo giờ cố định | Chạy thêm ngay khi có dữ liệu mới, đúng những ngày vừa nạp |
+| File nhỏ, snapshot cũ | Tích tụ mãi | DAG gộp file và dọn hằng ngày |
+
+## 2. Sơ đồ
+
+```
+                         Kafka canonical.trades.v1 (R2 ghi)
+                    ┌───────────────┴────────────────┐      mỗi query có offset + checkpoint riêng
+                    ▼                                ▼
+     query `trades` (foreachBatch, 60 s)     query `stream_quality` (watermark + RocksDB)
+     1 parse + kiểm schema ─▶ silver.trades_quarantine      1 parse + kiểm schema
+     2 điền USD (join silver.minute_price)                  2 watermark 30 s theo event_ts
+     3 MERGE silver.trades theo event_id                    3 đếm theo phút, sàn, symbol
+     4 tính lại các cửa sổ bị chạm ─▶ gold.symbol_features_1m   ─▶ gold.stream_quality_1m
+
+ Airflow: binance_vision_daily
+   Bronze ─▶ MERGE vào NHÁNH audit_x của silver.trades ─▶ kiểm ─┬─ đạt: main fast-forward tới nhánh ─▶ gold_features
+                                                               │         └▶ Dataset cg://silver/trades ─▶ data_quality_daily
+                                                               └─ không đạt: job fail, main giữ nguyên, nhánh còn 7 ngày để xem
+ Airflow: lakehouse_maintenance (hằng ngày): gộp file nhỏ ─▶ xóa snapshot cũ ─▶ xóa file mồ côi
+```
+
+Chia việc với Flink (R3): Flink tính cảnh báo trong vài giây và **bỏ** sự kiện quá trễ. Job này ghi **lịch sử đầy
+đủ**: chậm hơn (khoảng 1 phút) nhưng không bỏ giao dịch trễ. Cả hai gọi chung `window_features`.
+
+## 3. Từng cách xử lý trong job streaming (BAT-15)
+
+Code: [`jobs/stream_trades.py`](src/cg_batch/jobs/stream_trades.py), logic thuần: [`stream.py`](src/cg_batch/stream.py).
+
+| # | Vấn đề | Cách xử lý | Vì sao chọn cách này |
+|---|---|---|---|
+| 1 | **Tin nhắn hỏng** (JSON vỡ, sai schema, `NaN`, tin rỗng) | Kiểm bằng chính JSON Schema của nhóm; bản hỏng vào `silver.trades_quarantine` kèm topic, partition, offset và nguyên văn. Luồng vẫn chạy tiếp | Một tin hỏng không được làm dừng cả luồng, và phải truy lại được. `NaN` phải chặn riêng vì nó lọt qua điều kiện `price > 0` của schema |
+| 2 | **Thời gian ở tương lai** | `event_ts` lớn hơn giờ broker quá 60 s thì vào quarantine với lý do `FUTURE_EVENT` | Một sự kiện ghi năm 2099 sẽ đẩy watermark lên năm 2099, và Spark coi mọi giao dịch thật sau đó là "quá trễ" |
+| 3 | **Bản ghi trùng** (Kafka giao ít nhất một lần, producer gửi lại) | Khử trong micro-batch theo `event_id`, rồi `MERGE INTO silver.trades ON event_id` | Chính bảng Silver là bộ nhớ khử trùng, nên bắt được cả bản trùng cách nhau nhiều ngày. Nếu khử bằng state của Spark thì chỉ nhớ được trong khoảng watermark |
+| 4 | **Job chết giữa chừng** | Checkpoint lưu offset trên S3 (MinIO); Spark chạy lại đúng micro-batch dở. Mọi lệnh ghi của query `trades` đều là MERGE nên chạy lại không đổi kết quả. Spark Operator tự khởi động lại (`OnFailure`) | "Giao ít nhất một lần" + "ghi idempotent" = kết quả đúng một lần, không cần transaction xuyên hệ thống |
+| 5 | **Giao dịch đến trễ** | Sau MERGE, mọi cửa sổ 1 phút mà micro-batch chạm tới được **tính lại từ toàn bộ Silver**, rồi MERGE vào Gold | Trễ bao lâu cũng sửa đúng cửa sổ của nó; cửa sổ khác không bị đụng |
+| 6 | **Đến sai thứ tự** | Không phụ thuộc thứ tự: cửa sổ theo `event_ts`, hàm feature tự sắp xếp | Có test đưa cùng dữ liệu theo ba thứ tự khác nhau, kết quả bằng batch |
+| 7 | **Quy đổi USD** cho cặp không phải USD | Join luồng với bảng `silver.minute_price`, đọc lại ở mỗi micro-batch. Chưa có giá thì để `null`; job batch điền sau | Không chặn luồng để chờ giá |
+| 8 | **`volume_z`** | Lấy baseline của đúng ngày từ `gold.symbol_baseline`, gọi `volume_zscore` dùng chung | Không viết lại công thức, nên stream và batch ra cùng một số |
+| 9 | **Sức khỏe luồng theo phút** | Query riêng có **watermark** 30 s: đếm bản ghi, bản trùng, mã giao dịch Binance bị hụt, độ trễ p95/max. Mỗi phút ghi đúng một lần khi watermark đóng phút đó | Đây là chỗ cần state thật. Nhóm (phút, sàn, symbol) đến sau watermark bị bỏ và được đếm (`late_groups_dropped`) |
+| 10 | **State lớn dần** | State nằm trong **RocksDB** (trên đĩa, ngoài heap JVM), tự xóa khi watermark đi qua; 4 partition thay vì 200 mặc định | Executor local chỉ có 1 GB; 200 state store nghĩa là 200 file checkpoint mỗi phút |
+| 11 | **Dồn ứ sau khi nghỉ** | `maxOffsetsPerTrigger` = 50.000 | Bật lại sau một ngày nghỉ thì xử lý từng phần, không nuốt hết một lần rồi hết RAM |
+| 12 | **Hai query hỏng độc lập** | Một query chết thì cả ứng dụng thoát, operator khởi động lại cả hai từ checkpoint riêng | Tránh tình trạng "nửa sống" mà không ai biết |
+| 13 | **Phút đang chạy dở** | Dòng Gold của phút hiện tại là tạm: `window_end_ts_us > computed_at_ts_us` | Người đọc tự lọc được, không cần thêm cột |
+
+Hai chế độ, cùng code và cùng checkpoint (**không** chạy hai bản cùng lúc): chạy liên tục trên cụm, hoặc
+`--available-now` để xử lý hết phần đang có trong Kafka rồi dừng (hợp với máy yếu).
+
+## 4. Cổng chất lượng Write–Audit–Publish (BAT-16)
+
+Code: [`audit.py`](src/cg_batch/audit.py) và `bronze_to_silver_trades.py`. Ngưỡng: `quality_gate` trong `config/base.yaml`.
+
+1. **Write:** tạo nhánh Iceberg `audit_<hash của ngày + symbol>` từ `main`, MERGE vào nhánh. Người đọc bảng chưa thấy gì.
+2. **Audit** trên chính dữ liệu đã ghi, chỉ những ngày vừa nạp:
+
+| Kiểm tra | Chặn khi |
+|---|---|
+| Trùng `event_id` | có bất kỳ dòng nào |
+| `price`/`qty` null, ≤ 0, NaN, vô cực | có bất kỳ dòng nào |
+| Mất dữ liệu | nhánh có ít dòng hơn `main` |
+| Tỷ lệ bản ghi bị loại | > 1 % |
+| Tỷ lệ thiếu giá USD | > 5 % (thiếu USD thì `volume_z` luôn null và rule pump không bao giờ bắn, lỗi từng gặp ở BAT-01) |
+
+3. **Publish:** đạt thì `fast_forward` `main` tới nhánh (chỉ đổi con trỏ metadata, không chép dữ liệu) rồi xóa nhánh.
+   Không đạt thì job fail, `gold_features` không chạy, và nhánh được giữ 7 ngày để điều tra:
+   `SELECT * FROM cg.silver.trades.branch_audit_<hash>`.
+
+**Hai bên cùng ghi.** Nếu job streaming commit vào `main` trong lúc batch đang kiểm, Iceberg từ chối fast-forward
+("main is not an ancestor"). Airflow chạy lại và bắt đầu từ `main` mới, nên không bên nào đè mất dữ liệu của bên kia.
+
+## 5. Điều phối theo dữ liệu và bảo trì (BAT-17)
+
+- **Airflow Dataset:** task `silver_trades` chạy xong thì cập nhật Dataset `cg://silver/trades` kèm danh sách ngày đã
+  công bố. `data_quality_daily` có lịch `DatasetOrTimeSchedule`: vẫn chạy hằng ngày, và chạy thêm khi Dataset đổi, đúng
+  những ngày đó. Nạp bù năm 2020 thì báo cáo của năm 2020 được tính, không phải của hôm nay.
+- **DAG `lakehouse_maintenance`** (03:00 UTC, job [`maintenance.py`](src/cg_batch/jobs/maintenance.py)). Streaming commit
+  mỗi phút nên sinh snapshot liên tục, và bảng chỉ ghi nối (`stream_quality_1m`) sinh mỗi phút ít nhất một file nhỏ.
+  Với từng bảng:
+
+| Bước | Tác dụng | An toàn vì |
+|---|---|---|
+| `rewrite_data_files` | Gộp file nhỏ, đọc nhanh hơn | Không đổi dòng nào; nhóm file đụng MERGE đang chạy thì bỏ qua (`partial-progress`) |
+| `expire_snapshots` | Bỏ lịch sử quá 7 ngày (giữ ít nhất 5) và nhánh audit hết hạn | Dữ liệu hiện tại luôn được giữ |
+| `remove_orphan_files` | Xóa file không snapshot nào dùng (do job bị giết) | Chỉ xóa file cũ hơn 3 ngày; xem trước bằng `--dry-run` |
+| Giới hạn số file metadata | Thư mục `metadata/` không phình | Thuộc tính bảng của Iceberg |
+
+## 6. Công nghệ thêm vào
+
+| Công nghệ | Giải quyết | Chi phí |
+|---|---|---|
+| **Spark Structured Streaming 3.5.3** | Đưa Kafka vào Iceberg bằng đúng engine, image và hàm đã có | Không thêm dịch vụ |
+| **Kafka connector** `spark-sql-kafka-0-10` | Đọc topic, quản lý offset | 4 jar, 5,7 MB trong image `cg-batch` |
+| **RocksDB state store** | State ngoài heap | Có sẵn trong Spark, 1 dòng cấu hình |
+| **Iceberg branch + `fast_forward`** | Write–Audit–Publish | Có sẵn trong Iceberg 1.6.1 |
+| **Iceberg maintenance procedures** | File nhỏ, snapshot, file mồ côi | Có sẵn |
+| **Airflow Dataset** | Chạy theo dữ liệu thay vì theo giờ | Có sẵn trong Airflow 2.10 |
+
+Không thêm Debezium, dbt, Great Expectations hay Schema Registry: các việc trên đã giải quyết được bằng thứ đang có.
+
+## 7. Chạy thử
+
+```bash
+make image-batch image-airflow
+kubectl -n cg-batch delete sparkapplication cg-apply-ddl --ignore-not-found
+kubectl apply -f batch/k8s/apply-ddl.sparkapplication.yaml            # tạo 2 bảng mới
+kubectl apply -f batch/k8s/stream-trades.sparkapplication.yaml        # job chạy liên tục
+PYTHONPATH=batch/src python -m cg_batch.tools.stream_demo --late-after 150   # dữ liệu giả có lỗi + số kỳ vọng
+kubectl -n cg-batch logs cg-stream-trades-driver | grep -E 'micro-batch merged|stream progress'
+kubectl -n cg-batch delete sparkapplication cg-stream-trades          # dừng; checkpoint giữ vị trí
+```
+
+Dữ liệu demo dùng symbol không có thật `CGDEMO-USDT` nên không lẫn với giao dịch thật.
+
+## 8. Kết quả kiểm chứng (2026-12-04, cụm kind, Kafka 4.x qua Strimzi 0.51.0, 1 executor 1 GB)
+
+| Kịch bản | Kỳ vọng | Đo được |
+|---|---|---|
+| 5.007 tin nhắn có lỗi cài sẵn | 4.954 dòng Silver, 50 trùng, 3 hỏng | Đúng cả ba số; micro-batch lớn nhất mất 13,3 s |
+| 10 giao dịch trễ khoảng 7 phút, gửi sau 150 s | Vẫn vào Silver, sửa 1 cửa sổ | 10 dòng, 1 cửa sổ được tính lại |
+| Xóa pod driver giữa micro-batch 20.010 tin | Không mất, không trùng | Operator dựng lại, batch chạy lại sau khoảng 30 s; tổng 24.761 dòng = 24.761 `event_id`, tổng USD khớp 6 chữ số thập phân |
+| Phát lại 5.132 giao dịch GTO-BTC thật mà batch đã nạp | 0 dòng mới, Gold không đổi | Chèn 0, tính lại 1.118 cửa sổ, tổng `volume_z` giữ nguyên; query sức khỏe bỏ 1.118 nhóm quá trễ |
+| Dừng job, bật lại sau | Chạy tiếp, không đọc lại từ đầu | Tiếp tục từ batch 5 |
+| `binance_vision_daily` qua nhánh audit (8 ngày GTO) | Đạt, công bố, Gold chạy tiếp | 0 lỗi; 2.236 cửa sổ, 48 baseline như trước |
+| Ép ngưỡng để cổng phải chặn | `main` giữ nguyên, nhánh còn lại | Thoát mã 1, `main` không đổi, nhánh giữ 7 ngày |
+| Dataset kích hoạt `data_quality_daily` | Đúng 8 ngày năm 2020 | Run `dataset_triggered__…` thành công với 8 ngày |
+| `lakehouse_maintenance` | Dữ liệu không đổi | Dry-run 13 bảng, 0 file mồ côi; chạy thật trên 2 bảng Gold, số dòng giữ nguyên |
+
+Test tự động (`batch/tests/test_stream.py`, `test_audit.py`): chạy cả micro-batch trên catalog Iceberg trong bộ nhớ, gồm
+chạy lại cùng batch, giao dịch trễ, so khớp stream với batch, nhánh audit, fast-forward bị từ chối, gộp 6 file thành 1.
+Không có jar Iceberg trên máy (như CI) thì các test này tự bỏ qua.
+
+## 8b. Dữ liệu thật: 1 ngày đầy đủ và luồng live (2026-12-08)
+
+**Một ngày đầy đủ.** `binance_vision_daily` với `{"symbols": ["BTC-USDT", "ETH-USDT"], "dates": ["2026-12-07"]}`:
+
+| Bước | Kết quả | Thời gian |
+|---|---|---|
+| Bronze (2 file zip, 45,2 + 20,7 MB) | Tải và kiểm checksum | 10 s |
+| Silver qua nhánh audit | 7.589.910 trade (BTC 5.505.288, ETH 2.084.622), 0 bị loại, 0 trùng, 0 thiếu USD | 183 s |
+| Chạy lại cả DAG | 0 dòng mới (7.589.910 đã có) | 236 s |
+| Gold | 5.760 cửa sổ 1 phút (2 cặp × 1.440 × {binance, ALL}) | 127 s |
+| `data_quality_daily` | 7.589.910 bản ghi, 0 trùng, 0 lỗi schema, 0 gap | 199 s |
+
+Lần đầu bước Gold bị OOM (exit 137): `applyInPandas` gom **cả ngày** BTCUSDT (≈ 5,5 triệu trade) vào một nhóm pandas,
+vượt bộ nhớ ngoài heap của executor 2 GB; chia theo giờ vẫn OOM. Sửa: nhóm theo (symbol, ngày, khối 10 cửa sổ). Cửa sổ 1
+phút không bao giờ vắt qua ranh giới khối nên kết quả giống hệt, còn mỗi nhóm nhỏ hơn khoảng 144 lần. `volume_z` của
+ngày này còn trống vì chưa có 7 ngày trước đó làm baseline.
+
+**Luồng live.** Normalizer Flink của R2 (ING-06) chưa xong, nên R4 dùng một cầu nối tạm
+[`tools/live_bridge.py`](src/cg_batch/tools/live_bridge.py). Cầu nối gọi **nguyên** hàm `normalize_envelope` của R2 và ghi
+vào đúng hai topic mà job Flink sẽ ghi. Ngày job đó chạy thì chỉ cần tắt cầu nối, job streaming không phải đổi gì.
+
+```
+Binance WS ──▶ collector R2 (host) ──▶ raw.trades.binance.v1 ──▶ live_bridge (host) ──▶ canonical.trades.v1 ──▶ stream_trades
+                                                                        └──▶ dlq.normalizer.v1
+```
+
+```bash
+PYTHONPATH=ingest/src python -m collectors.main --source binance                          # cần websockets
+PYTHONPATH=batch/src:streaming/normalizer/src python -m cg_batch.tools.live_bridge        # --max-seconds N
+kubectl apply -f batch/k8s/stream-trades.sparkapplication.yaml
+```
+
+Đo trong khoảng 6 phút đầu (BTC-USDT, ETH-USDT):
+
+| Chỉ số | Giá trị |
+|---|---|
+| Lưu lượng | ≈ 4.300 trade/phút; micro-batch 60 s xử lý trong 7–8 s (lần đầu 22 s) |
+| Silver | 26.096 trade (BTC 23.052, ETH 3.044) = 26.096 `event_id`, 0 thiếu USD, 0 vào quarantine, cầu nối 0 DLQ |
+| Gold | Mỗi cặp 6–7 cửa sổ; tổng `trade_count` khớp đúng số dòng Silver |
+| Độ trễ sàn → collector | p95 ≈ 430 ms |
+| Độ trễ sàn → Kafka canonical | p95 trung bình 3,4–4,9 s, tối đa 11 s (`gold.stream_quality_1m`) |
+| Mã giao dịch Binance bị hụt | 0 |
+| Từ giao dịch tới Silver/Gold | ≤ khoảng 70 s (trigger 60 s + 7–8 s xử lý) |
+| RAM cụm | 6,4/7,6 GB khi Kafka, Mongo, Redis, Airflow và stream cùng chạy |
+
+## 9. Hạn chế
+
+- **Cầu nối live là tạm thời:** chạy trên host, một tiến trình, không khử trùng (Silver MERGE lo việc đó) và không có
+  metric. Bản chính thức là normalizer Flink của R2 (ING-06).
+- **RAM:** Docker 7,6 GB không đủ cho Kafka + stream + một job batch cùng lúc (cụm đã treo một lần). Trên laptop nên
+  dừng stream trước khi chạy DAG.
+- **Cặp không phải USD** trong luồng live có `quote_qty_usd = null` cho tới khi có klines của ngày đó.
+- **Cổng audit** mới áp dụng cho `silver.trades`; `silver.onchain_transfers` vẫn MERGE thẳng.
+- **Gộp file trên cụm:** các bảng hiện còn ít file nên lần chạy thật chưa có gì để gộp; việc gộp mới được chứng minh
+  trong test. Xóa snapshot cũ cũng chưa chạy trên cụm (giữ lại lịch sử tháng 11).
+- **`missing_ids`** chỉ thấy lỗ hổng bên trong một phút, không thấy ở ranh giới hai phút.

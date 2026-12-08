@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CryptoGuard R4 Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f7f7f5; --surface:#ffffff; --surface-2:#f0f0ec; --text:#1d1d1b; --muted:#5f5f5a; --line:#dcdcd6;
+  --accent:#2f5bd3; --accent-soft:#e6ecfb;
+  --c-src:#e9f0fb; --c-src-b:#7d9fd8;
+  --c-queue:#fdf3dc; --c-queue-b:#d3a53c;
+  --c-store:#e5f3e8; --c-store-b:#6aa977;
+  --c-comp:#f1e9fa; --c-comp-b:#9a7cc9;
+  --c-out:#fde9e4; --c-out-b:#d8846d;
+  --good:#2e8b57; --warn:#b7791f; --bad:#c0392b;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#151515; --surface:#1e1e1d; --surface-2:#262624; --text:#ecece8; --muted:#a3a39c; --line:#363633;
+    --accent:#7fa2ff; --accent-soft:#232c45;
+    --c-src:#1d2a40; --c-src-b:#5a7fc0; --c-queue:#3a2f17; --c-queue-b:#b88d2e;
+    --c-store:#1c3322; --c-store-b:#4f9160; --c-comp:#2d2340; --c-comp-b:#8a6cc0;
+    --c-out:#3c241e; --c-out-b:#c47460; --good:#5cc48a; --warn:#e0a84a; --bad:#ec6f5f;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#151515; --surface:#1e1e1d; --surface-2:#262624; --text:#ecece8; --muted:#a3a39c; --line:#363633;
+  --accent:#7fa2ff; --accent-soft:#232c45;
+  --c-src:#1d2a40; --c-src-b:#5a7fc0; --c-queue:#3a2f17; --c-queue-b:#b88d2e;
+  --c-store:#1c3322; --c-store-b:#4f9160; --c-comp:#2d2340; --c-comp-b:#8a6cc0;
+  --c-out:#3c241e; --c-out-b:#c47460; --good:#5cc48a; --warn:#e0a84a; --bad:#ec6f5f;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15.5px;line-height:1.65}
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+header.top{padding:48px 0 24px}
+.eyebrow{font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.2;margin:8px 0 12px;letter-spacing:-.01em}
+h2{font-size:clamp(22px,3vw,28px);line-height:1.25;margin:0 0 6px;letter-spacing:-.01em}
+h2 .sn{color:var(--accent);margin-right:6px}
+h3{font-size:18px;margin:28px 0 10px}
+h4{font-size:15px;margin:16px 0 6px}
+p{margin:0 0 10px}
+.lead{color:var(--muted);max-width:820px;font-size:16.5px}
+.sub{color:var(--muted);margin:0 0 16px}
+code,.mono{font-family:var(--mono);font-size:.86em;background:var(--surface-2);padding:1px 5px;border-radius:4px;word-break:break-word}
+pre{font-family:var(--mono);font-size:12.3px;line-height:1.5;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;margin:8px 0 10px;white-space:pre}
+a{color:var(--accent)}
+nav.toc{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav.toc .wrap{display:flex;gap:6px;overflow-x:auto;padding-top:10px;padding-bottom:10px;scrollbar-width:none}
+nav.toc a{white-space:nowrap;text-decoration:none;color:var(--text);font-size:13.5px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface)}
+nav.toc a:hover{border-color:var(--accent);color:var(--accent)}
+section{padding:40px 0;border-bottom:1px solid var(--line)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.card h4:first-child{margin-top:0}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media (max-width:900px){.grid3,.grid2{grid-template-columns:1fr}.grid4{grid-template-columns:1fr 1fr}}
+@media (max-width:520px){.grid4{grid-template-columns:1fr}}
+ul.tight{margin:6px 0 10px;padding-left:20px}
+ul.tight li{margin:4px 0}
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface);margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:13.8px;min-width:720px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{background:var(--surface-2);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+tr:last-child td{border-bottom:none}
+.tldr{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:10px;align-items:stretch;margin-top:18px}
+.tldr .card{padding:14px 16px;font-size:14px}
+.tldr .card b{display:block;margin-bottom:4px}
+.tldr .arr{align-self:center;color:var(--muted);font-size:20px}
+@media (max-width:820px){.tldr{grid-template-columns:1fr}.tldr .arr{transform:rotate(90deg);justify-self:center}}
+.k{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap;border:1px solid}
+.k-stream{background:var(--c-queue);border-color:var(--c-queue-b)}
+.k-batch{background:var(--c-store);border-color:var(--c-store-b)}
+.k-label{background:var(--c-out);border-color:var(--c-out-b)}
+.k-ctx{background:var(--c-comp);border-color:var(--c-comp-b)}
+.k-must{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.k-opt{background:var(--surface-2);border-color:var(--line);color:var(--muted)}
+.fraud{border-left:4px solid var(--c-out-b)}
+.fraud .sig{font-size:13.5px;background:var(--surface-2);border-radius:8px;padding:8px 10px;margin-top:8px}
+.src{margin-bottom:14px}
+.src-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.src-head h4{margin:0}
+.src dl{display:grid;grid-template-columns:130px 1fr;gap:4px 14px;margin:8px 0 0;font-size:14px}
+.src dt{color:var(--muted);font-weight:600}
+.src dd{margin:0}
+@media (max-width:600px){.src dl{grid-template-columns:1fr}.src dt{margin-top:6px}}
+details{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:8px 0}
+details summary{cursor:pointer;font-weight:600;font-size:14px}
+/* flow */
+.flow{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin:10px 0 6px}
+.lane{display:grid;grid-template-columns:118px 1fr;gap:12px;align-items:start;padding:12px 0;border-bottom:1px dashed var(--line)}
+.lane:last-of-type{border-bottom:none}
+@media (max-width:700px){.lane{grid-template-columns:1fr}}
+.lane-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding-top:8px}
+.steps{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px 4px}
+.node{border-radius:8px;padding:7px 10px;font-size:12.8px;line-height:1.35;border:1.5px solid;max-width:210px}
+.node b{display:block;font-size:13px}
+.node small{color:var(--muted);font-size:11.5px}
+.n-src{background:var(--c-src);border-color:var(--c-src-b)}
+.n-queue{background:var(--c-queue);border-color:var(--c-queue-b)}
+.n-store{background:var(--c-store);border-color:var(--c-store-b)}
+.n-comp{background:var(--c-comp);border-color:var(--c-comp-b)}
+.n-out{background:var(--c-out);border-color:var(--c-out-b)}
+.arr{align-self:center;color:var(--muted);font-size:16px;padding:0 2px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin-top:8px}
+.legend span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:1.5px solid}
+.lg-src::before{background:var(--c-src);border-color:var(--c-src-b)!important}
+.lg-queue::before{background:var(--c-queue);border-color:var(--c-queue-b)!important}
+.lg-store::before{background:var(--c-store);border-color:var(--c-store-b)!important}
+.lg-comp::before{background:var(--c-comp);border-color:var(--c-comp-b)!important}
+.lg-out::before{background:var(--c-out);border-color:var(--c-out-b)!important}
+/* numbered steps */
+ol.walk{list-style:none;counter-reset:w;padding:0;margin:10px 0}
+ol.walk>li{counter-increment:w;position:relative;padding:12px 14px 12px 54px;background:var(--surface);border:1px solid var(--line);border-radius:10px;margin-bottom:8px}
+ol.walk>li::before{content:counter(w);position:absolute;left:14px;top:12px;width:28px;height:28px;border-radius:8px;background:var(--accent);color:var(--bg);display:grid;place-items:center;font-weight:700;font-size:14px}
+ol.walk>li b.t{display:block;margin-bottom:2px}
+ol.walk>li .who{font-size:12px;color:var(--muted)}
+.timeline{border-left:2px solid var(--line);margin:10px 0 10px 8px;padding-left:18px}
+.timeline div{position:relative;margin:0 0 10px;font-size:14px}
+.timeline div::before{content:"";position:absolute;left:-24px;top:7px;width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.timeline .ts{font-family:var(--mono);font-size:12px;color:var(--muted);margin-right:6px}
+.callout{background:var(--accent-soft);border-radius:10px;padding:12px 16px;font-size:14px;margin:12px 0}
+.callout.warn{background:color-mix(in srgb,var(--warn) 14%,var(--surface))}
+.callout.good{background:color-mix(in srgb,var(--good) 13%,var(--surface))}
+.role{border-top:4px solid var(--accent)}
+.role .rn{font-size:12px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.05em}
+.role h4{margin:4px 0 8px}
+.role .lbl{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-top:10px}
+.role ul{font-size:14px}
+.phase{display:grid;grid-template-columns:150px 1fr;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.phase:last-child{border-bottom:none}
+.phase .pn{font-weight:700}
+.phase .pn small{display:block;color:var(--muted);font-weight:400;font-size:12.5px}
+@media (max-width:640px){.phase{grid-template-columns:1fr;gap:4px}}
+.gloss{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 22px;font-size:14px}
+@media (max-width:700px){.gloss{grid-template-columns:1fr}}
+.gloss div{padding:6px 0;border-bottom:1px dashed var(--line)}
+.gloss b{font-family:var(--mono);font-size:13px}
+footer{padding:28px 0 48px;color:var(--muted);font-size:13px}
+.theme-btn{position:fixed;right:14px;bottom:14px;z-index:6;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:999px;padding:7px 12px;font:inherit;font-size:12.5px;cursor:pointer}
+ol.tight{margin:6px 0 10px;padding-left:20px}ol.tight li{margin:4px 0}
+@media print{nav.toc,.theme-btn{display:none}details{display:block}}
+</style>
+</head>
+<body>
+
+<header class="top wrap">
+  <div class="eyebrow">CryptoGuard · Kiến trúc phần R4 (Batch, Lakehouse &amp; Graph) · 08/12/2026 · branch <code>thai</code></div>
+  <h1>Kiến trúc R4: Lakehouse, batch, graph và streaming lakehouse</h1>
+  <p class="lead">Tài liệu mô tả chi tiết phần R4 đã xây: dữ liệu đi từ nguồn công khai và Kafka vào lakehouse Iceberg trên MinIO như thế nào, mỗi bước dùng công nghệ gì, vì sao chọn và đã đo được gì trên cụm. Phạm vi gồm BAT-01 → BAT-10, BAT-13 → BAT-17. Code nằm trong <code>batch/</code>; các tài liệu chi tiết hơn là <code>batch/TECHNOLOGY.md</code>, <code>batch/STREAMING.md</code> và <code>batch/README.md</code>.</p>
+
+  <div class="tldr">
+    <div class="card"><b>Đầu vào</b>Giao dịch lịch sử của binance.vision, giao dịch token Ethereum (AWS Public Blockchain), danh sách OFAC, darklist, bộ dữ liệu vụ pump, ví sàn (proof-of-reserves) và luồng live <code>canonical.trades.v1</code> trên Kafka.</div>
+    <div class="arr">→</div>
+    <div class="card"><b>Xử lý</b>Airflow điều phối; Spark trên Kubernetes ghi Bronze → Silver → Gold theo mô hình medallion trên Iceberg. Một job Structured Streaming ghi live vào cùng các bảng. Có cổng kiểm chất lượng trước khi công bố và DAG bảo trì bảng hằng ngày.</div>
+    <div class="arr">→</div>
+    <div class="card"><b>Đầu ra</b>Bảng Silver/Gold sạch cho R3, R5; baseline volume và điểm rủi ro ví trên Redis cho detector; <code>wallet_risk</code> trên MongoDB cho API; danh sách vụ pump để chấm detector; báo cáo chất lượng dữ liệu theo ngày và theo phút.</div>
+  </div>
+</header>
+
+<nav class="toc"><div class="wrap">
+  <a href="#role">1 · Tóm tắt dễ hiểu</a>
+  <a href="#overview">2 · Tổng thể</a>
+  <a href="#infra">3 · Hạ tầng</a>
+  <a href="#tech">4 · Công nghệ</a>
+  <a href="#lake">5 · Lakehouse</a>
+  <a href="#batch">6 · Pipeline batch</a>
+  <a href="#graph">7 · Graph &amp; risk</a>
+  <a href="#stream">8 · Streaming</a>
+  <a href="#wap">9 · Cổng chất lượng</a>
+  <a href="#orch">10 · Điều phối &amp; bảo trì</a>
+  <a href="#code">11 · Bản đồ code</a>
+  <a href="#principles">12 · Nguyên tắc</a>
+  <a href="#results">13 · Kết quả</a>
+  <a href="#issues">14 · Sự cố</a>
+  <a href="#limits">15 · Hạn chế</a>
+  <a href="#gloss">16 · Thuật ngữ</a>
+</div></nav>
+
+<main class="wrap">
+
+<!-- 1 -->
+<section id="role">
+  <h2><span class="sn">1</span>Phần việc của tôi, giải thích đơn giản</h2>
+  <p class="sub">Mục này viết cho người chưa biết gì về lập trình hay dữ liệu lớn. Từ mục 2 trở đi là chi tiết kỹ thuật.</p>
+
+  <h3>CryptoGuard để làm gì?</h3>
+  <p>Trên thị trường tiền mã hóa (crypto, như Bitcoin hay Ethereum) có hai kiểu gian lận rất phổ biến:</p>
+  <div class="grid2">
+    <div class="card fraud"><h4>Bơm rồi xả</h4><p>Một nhóm người hẹn nhau cùng mua dồn một đồng coin nhỏ để giá vọt lên. Người ngoài thấy giá tăng liền mua theo. Đúng lúc đó nhóm kia bán sạch ở giá cao, giá sập, người mua sau chịu lỗ.</p></div>
+    <div class="card fraud"><h4>Rửa tiền</h4><p>Tiền bẩn (bị đánh cắp, hoặc của người bị chính phủ trừng phạt) được chuyển qua rất nhiều ví trung gian, để không ai lần ra nó đến từ đâu.</p></div>
+  </div>
+  <p style="margin-top:12px">CryptoGuard là hệ thống tự động phát hiện hai kiểu gian lận này. Nhóm có 5 người, mỗi người lo một phần; tôi phụ trách <b>phần R4</b>.</p>
+
+  <h3>Hình dung cho dễ</h3>
+  <div class="callout">
+    Hãy coi CryptoGuard như đội bảo vệ của một trung tâm thương mại rất lớn.
+    <ul class="tight">
+      <li><b>Các bạn R2, R3 là người trực camera:</b> theo dõi những gì đang diễn ra và hô lên ngay khi thấy điều lạ.</li>
+      <li><b>Tôi (R4) giữ kho lưu trữ và sổ ghi chép:</b> cất toàn bộ băng ghi hình cũ cho gọn gàng, ghi lại "ngày thường trông như thế nào", và lập danh sách những người đáng nghi.</li>
+    </ul>
+    Không có phần của tôi, người trực camera sẽ không biết cái gì là "lạ", và cũng không biết ai đáng để ý.
+  </div>
+
+  <h3>Tôi đã làm những gì</h3>
+  <ol class="walk">
+    <li><b class="t">Thu thập dữ liệu công khai</b>Hệ thống tự tải về lịch sử mua bán trên sàn Binance (sàn crypto lớn nhất thế giới) và lịch sử chuyển tiền trên mạng Ethereum. Nó cũng tải danh sách ví bị chính phủ Mỹ trừng phạt, danh sách ví lừa đảo do cộng đồng báo cáo, và hơn 300 vụ "bơm rồi xả" đã xảy ra trong quá khứ. Việc này chạy tự động theo lịch, giống một chiếc đồng hồ báo thức nhắc việc mỗi ngày.</li>
+    <li><b class="t">Cất vào kho theo ba tầng</b>Giống bếp của một nhà hàng. <b>Tầng 1</b> là nguyên liệu thô, giữ y nguyên như lúc mua về, để lúc nào cũng làm lại được từ đầu. <b>Tầng 2</b> là nguyên liệu đã rửa và sơ chế: bỏ hàng trùng, bỏ hàng hỏng, đổi mọi giá về đô la Mỹ. <b>Tầng 3</b> là món ăn sẵn sàng phục vụ. Kho được xây để khi dữ liệu nhiều lên thì chỉ cần thêm máy, không phải viết lại.</li>
+    <li><b class="t">Ghi nhớ "mức bình thường"</b>Với mỗi đồng coin, hệ thống tính xem bình thường mỗi giờ người ta mua bán bao nhiêu tiền. Khi một phút nào đó vọt lên vượt xa mức này, đó là dấu hiệu "bơm". Ví dụ, trong một vụ bơm có thật năm 2020, chỉ số bất thường lên tới 296, trong khi ngày thường chỉ quanh 0 đến 3.</li>
+    <li><b class="t">Lần theo dòng tiền</b>Hãy tưởng tượng mỗi ví là một chấm tròn, mỗi lần chuyển tiền là một mũi tên nối hai chấm. Bắt đầu từ những ví đã biết là xấu, hệ thống "nhuộm màu" số tiền của chúng rồi xem màu loang đi tới đâu; càng đi xa thì màu càng nhạt. Kết quả là mỗi ví có một <b>điểm rủi ro từ 0 đến 1</b>. Ví của các sàn giao dịch được chặn không cho màu loang tiếp, vì sàn nhận tiền của hàng triệu người bình thường.</li>
+    <li><b class="t">Nhận dữ liệu đang diễn ra</b>Ngoài dữ liệu theo ngày, kho còn nhận trực tiếp các giao dịch đang xảy ra trên Binance và cất vào trong khoảng 1 phút. Nếu máy bị tắt giữa chừng, khi bật lại nó làm tiếp đúng chỗ cũ: không mất giao dịch nào, cũng không ghi trùng.</li>
+    <li><b class="t">Kiểm tra trước khi công bố, dọn kho mỗi đêm</b>Dữ liệu mới được ghi vào một "bản nháp" trước. Hệ thống tự kiểm tra: có bị trùng không, có giá âm hay giá trống không, có bị mất dòng nào không. Đạt thì mới công bố cho mọi người dùng; không đạt thì dữ liệu chính giữ nguyên, bản nháp được giữ lại để người xem. Mỗi đêm có một việc tự động dọn kho cho gọn và nhanh.</li>
+    <li><b class="t">Giao kết quả cho các bạn trong nhóm</b>Điểm rủi ro của ví và "mức bình thường" được đặt vào một nơi tra cứu cực nhanh (chưa tới một phần nghìn giây) cho hệ thống cảnh báo. Một bản đầy đủ hơn được đưa lên cơ sở dữ liệu cho trang web. Ngoài ra còn có danh sách các vụ bơm có thật để chấm điểm hệ thống, và báo cáo chất lượng dữ liệu mỗi ngày.</li>
+  </ol>
+
+  <h3>Vài con số</h3>
+  <div class="grid4">
+    <div class="card"><b>7,6 triệu</b><br>giao dịch Bitcoin và Ethereum của trọn một ngày (07/12/2026), nạp vào kho trong khoảng 3 phút, không có lỗi nào.</div>
+    <div class="card"><b>464 nghìn ví</b><br>được chấm điểm rủi ro, từ 1,67 triệu lượt chuyển tiền trên Ethereum trong một ngày.</div>
+    <div class="card"><b>~4.300 giao dịch/phút</b><br>nhận trực tiếp từ sàn, có mặt trong kho sau khoảng 1 phút.</div>
+    <div class="card"><b>175 bài kiểm tra</b><br>tự động đều đạt; chạy lại bao nhiêu lần thì kết quả cũng không đổi.</div>
+  </div>
+
+  <h3>Ai dùng kết quả của tôi</h3>
+  <div class="tbl-wrap"><table>
+    <tr><th>Ai</th><th>Nhận gì</th><th>Để làm gì</th></tr>
+    <tr><td>Hệ thống cảnh báo trực tiếp (R3)</td><td>"Mức bình thường" của từng coin theo từng giờ; điểm rủi ro của từng ví</td><td>Biết lúc nào là bất thường, ví nào đáng ngờ</td></tr>
+    <tr><td>Trang web và API (R5)</td><td>Hồ sơ rủi ro của ví, kèm lý do</td><td>Người dùng nhập một địa chỉ ví để tra</td></tr>
+    <tr><td>Đánh giá và học máy (R5)</td><td>Lịch sử giao dịch sạch, 318 vụ bơm có thật, báo cáo chất lượng dữ liệu</td><td>Dạy máy nhận ra gian lận và chấm xem hệ thống bắt đúng bao nhiêu</td></tr>
+    <tr><td>Thu thập dữ liệu (R2)</td><td>Danh sách các tin nhắn bị hỏng, giữ nguyên văn</td><td>Tìm và sửa lỗi ở nguồn</td></tr>
+  </table></div>
+
+  <details><summary>Bản kỹ thuật của mục này (cho thành viên nhóm)</summary>
+  <div class="tbl-wrap"><table>
+    <tr><th>Đầu ra của R4</th><th>Ai dùng</th><th>Dùng để làm gì</th></tr>
+    <tr><td><code>silver.trades</code>, <code>silver.onchain_transfers</code></td><td>R3, R5</td><td>Lịch sử sạch: kiểm parity với Flink, train model</td></tr>
+    <tr><td>Redis <code>baseline:&lt;symbol&gt;:&lt;exchange&gt;:&lt;giờ&gt;</code></td><td>Detector R3</td><td>Tính <code>volume_z</code>: phút hiện tại bất thường bao nhiêu so với bình thường</td></tr>
+    <tr><td><code>silver.labels</code> (OFAC, darklist, pump)</td><td>Graph R4, R5</td><td>Ground truth; ví "xấu" làm điểm xuất phát cho taint</td></tr>
+    <tr><td><code>gold.pump_cases</code></td><td>R5 (đánh giá O6)</td><td>318 vụ pump thật để chấm detector</td></tr>
+    <tr><td><code>gold.wallet_risk</code>, Redis <code>wallet_risk:*</code>, <code>exchange_wallet:*</code>, Mongo <code>wallet_risk</code></td><td>R3 (luồng), R5 (API O3)</td><td>Biết một ví có dính tiền bẩn không và vì sao</td></tr>
+    <tr><td><code>gold.data_quality_daily</code>, <code>gold.stream_quality_1m</code></td><td>R5 (O7)</td><td>Đếm bản ghi, lỗi, trùng, gap, độ trễ theo ngày/nguồn và theo phút</td></tr>
+    <tr><td><code>silver.trades_quarantine</code></td><td>R2, R4</td><td>Tin Kafka hỏng, giữ nguyên văn và vị trí offset để truy lại</td></tr>
+  </table></div>
+  </details>
+</section>
+
+<!-- 2 -->
+<section id="overview">
+  <h2><span class="sn">2</span>Kiến trúc tổng thể</h2>
+  <p class="sub">Bốn làn chạy song song trên cùng một lakehouse. Metadata bảng nằm trong PostgreSQL; file Parquet và Bronze nằm trên MinIO qua giao thức S3.</p>
+
+  <div class="flow">
+    <div class="lane">
+      <div class="lane-label">Batch<br>(ngày)</div>
+      <div class="steps">
+        <div class="node n-src"><b>binance.vision · OFAC · darklist · pump CSV</b><small>HTTPS, có checksum</small></div><span class="arr">→</span>
+        <div class="node n-comp"><b>Airflow DAG</b><small>plan → tải → sha256 → upload</small></div><span class="arr">→</span>
+        <div class="node n-store"><b>Bronze</b><small>MinIO, file gốc bất biến</small></div><span class="arr">→</span>
+        <div class="node n-comp"><b>Spark job</b><small>SparkApplication trên K8s</small></div><span class="arr">→</span>
+        <div class="node n-store"><b>Silver</b><small>Iceberg, MERGE theo khóa</small></div><span class="arr">→</span>
+        <div class="node n-comp"><b>Feature · baseline · DQ</b><small>applyInPandas, hàm dùng chung</small></div><span class="arr">→</span>
+        <div class="node n-store"><b>Gold</b></div>
+      </div>
+    </div>
+    <div class="lane">
+      <div class="lane-label">On-chain<br>&amp; graph</div>
+      <div class="steps">
+        <div class="node n-src"><b>AWS Public Blockchain</b><small>ETH token_transfers, đọc ẩn danh</small></div><span class="arr">→</span>
+        <div class="node n-comp"><b>Spark lọc token</b><small>USDC, USDT, WETH…</small></div><span class="arr">→</span>
+        <div class="node n-store"><b>Bronze → silver.onchain_transfers</b></div><span class="arr">→</span>
+        <div class="node n-comp"><b>wallet_edges → taint, hops, PageRank</b><small>join DataFrame lặp</small></div><span class="arr">→</span>
+        <div class="node n-store"><b>gold.wallet_risk</b></div><span class="arr">→</span>
+        <div class="node n-out"><b>Redis · MongoDB</b><small>risk ≥ 0.1 / ≥ 0.01</small></div>
+      </div>
+    </div>
+    <div class="lane">
+      <div class="lane-label">Streaming<br>(~1 phút)</div>
+      <div class="steps">
+        <div class="node n-src"><b>Binance WebSocket</b><small>BTC, ETH live</small></div><span class="arr">→</span>
+        <div class="node n-comp"><b>Collector R2 → live_bridge</b><small>raw → canonical, tạm thay ING-06</small></div><span class="arr">→</span>
+        <div class="node n-queue"><b>Kafka canonical.trades.v1</b><small>Strimzi, KRaft</small></div><span class="arr">→</span>
+        <div class="node n-comp"><b>query trades</b><small>foreachBatch 60 s</small></div><span class="arr">→</span>
+        <div class="node n-store"><b>silver.trades · quarantine</b><small>MERGE theo event_id</small></div><span class="arr">→</span>
+        <div class="node n-store"><b>gold.symbol_features_1m</b><small>tính lại cửa sổ bị chạm</small></div>
+        <span class="arr">·</span>
+        <div class="node n-comp"><b>query stream_quality</b><small>watermark 30 s, RocksDB</small></div><span class="arr">→</span>
+        <div class="node n-store"><b>gold.stream_quality_1m</b></div>
+      </div>
+    </div>
+    <div class="lane">
+      <div class="lane-label">Kiểm soát</div>
+      <div class="steps">
+        <div class="node n-comp"><b>WAP: ghi vào nhánh audit_x</b></div><span class="arr">→</span>
+        <div class="node n-comp"><b>Kiểm chất lượng</b><small>trùng, giá lỗi, mất dòng, thiếu USD</small></div><span class="arr">→</span>
+        <div class="node n-store"><b>fast_forward main</b></div><span class="arr">→</span>
+        <div class="node n-queue"><b>Dataset cg://silver/trades</b></div><span class="arr">→</span>
+        <div class="node n-out"><b>data_quality_daily</b><small>đúng các ngày vừa nạp</small></div>
+        <span class="arr">·</span>
+        <div class="node n-comp"><b>lakehouse_maintenance</b><small>03:00 UTC: gộp file, xóa snapshot, file mồ côi</small></div>
+      </div>
+    </div>
+    <div class="legend">
+      <span class="lg-src">Nguồn dữ liệu</span><span class="lg-queue">Kafka / sự kiện</span><span class="lg-store">Bảng / lưu trữ</span><span class="lg-comp">Xử lý</span><span class="lg-out">Phục vụ</span>
+    </div>
+  </div>
+
+  <h3>Chia việc giữa Flink (R3) và Spark streaming (R4)</h3>
+  <div class="grid2">
+    <div class="card"><h4>Flink detector (R3)</h4><p>Tính cảnh báo trong vài giây. Sự kiện quá trễ bị <b>bỏ</b> vì cảnh báo cần nhanh hơn cần đủ.</p></div>
+    <div class="card"><h4>Spark streaming (R4)</h4><p>Ghi <b>lịch sử đầy đủ</b>: chậm hơn (~1 phút) nhưng giao dịch trễ bao lâu cũng vào đúng cửa sổ. Hai bên gọi chung hàm <code>window_features</code>, nên ra cùng một con số.</p></div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section id="infra">
+  <h2><span class="sn">3</span>Hạ tầng triển khai</h2>
+  <p class="sub">Pha local: cụm <b>kind</b> trên Windows 11, Docker Desktop 7,6 GB RAM. Nền Kubernetes do R1 dựng; R4 dùng các thành phần sau.</p>
+  <div class="tbl-wrap"><table>
+    <tr><th>Thành phần</th><th>Phiên bản / triển khai</th><th>Vai trò trong R4</th></tr>
+    <tr><td><b>MinIO</b></td><td>S3 API, bucket lakehouse</td><td>Bronze, file dữ liệu Iceberg, checkpoint streaming (<code>checkpoints/stream_lakehouse</code>)</td></tr>
+    <tr><td><b>PostgreSQL</b></td><td>trong cụm</td><td>Iceberg JDBC catalog + metadata DB của Airflow</td></tr>
+    <tr><td><b>Spark Operator</b></td><td>2.6.0 (Kubeflow)</td><td>Mỗi job là một <code>SparkApplication</code> trong namespace <code>cg-batch</code>; job streaming dùng <code>restartPolicy: OnFailure</code></td></tr>
+    <tr><td><b>Airflow</b></td><td>2.10.5, Helm chart 1.16.0, LocalExecutor</td><td>5 DAG; tạo SparkApplication rồi chờ (RBAC <code>airflow-spark-submit</code>)</td></tr>
+    <tr><td><b>Kafka</b></td><td>Strimzi 0.51.0, Kafka 4.x KRaft, namespace <code>cg-kafka</code></td><td>Nguồn của job streaming, bootstrap <code>cg-kafka-kafka-bootstrap.cg-kafka:9092</code></td></tr>
+    <tr><td><b>Redis 7</b></td><td>trong cụm</td><td><code>baseline:*</code>, <code>wallet_risk:*</code>, <code>exchange_wallet:*</code>, TTL 3 ngày</td></tr>
+    <tr><td><b>MongoDB 7</b></td><td>trong cụm</td><td>Collection <code>wallet_risk</code> (contract <code>wallet_risk.v1</code>)</td></tr>
+    <tr><td><b>Image <code>cg-batch</code></b></td><td>Spark 3.5.3 + jar nướng sẵn</td><td>Iceberg, hadoop-aws, aws-sdk, postgresql, 4 jar Kafka; code <code>cg_batch</code></td></tr>
+    <tr><td><b>Image <code>cg-airflow</code></b></td><td>Airflow 2.10.5 + DAG</td><td>DAG và thư viện <code>cg_batch</code> cho các task Python nhẹ</td></tr>
+    <tr><td><b>Secret <code>cg-batch-env</code></b></td><td>K8s Secret</td><td>Credentials MinIO/Postgres/Redis/Mongo; không có trong git</td></tr>
+  </table></div>
+  <div class="callout">Tài nguyên mỗi job: 1 driver 1 GB + 1 executor 1–2 GB, lấy từ <code>spark.*</code> trong config qua <code>spark_k8s.resources(cfg)</code>. Lên GCP chỉ cần đổi profile <code>cloud</code> (endpoint, bucket, số executor), không sửa code.</div>
+</section>
+
+<!-- 4 -->
+<section id="tech">
+  <h2><span class="sn">4</span>Công nghệ và lý do chọn</h2>
+  <div class="tbl-wrap"><table>
+    <tr><th>Công nghệ</th><th>Vai trò</th><th>Vì sao chọn</th></tr>
+    <tr><td><b>Apache Spark 3.5.3</b> (PySpark, Java 17)</td><td>Engine batch và streaming</td><td>Cùng code chạy local mode và trên cụm; DataFrame + SQL; tích hợp Iceberg, S3, Kafka</td></tr>
+    <tr><td><b>Apache Iceberg 1.6.1</b></td><td>Định dạng bảng Silver/Gold</td><td>ACID trên object storage, <code>MERGE INTO</code>, partition ẩn <code>days(ts)</code>, snapshot, time travel, branch, procedure bảo trì; engine trung lập</td></tr>
+    <tr><td><b>JDBC catalog / PostgreSQL</b></td><td>Metadata bảng</td><td>Không cần Hive Metastore; commit metadata là transaction</td></tr>
+    <tr><td><b>MinIO + hadoop-aws 3.3.4</b> (s3a)</td><td>Object storage</td><td>Cùng API với S3/GCS: lên cloud chỉ đổi endpoint</td></tr>
+    <tr><td><b>Airflow 2.10.5</b></td><td>Điều phối</td><td>DAG Python, retry, backfill, tham số theo lần chạy, Dataset, <code>airflow dags test</code></td></tr>
+    <tr><td><b>Spark Operator 2.6.0</b></td><td>Chạy Spark trên K8s</td><td>Job là object khai báo, có trạng thái, log, tự khởi động lại</td></tr>
+    <tr><td><b>pandas 2 + PyArrow</b></td><td><code>mapInPandas</code>, <code>applyInPandas</code></td><td>Gọi chính hàm Python thuần của detector R3 trên từng lô; Arrow chuyển JVM ↔ Python nhanh</td></tr>
+    <tr><td><b>Spark Structured Streaming</b> + <code>spark-sql-kafka-0-10</code> 3.5.3</td><td>Kafka → Iceberg</td><td>Cùng engine, image và hàm đã có; 4 jar, 5,7 MB, không thêm dịch vụ</td></tr>
+    <tr><td><b>RocksDB state store</b></td><td>State của watermark query</td><td>State nằm ngoài heap JVM; có sẵn trong Spark, 1 dòng cấu hình</td></tr>
+    <tr><td><b>Iceberg branch + <code>fast_forward</code></b></td><td>Write–Audit–Publish</td><td>Công bố chỉ là đổi con trỏ metadata, không chép dữ liệu</td></tr>
+    <tr><td><b>Airflow Dataset</b></td><td>Chạy theo dữ liệu</td><td>DAG chất lượng chạy đúng những ngày vừa công bố</td></tr>
+    <tr><td><b>Redis, MongoDB</b> (redis-py, pymongo)</td><td>Phục vụ</td><td>Redis đọc &lt; 1 ms cho luồng; Mongo document khớp contract cho API</td></tr>
+    <tr><td><b>boto3, certifi</b></td><td>Upload Bronze, HTTPS</td><td>Client S3 chuẩn; bộ CA đầy đủ mà vẫn bật kiểm chứng chỉ</td></tr>
+    <tr><td><b>JSON Schema</b> (<code>contracts/schemas</code>)</td><td>Hợp đồng dữ liệu</td><td>Kiểm đầu ra producer và chặn tin hỏng trong luồng bằng cùng một schema</td></tr>
+    <tr><td><b>pytest, ruff</b></td><td>Kiểm thử, lint</td><td>173 test (có Spark local thật và catalog Iceberg trong bộ nhớ), ruff sạch</td></tr>
+  </table></div>
+
+  <details><summary>Phương án đã cân nhắc nhưng không chọn</summary>
+    <div class="tbl-wrap"><table>
+      <tr><th>Phương án</th><th>Lý do không chọn</th></tr>
+      <tr><td>Delta Lake / Hudi</td><td>Iceberg trung lập engine (Spark, Flink, Trino), catalog JDBC đơn giản</td></tr>
+      <tr><td>Hive Metastore</td><td>Thêm một dịch vụ Java nặng; JDBC catalog đủ cho quy mô dự án</td></tr>
+      <tr><td>GraphFrames</td><td>Thêm jar, phụ thuộc phiên bản Spark; 3 vòng taint + 10 vòng PageRank viết bằng join lặp là đủ và so được với bản tham chiếu</td></tr>
+      <tr><td>Tải AWS về rồi mới xử lý</td><td>Spark đọc thẳng bucket công khai, chỉ ghi phần token được theo dõi: đỡ một bản sao 352 MB</td></tr>
+      <tr><td>Debezium, dbt, Great Expectations, Schema Registry</td><td>Các việc cần làm đã giải quyết được bằng thứ đang có (Iceberg branch, JSON Schema, Spark)</td></tr>
+    </table></div>
+  </details>
+</section>
+
+<!-- 5 -->
+<section id="lake">
+  <h2><span class="sn">5</span>Lakehouse Bronze → Silver → Gold</h2>
+  <p class="sub"><b>Lakehouse</b>: dữ liệu nằm trên object storage rẻ như data lake, nhưng có bảng ACID, schema và SQL như data warehouse.</p>
+  <div class="grid3">
+    <div class="card"><span class="k k-stream">Bronze</span><h4>File gốc, bất biến</h4><p>.zip, .xml, .json, .csv, Parquet đúng như lúc tải, kèm metadata <code>sha256</code> và <code>source-url</code>. Cùng sha256 thì bỏ qua; khác sha256 thì báo <code>conflict</code>, không ghi đè.</p></div>
+    <div class="card"><span class="k k-batch">Silver</span><h4>Sạch, có kiểu, không trùng</h4><p>Parse, chuẩn hóa timestamp về µs UTC, quy đổi USD, khử trùng. <code>MERGE INTO</code> theo khóa (<code>event_id</code>, <code>label_id</code>…), nên chạy lại không thêm dòng.</p></div>
+    <div class="card"><span class="k k-label">Gold</span><h4>Phục vụ người dùng cuối</h4><p>Feature, baseline, graph, risk, chất lượng dữ liệu. MERGE hoặc ghi đè đúng partition của ngày chạy.</p></div>
+  </div>
+
+  <h3>13 bảng Iceberg (contract: <code>batch/ddl/iceberg_tables.sql</code>)</h3>
+  <div class="tbl-wrap"><table>
+    <tr><th>Bảng</th><th>Partition</th><th>Nguồn</th><th>Ghi bởi</th></tr>
+    <tr><td><code>silver.trades</code></td><td><code>days(event_ts)</code>, <code>exchange</code></td><td>binance.vision trades, Kafka live</td><td>batch (qua WAP) + streaming</td></tr>
+    <tr><td><code>silver.trades_quarantine</code></td><td><code>days(kafka_ts)</code></td><td>tin Kafka hỏng</td><td>streaming</td></tr>
+    <tr><td><code>silver.minute_price</code></td><td><code>days(minute_ts)</code></td><td>klines 1m <code>&lt;COIN&gt;USDT</code></td><td>batch</td></tr>
+    <tr><td><code>silver.onchain_transfers</code></td><td><code>days(block_ts)</code>, <code>token_symbol</code></td><td>AWS ETH <code>token_transfers</code></td><td>batch</td></tr>
+    <tr><td><code>silver.labels</code></td><td><code>source</code></td><td>OFAC, darklist, pump dataset</td><td>batch</td></tr>
+    <tr><td><code>gold.symbol_features_1m</code></td><td><code>days(window_start)</code>, <code>exchange</code></td><td><code>silver.trades</code></td><td>batch + streaming</td></tr>
+    <tr><td><code>gold.symbol_baseline</code></td><td><code>as_of_date</code></td><td><code>gold.symbol_features_1m</code></td><td>batch</td></tr>
+    <tr><td><code>gold.pump_cases</code></td><td>–</td><td>pump candidates + labels</td><td>batch</td></tr>
+    <tr><td><code>gold.wallet_edges</code></td><td><code>as_of_date</code></td><td><code>silver.onchain_transfers</code></td><td>batch</td></tr>
+    <tr><td><code>gold.wallet_risk</code></td><td><code>as_of_date</code></td><td>edges + labels + ví sàn</td><td>batch</td></tr>
+    <tr><td><code>gold.alerts_history</code></td><td><code>days(detected_at)</code></td><td>alerts.v1 / replay (từ Bronze)</td><td>chuẩn bị cho R3/R5</td></tr>
+    <tr><td><code>gold.stream_quality_1m</code></td><td><code>days(window_start)</code></td><td>Kafka live</td><td>streaming</td></tr>
+    <tr><td><code>gold.data_quality_daily</code></td><td><code>dt</code></td><td>đếm lại từ Bronze</td><td>batch</td></tr>
+  </table></div>
+</section>
+
+<!-- 6 -->
+<section id="batch">
+  <h2><span class="sn">6</span>Pipeline batch: từng bước (BAT-01 → BAT-14)</h2>
+  <p class="sub">Mỗi bước: mục đích, cách làm, kết quả đo. BAT-11 (GCP) và BAT-12 (GDELT, tùy chọn) chưa làm.</p>
+  <ol class="walk">
+    <li><b class="t">BAT-01 · Khảo sát nguồn dữ liệu</b>Tool <code>source_spike</code> đo kích thước, schema, đơn vị timestamp; <code>pump_candidates</code> gửi HEAD tới binance.vision cho từng vụ pump. Phát hiện: file 2020 dùng ms, 2026 dùng µs; địa chỉ AWS bị pad 66 ký tự; <code>value</code> token có giá trị rác tới 1e202; mọi vụ pump trên cặp <code>SYM/BTC</code> nên phải quy USD.<div class="who">Kết quả: 314/318 vụ pump có dữ liệu; 127 địa chỉ EVM trong OFAC.</div></li>
+    <li><b class="t">BAT-02 · Spark + Iceberg local và trên cụm</b><code>spark_session</code> dựng toàn bộ config từ <code>config/*.yaml</code>; credentials từ secret. Job <code>apply_ddl</code> tạo bảng <code>IF NOT EXISTS</code>, <code>--smoke</code> ghi/đọc/xóa bảng tạm. Bộ version jar được khóa bằng test (image và code phải trùng).<div class="who">Spark 3.5.3 · Iceberg 1.6.1 · hadoop-aws 3.3.4 · aws-java-sdk-bundle 1.12.262 · postgresql 42.7.3</div></li>
+    <li><b class="t">BAT-03 · DAG tải dữ liệu vào Bronze</b><code>binance_vision_daily</code>: <code>plan</code> (watchlist × ngày, hoặc ngày pump + 7 ngày baseline) → <code>download_to_bronze</code> (stream file, sha256, so với <code>.CHECKSUM</code>, upload kèm metadata) → <code>summarize</code>. <code>data_budget</code> chặn &gt; 20 symbol, &gt; 30 ngày trừ khi bật <code>allow_over_budget</code>.<div class="who">Chạy lại không tải lại file đã có; file hỏng bị checksum bắt.</div></li>
+    <li><b class="t">BAT-04 · Bronze → silver.trades (kèm USD)</b><code>mapInPandas</code> gọi parser thuần <code>cg_batch.silver</code>, khử trùng theo <code>event_id</code>, <code>MERGE INTO</code>. Giá USD từ <code>silver.minute_price</code> (klines 1m của <code>BTCUSDT</code>…) đúng phút giao dịch; dòng thiếu giá được điền ở lần chạy sau. Từ BAT-16 bước này ghi qua nhánh audit.<div class="who">GTO-BTC 8 ngày: 5.132 trade; chạy lại 0 dòng mới; ngày pump $164k so với $12k–72k.</div></li>
+    <li><b class="t">BAT-05 · Feature theo phút và baseline</b><code>applyInPandas</code> gọi <code>cryptoguard_common.features.window_features</code>, chính hàm Flink detector dùng (có parity test). Baseline ngày D dùng <code>detector.baseline_days</code> ngày trước D (phút không có giao dịch tính 0 USD). Export Redis <code>baseline:&lt;symbol&gt;:&lt;exchange&gt;:&lt;giờ&gt;</code>, TTL 3 ngày.<div class="who">2.236 dòng feature, <code>volume_z</code> cao nhất ngày pump = 296; 48 key baseline.</div></li>
+    <li><b class="t">BAT-06 · Nhãn: OFAC, darklist, vụ pump</b><code>labels_refresh</code> lưu snapshot mỗi ngày vào Bronze. Job <code>labels</code> đọc toàn bộ snapshot: <code>valid_from</code> = snapshot đầu tiên có địa chỉ, <code>valid_to</code> = snapshot đầu tiên không còn (OFAC không công bố ngày đưa vào). Độ tin cậy theo nguồn: OFAC 1.0, pump 0.9, manual 0.8, darklist 0.6.<div class="who">1.666 nhãn (OFAC 127, darklist 652, pump 887); <code>gold.pump_cases</code> 318 vụ.</div></li>
+    <li><b class="t">BAT-07 · Giao dịch token Ethereum từ AWS</b>Spark đọc thẳng <code>s3://aws-public-blockchain/v1.0/eth/token_transfers/date=D/</code> bằng cấu hình s3a riêng cho bucket đó (ẩn danh, us-east-2), các bucket khác vẫn đi MinIO. Giữ token trong <code>token_registry</code>; chuẩn hóa địa chỉ 66 → 42 ký tự, chia <code>decimals</code>, quy USD theo giá phút gần nhất (nhìn lùi ≤ 5 phút; stablecoin = 1 USD; WETH = giá ETH).<div class="who">2026-11-20: đọc 351,8 MB, Bronze 172 MB; 1.674.615 giao dịch (USDC 683k, USDT 706k, WETH 285k), 0 loại, 0 thiếu USD.</div></li>
+    <li><b class="t">BAT-08 · gold.wallet_edges</b>Gộp giao dịch theo (from, to, token): tổng USD, số lần, lần đầu/cuối.<div class="who">771.970 cạnh, 464.214 ví trong một ngày.</div></li>
+    <li><b class="t">BAT-09 · Taint, PageRank, điểm rủi ro, export</b>Mỗi thuật toán có bản tham chiếu Python thuần (<code>graph/risk.py</code>, <code>taint.py</code>) và bản Spark (<code>spark_graph.py</code>); test chạy cả hai trên cùng đồ thị và so từng số. Công thức ở mục 7.<div class="who">464.214 ví có điểm; Redis 629 <code>wallet_risk:*</code> + 263 <code>exchange_wallet:*</code>; Mongo 629 document.</div></li>
+    <li><b class="t">BAT-10 · Kiểm chứng trên Elliptic</b>Mỗi time step lộ 30 % giao dịch illicit làm seed, chấm phần còn lại bằng taint, hops, degree, random; so ROC AUC và precision@k (lặp 5 lần). 46.564 giao dịch có nhãn, 4.545 illicit, 234.355 cạnh.<div class="who">Taint AUC 0,549 (xuôi, 3 hop) → 0,788 (hai chiều, 3 hop) → 0,838 (hai chiều, 6 hop).</div></li>
+    <li><b class="t">BAT-13 · Danh sách ví sàn</b>Tool <code>exchange_wallets</code> chép địa chỉ từ file proof-of-reserves trên DefiLlama-Adapters, link cố định theo commit; mỗi dòng có <code>source_url</code>, không gõ tay địa chỉ nào. Ví sàn nhận taint nhưng không truyền tiếp, risk ≤ 0,3.<div class="who">263 ví OKX.</div></li>
+    <li><b class="t">BAT-14 · Báo cáo chất lượng dữ liệu</b>Đếm lại từ Bronze bằng cùng parser với Silver: bản ghi, hợp lệ, trùng, lỗi schema, symbol lạ, gap (id hụt; phút thiếu trong 1.440), sự kiện trễ, DLQ, độ trễ p95. <code>MERGE</code> theo (dt, source).<div class="who">GTO-BTC: 0 lỗi, 0 gap, 1.440 phút; <code>aws_eth</code> 1.674.615 khớp Silver.</div></li>
+  </ol>
+</section>
+
+<!-- 7 -->
+<section id="graph">
+  <h2><span class="sn">7</span>Thuật toán graph và điểm rủi ro ví (v1.1)</h2>
+  <div class="grid2">
+    <div class="card"><h4>Taint: lây nhiễm theo dòng tiền</h4>
+<pre>taint(v) = min(1, decay × Σ taint(u)·usd(u→v) / Σ usd(*→v))
+decay = 0.5, tối đa 3 vòng (3 hop)</pre>
+      <p>Tỷ lệ tiền vào v đến từ nguồn bẩn, giảm một nửa sau mỗi bước. Ví seed bắt đầu ở 1.0. Trên Spark mỗi vòng là join cạnh với bảng taint rồi group theo ví đích; <code>localCheckpoint()</code> sau mỗi vòng để plan không phình.</p></div>
+    <div class="card"><h4>Hops, PageRank và feature</h4>
+      <ul class="tight">
+        <li><b>Hops:</b> BFS từ seed, tối đa 3 bước, không đi qua ví sàn; trả về ví xấu gần nhất và nguồn nhãn để giải thích.</li>
+        <li><b>PageRank:</b> damping 0.85, 10 vòng; khối lượng của ví không có cạnh ra chia đều.</li>
+        <li><b>Fan-in/out, USD vào/ra, lần đầu/cuối:</b> feature cho model R5, chưa vào điểm vì Ethereum chưa có ground truth để học trọng số.</li>
+      </ul></div>
+  </div>
+  <h3>Công thức risk</h3>
+<pre>risk = label_score (độ tin cậy cao nhất của nhãn)   nếu ví là seed   → OFAC = 1.0, darklist = 0.6
+     = taint_score                                   nếu không
+     → min(risk, 0.3)                                nếu là ví sàn
+Export: Redis wallet_risk:&lt;địa chỉ&gt; khi risk ≥ 0.1 (TTL 3 ngày) · Mongo khi risk ≥ 0.01</pre>
+  <div class="callout">Seed dùng <code>label_score</code> thay vì 1.0, nếu không ví darklist (độ tin cậy 0.6) sẽ luôn bị đẩy lên ngang ví bị Bộ Tài chính Mỹ trừng phạt. Tham số nằm trong <code>config/base.yaml</code> → <code>graph</code>.</div>
+
+  <h3>Kết quả trên Elliptic (BAT-10)</h3>
+  <div class="tbl-wrap"><table>
+    <tr><th>Cấu hình (chiều, hop)</th><th>Coverage</th><th>Taint AUC / P@k</th><th>Hops AUC / P@k</th><th>Degree</th><th>Random</th></tr>
+    <tr><td><b>forward, 3</b> (production)</td><td>0,109</td><td><b>0,549</b> / 0,187</td><td>0,549 / 0,187</td><td>0,380 / 0,036</td><td>0,501 / 0,143</td></tr>
+    <tr><td>reverse, 3</td><td>0,115</td><td>0,548 / 0,191</td><td>0,547 / 0,191</td><td>0,380 / 0,036</td><td>0,501 / 0,143</td></tr>
+    <tr><td>forward, 6</td><td>0,129</td><td>0,559 / 0,203</td><td>0,558 / 0,203</td><td>0,380 / 0,036</td><td>0,501 / 0,143</td></tr>
+    <tr><td>both, 3</td><td>0,682</td><td><b>0,788</b> / 0,604</td><td>0,769 / 0,523</td><td>0,380 / 0,036</td><td>0,501 / 0,143</td></tr>
+    <tr><td>both, 6</td><td>0,912</td><td><b>0,838</b> / 0,611</td><td>0,788 / 0,523</td><td>0,380 / 0,036</td><td>0,501 / 0,143</td></tr>
+  </table></div>
+  <p>Taint luôn tốt hơn degree và random, và tốt hơn hops khi chạm được tới node. Đi xuôi chỉ chạm ~11 % node illicit bị ẩn; coi cạnh hai chiều thì P@k ≈ 0,60, gấp hơn 4 lần random. Production giữ chiều xuôi (nghĩa "đã nhận tiền bẩn"); đề xuất v1.2 thêm điểm "upstream exposure" riêng, cần R3/R5 duyệt.</p>
+</section>
+
+<!-- 8 -->
+<section id="stream">
+  <h2><span class="sn">8</span>Streaming lakehouse (BAT-15)</h2>
+  <p class="sub">Job <code>cg_batch.jobs.stream_trades</code> có hai query đọc cùng topic, mỗi query có offset và checkpoint riêng trên MinIO. Logic thuần nằm ở <code>cg_batch.stream</code>.</p>
+
+  <div class="grid2">
+    <div class="card"><h4>Query <code>trades</code> (foreachBatch, 60 s)</h4>
+      <ol class="tight">
+        <li>Parse + kiểm JSON Schema; tin hỏng → <code>silver.trades_quarantine</code></li>
+        <li>Điền USD (join <code>silver.minute_price</code>)</li>
+        <li><code>MERGE silver.trades ON event_id</code></li>
+        <li>Tính lại các cửa sổ 1 phút bị chạm từ toàn bộ Silver → MERGE <code>gold.symbol_features_1m</code></li>
+      </ol></div>
+    <div class="card"><h4>Query <code>stream_quality</code> (watermark + RocksDB)</h4>
+      <ol class="tight">
+        <li>Parse + kiểm schema</li>
+        <li>Watermark 30 s theo <code>event_ts</code></li>
+        <li>Đếm theo (phút, sàn, symbol): bản ghi, trùng, id Binance bị hụt, độ trễ p95/max</li>
+        <li>Append vào <code>gold.stream_quality_1m</code> đúng một lần khi watermark đóng phút</li>
+      </ol></div>
+  </div>
+
+  <h3>13 tình huống và cách xử lý</h3>
+  <div class="tbl-wrap"><table>
+    <tr><th>#</th><th>Vấn đề</th><th>Cách xử lý</th><th>Vì sao</th></tr>
+    <tr><td>1</td><td>Tin hỏng (JSON vỡ, sai schema, NaN, rỗng)</td><td>Kiểm bằng JSON Schema của nhóm; vào quarantine kèm topic, partition, offset, nguyên văn</td><td>Một tin hỏng không dừng cả luồng và truy lại được. NaN chặn riêng vì lọt qua <code>price &gt; 0</code></td></tr>
+    <tr><td>2</td><td>Thời gian ở tương lai</td><td><code>event_ts</code> &gt; giờ broker quá 60 s → quarantine <code>FUTURE_EVENT</code></td><td>Một sự kiện năm 2099 sẽ đẩy watermark lên 2099</td></tr>
+    <tr><td>3</td><td>Bản trùng (at-least-once)</td><td>Khử trong micro-batch, rồi <code>MERGE ON event_id</code></td><td>Bảng Silver là bộ nhớ khử trùng, bắt được cả bản trùng cách nhiều ngày</td></tr>
+    <tr><td>4</td><td>Job chết giữa chừng</td><td>Checkpoint offset trên S3; chạy lại đúng micro-batch dở; mọi lệnh ghi là MERGE; operator <code>OnFailure</code></td><td>At-least-once + ghi idempotent = kết quả exactly-once</td></tr>
+    <tr><td>5</td><td>Giao dịch trễ</td><td>Cửa sổ bị chạm được tính lại từ toàn bộ Silver rồi MERGE Gold</td><td>Trễ bao lâu cũng sửa đúng cửa sổ của nó</td></tr>
+    <tr><td>6</td><td>Sai thứ tự</td><td>Cửa sổ theo <code>event_ts</code>, hàm feature tự sắp xếp</td><td>Test ba thứ tự khác nhau ra cùng kết quả batch</td></tr>
+    <tr><td>7</td><td>Quy USD</td><td>Join với <code>silver.minute_price</code> mỗi micro-batch; chưa có giá thì null, batch điền sau</td><td>Không chặn luồng để chờ giá</td></tr>
+    <tr><td>8</td><td><code>volume_z</code></td><td>Baseline đúng ngày từ <code>gold.symbol_baseline</code>, gọi <code>volume_zscore</code> dùng chung</td><td>Stream và batch ra cùng một số</td></tr>
+    <tr><td>9</td><td>Sức khỏe luồng theo phút</td><td>Query watermark riêng; nhóm đến sau watermark bị bỏ và đếm <code>late_groups_dropped</code></td><td>Chỗ thật sự cần state</td></tr>
+    <tr><td>10</td><td>State lớn dần</td><td>RocksDB ngoài heap, tự xóa khi watermark qua; 4 shuffle partition thay vì 200</td><td>Executor local chỉ 1 GB</td></tr>
+    <tr><td>11</td><td>Dồn ứ sau khi nghỉ</td><td><code>maxOffsetsPerTrigger</code> = 50.000</td><td>Xử lý từng phần, không hết RAM</td></tr>
+    <tr><td>12</td><td>Hai query hỏng độc lập</td><td>Một query chết thì cả app thoát, operator dựng lại cả hai</td><td>Tránh trạng thái "nửa sống"</td></tr>
+    <tr><td>13</td><td>Phút đang chạy dở</td><td>Dòng tạm khi <code>window_end_ts_us &gt; computed_at_ts_us</code></td><td>Người đọc tự lọc, không cần thêm cột</td></tr>
+  </table></div>
+  <div class="callout warn">Hai chế độ, cùng code và cùng checkpoint, <b>không chạy hai bản cùng lúc</b>: chạy liên tục trên cụm, hoặc <code>--available-now</code> xử lý hết phần đang có rồi dừng (hợp với máy yếu). Cấu hình ở <code>stream_lakehouse</code>: trigger 60 s, max_offsets 50.000, max_future 60 s, shuffle 4.</div>
+</section>
+
+<!-- 9 -->
+<section id="wap">
+  <h2><span class="sn">9</span>Cổng chất lượng Write–Audit–Publish (BAT-16)</h2>
+  <p class="sub">Áp dụng cho batch <code>silver.trades</code>. Code: <code>cg_batch.audit</code> và <code>jobs/bronze_to_silver_trades.py</code>. Ngưỡng ở <code>quality_gate</code>.</p>
+  <ol class="walk">
+    <li><b class="t">Write</b>Tạo nhánh Iceberg <code>audit_&lt;hash ngày + symbol&gt;</code> từ <code>main</code> (<code>RETAIN 7 DAYS</code>), MERGE vào nhánh. Người đọc bảng chưa thấy gì.</li>
+    <li><b class="t">Audit</b>Kiểm trên chính dữ liệu đã ghi, chỉ những ngày vừa nạp: trùng <code>event_id</code>; <code>price</code>/<code>qty</code> null, ≤ 0, NaN, vô cực; nhánh ít dòng hơn <code>main</code>; tỷ lệ bị loại &gt; 1 %; tỷ lệ thiếu USD &gt; 5 %.</li>
+    <li><b class="t">Publish</b>Đạt: <code>CALL system.fast_forward</code> đưa <code>main</code> tới nhánh (chỉ đổi con trỏ), xóa nhánh, cập nhật Dataset. Không đạt: <code>SystemExit</code>, <code>gold_features</code> không chạy, nhánh giữ 7 ngày để xem bằng <code>cg.silver.trades.branch_audit_&lt;hash&gt;</code>.</li>
+  </ol>
+  <div class="callout">Hai bên cùng ghi: nếu streaming commit vào <code>main</code> lúc batch đang kiểm, Iceberg từ chối fast-forward ("main is not an ancestor"). Airflow retry và bắt đầu lại từ <code>main</code> mới, nên không bên nào đè mất dữ liệu của bên kia.</div>
+</section>
+
+<!-- 10 -->
+<section id="orch">
+  <h2><span class="sn">10</span>Điều phối và bảo trì (BAT-17)</h2>
+  <h3>5 DAG Airflow (tất cả đang paused, chạy bằng <code>airflow dags test</code>)</h3>
+  <div class="tbl-wrap"><table>
+    <tr><th>DAG</th><th>Lịch</th><th>Các bước</th><th>Ghi ra</th></tr>
+    <tr><td><code>binance_vision_daily</code></td><td><code>@daily</code></td><td>plan → download_to_bronze → summarize → silver_trades (WAP) → gold_features</td><td><code>silver.trades</code>, <code>minute_price</code>, Gold feature/baseline, Redis; outlet Dataset <code>cg://silver/trades</code> kèm danh sách ngày</td></tr>
+    <tr><td><code>labels_refresh</code></td><td><code>@daily</code></td><td>snapshot OFAC, darklist, pump → job labels</td><td><code>silver.labels</code>, <code>gold.pump_cases</code></td></tr>
+    <tr><td><code>aws_eth_transfers_daily</code></td><td>chạy tay</td><td>silver_onchain → wallet_graph → export</td><td><code>silver.onchain_transfers</code>, <code>gold.wallet_edges</code>, <code>gold.wallet_risk</code>, Redis, Mongo</td></tr>
+    <tr><td><code>data_quality_daily</code></td><td><code>DatasetOrTimeSchedule</code>: hằng ngày hoặc khi Dataset đổi</td><td>đọc <code>triggering_dataset_events</code> lấy đúng các ngày vừa công bố</td><td><code>gold.data_quality_daily</code></td></tr>
+    <tr><td><code>lakehouse_maintenance</code></td><td><code>0 3 * * *</code></td><td>với từng bảng: rewrite → expire → orphan; tham số <code>tables</code>, <code>dry_run</code></td><td>metadata Iceberg</td></tr>
+  </table></div>
+
+  <h3>Bảo trì bảng Iceberg</h3>
+  <p>Streaming commit mỗi phút nên sinh snapshot liên tục; bảng append-only sinh file nhỏ mỗi phút.</p>
+  <div class="tbl-wrap"><table>
+    <tr><th>Bước</th><th>Tác dụng</th><th>An toàn vì</th></tr>
+    <tr><td><code>rewrite_data_files</code></td><td>Gộp file nhỏ, đọc nhanh hơn</td><td>Không đổi dòng nào; nhóm file đụng MERGE đang chạy thì bỏ qua (<code>partial-progress</code>)</td></tr>
+    <tr><td><code>expire_snapshots</code></td><td>Bỏ lịch sử quá 7 ngày (giữ ≥ 5) và nhánh audit hết hạn</td><td>Dữ liệu hiện tại luôn giữ</td></tr>
+    <tr><td><code>remove_orphan_files</code></td><td>Xóa file không snapshot nào dùng (do job bị giết)</td><td>Chỉ file cũ hơn 3 ngày; xem trước bằng <code>--dry-run</code></td></tr>
+    <tr><td>Giới hạn file metadata</td><td><code>metadata/</code> không phình (giữ 20 bản)</td><td>Thuộc tính bảng của Iceberg</td></tr>
+  </table></div>
+</section>
+
+<!-- 11 -->
+<section id="code">
+  <h2><span class="sn">11</span>Bản đồ code</h2>
+  <p class="sub">Logic thuần (test không cần cụm) tách khỏi lớp I/O Spark/Airflow.</p>
+  <div class="grid2">
+    <div class="card"><h4>Logic thuần</h4>
+      <ul class="tight">
+        <li><code>cg_batch/silver.py</code>: parse trade/kline, <code>DATASET_URI</code></li>
+        <li><code>cg_batch/onchain.py</code>, <code>sources/evm.py</code>: địa chỉ, decimals, USD</li>
+        <li><code>cg_batch/graph/</code>: <code>taint</code>, <code>hops_from_seeds</code>, <code>risk</code>, <code>roc_auc</code>, <code>precision_at_k</code></li>
+        <li><code>cg_batch/quality.py</code>: đếm DQ, <code>run_days</code></li>
+        <li><code>cg_batch/stream.py</code>: <code>stream_record</code>, <code>stream_records</code></li>
+        <li><code>cg_batch/audit.py</code>: <code>merge_metrics</code>, <code>failures</code></li>
+        <li><code>cg_batch/sources/</code>: OFAC, darklist, pump, URL binance.vision</li>
+      </ul></div>
+    <div class="card"><h4>Engine và vận hành</h4>
+      <ul class="tight">
+        <li><code>cg_batch/spark_session.py</code>, <code>spark_io.py</code>: session, <code>merge_into</code> (có branch)</li>
+        <li><code>cg_batch/jobs/</code>: <code>bronze_to_silver_trades</code>, <code>gold_symbol_features</code>, <code>labels</code>, <code>wallet_graph</code>, <code>stream_trades</code>, <code>maintenance</code>, <code>apply_ddl</code>…</li>
+        <li><code>cg_batch/tools/</code>: spike, pump_candidates, exchange_wallets, <code>stream_demo</code></li>
+        <li><code>batch/airflow/dags/</code>: 5 DAG</li>
+        <li><code>batch/k8s/</code>: SparkApplication template, apply-ddl, stream-trades, RBAC</li>
+        <li><code>batch/ddl/iceberg_tables.sql</code>: 13 bảng</li>
+        <li><code>config/base.yaml</code>: <code>graph</code>, <code>stream_lakehouse</code>, <code>quality_gate</code>, <code>maintenance</code>, <code>data_budget</code></li>
+      </ul></div>
+  </div>
+</section>
+
+<!-- 12 -->
+<section id="principles">
+  <h2><span class="sn">12</span>Nguyên tắc thiết kế xuyên suốt</h2>
+  <div class="tbl-wrap"><table>
+    <tr><th>Nguyên tắc</th><th>Cách áp dụng</th><th>Lợi ích</th></tr>
+    <tr><td><b>Pure logic, thin engine</b></td><td>Parse, feature, taint, risk, DQ, audit là hàm Python thuần; Spark/Airflow chỉ nối I/O</td><td>Test nhanh; bản Spark so được với bản tham chiếu</td></tr>
+    <tr><td><b>Idempotent</b></td><td>Bronze theo sha256; Silver MERGE theo khóa; Gold ghi đè đúng partition</td><td>Retry, backfill, replay không sinh trùng</td></tr>
+    <tr><td><b>Incremental</b></td><td>Chỉ tải file chưa có; chỉ điền USD còn thiếu; streaming chỉ tính lại cửa sổ bị chạm</td><td>Tiết kiệm băng thông và thời gian</td></tr>
+    <tr><td><b>Config, không hằng số</b></td><td>Ngưỡng, decay, TTL, budget, RAM đọc từ <code>config/*.yaml</code> qua <code>load_config()</code></td><td>Local → GCP không sửa code</td></tr>
+    <tr><td><b>Contract là luật</b></td><td>JSON Schema + DDL; test validate đầu ra</td><td>Năm người làm song song không phá nhau</td></tr>
+    <tr><td><b>Thời gian = µs UTC</b></td><td>Mọi <code>*_ts_us</code> là epoch micro giây</td><td>Không lỗi múi giờ; xử lý cả file ms lẫn µs</td></tr>
+    <tr><td><b>Data budget</b></td><td>Giới hạn symbol, số ngày, số ngày ETH</td><td>Không lỡ tải hàng trăm GB trên máy local</td></tr>
+    <tr><td><b>Không bịa dữ liệu</b></td><td>Ví sàn chỉ chép từ nguồn có link; chỗ chưa chắc ghi <code># VERIFY:</code></td><td>Truy được nguồn gốc</td></tr>
+    <tr><td><b>Không lộ secret</b></td><td>Secret <code>cg-batch-env</code>; <code>job_env</code> chỉ chuyển biến <code>CG_PROFILE</code>, <code>CG_&lt;SECTION&gt;__&lt;KEY&gt;</code></td><td>An toàn khi commit</td></tr>
+  </table></div>
+</section>
+
+<!-- 13 -->
+<section id="results">
+  <h2><span class="sn">13</span>Kết quả kiểm chứng trên cụm</h2>
+  <h3>Batch (2026-11-23 → 11-30)</h3>
+  <div class="tbl-wrap"><table>
+    <tr><th>DAG / job</th><th>Dữ liệu</th><th>Kết quả</th><th>Thời gian</th></tr>
+    <tr><td><code>binance_vision_daily</code> → silver_trades</td><td>GTO-BTC, 8 ngày</td><td>5.132 trade, chạy lại 0 dòng mới</td><td>39 s</td></tr>
+    <tr><td><code>binance_vision_daily</code> → gold_features</td><td>như trên</td><td>2.236 feature, 48 baseline Redis</td><td>36 s</td></tr>
+    <tr><td><code>labels_refresh</code></td><td>OFAC 29,7 MB, darklist 98 KB, pump 37 KB</td><td>1.666 nhãn, 318 vụ pump</td><td>27 s</td></tr>
+    <tr><td><code>aws_eth_transfers_daily</code> → silver_onchain</td><td>ETH 2026-11-20</td><td>1.674.615 giao dịch</td><td>120 s</td></tr>
+    <tr><td><code>aws_eth_transfers_daily</code> → wallet_graph</td><td>như trên</td><td>771.970 cạnh, 464.214 ví, export Redis/Mongo</td><td>378 s</td></tr>
+    <tr><td><code>data_quality_daily</code></td><td>GTO-BTC + ETH</td><td>Số đếm khớp Silver</td><td>33–58 s</td></tr>
+    <tr><td><code>graph.elliptic</code> (host)</td><td>Elliptic, 5 cấu hình</td><td>Taint AUC 0,549 → 0,838</td><td>13 s / cấu hình</td></tr>
+  </table></div>
+
+  <h3>Streaming, WAP, Dataset, bảo trì (2026-12-04, Kafka 4.x, 1 executor 1 GB)</h3>
+  <div class="tbl-wrap"><table>
+    <tr><th>Kịch bản</th><th>Kỳ vọng</th><th>Đo được</th></tr>
+    <tr><td>5.007 tin demo có lỗi cài sẵn (<code>CGDEMO-USDT</code>)</td><td>4.954 dòng Silver, 50 trùng, 3 hỏng</td><td>Đúng cả ba; micro-batch lớn nhất 13,3 s</td></tr>
+    <tr><td>10 giao dịch trễ ~7 phút, gửi sau 150 s</td><td>Vẫn vào Silver, sửa 1 cửa sổ</td><td>10 dòng, 1 cửa sổ được tính lại</td></tr>
+    <tr><td>Xóa pod driver giữa micro-batch 20.010 tin</td><td>Không mất, không trùng</td><td>Dựng lại sau ~30 s; 24.761 dòng = 24.761 <code>event_id</code>; tổng USD khớp 6 chữ số thập phân</td></tr>
+    <tr><td>Phát lại 5.132 trade GTO-BTC đã có</td><td>0 dòng mới, Gold không đổi</td><td>Chèn 0, tính lại 1.118 cửa sổ, tổng <code>volume_z</code> giữ nguyên</td></tr>
+    <tr><td>Dừng rồi bật lại job</td><td>Chạy tiếp từ checkpoint</td><td>Tiếp tục từ batch 5</td></tr>
+    <tr><td><code>binance_vision_daily</code> qua nhánh audit</td><td>Đạt, công bố</td><td>0 lỗi; 2.236 cửa sổ, 48 baseline như trước</td></tr>
+    <tr><td>Ép ngưỡng để cổng phải chặn</td><td><code>main</code> giữ nguyên</td><td>Thoát mã 1, <code>main</code> không đổi, nhánh giữ 7 ngày</td></tr>
+    <tr><td>Dataset kích hoạt <code>data_quality_daily</code></td><td>Đúng 8 ngày năm 2020</td><td>Run <code>dataset_triggered__…</code> thành công với 8 ngày</td></tr>
+    <tr><td><code>lakehouse_maintenance</code></td><td>Dữ liệu không đổi</td><td>Dry-run 13 bảng, 0 file mồ côi; chạy thật 2 bảng Gold, số dòng giữ nguyên</td></tr>
+  </table></div>
+  <h3>Dữ liệu thật (2026-12-08)</h3>
+  <div class="tbl-wrap"><table>
+    <tr><th>Kịch bản</th><th>Kết quả</th></tr>
+    <tr><td>Trọn ngày 2026-12-07, BTC-USDT + ETH-USDT (zip 45,2 + 20,7 MB)</td><td>7.589.910 trade (BTC 5.505.288, ETH 2.084.622) qua cổng audit trong 183 s; 0 loại, 0 trùng, 0 thiếu USD; chạy lại 0 dòng mới; Gold 5.760 cửa sổ; DQ 0 gap</td></tr>
+    <tr><td>Luồng live Binance → collector R2 → <code>live_bridge</code> → stream</td><td>≈ 4.300 trade/phút; micro-batch 7–8 s; 26.096 trade trong 6 phút đầu = 26.096 <code>event_id</code>; 0 quarantine, 0 DLQ, 0 mã bị hụt; sàn → Silver/Gold ≤ ~70 s</td></tr>
+  </table></div>
+  <div class="callout good"><b>Kiểm thử:</b> 175 test pass, <code>ruff</code> sạch. Test streaming và audit chạy micro-batch trên catalog Iceberg trong bộ nhớ (chạy lại batch, giao dịch trễ, so stream với batch, fast-forward bị từ chối, gộp 6 file thành 1); không có jar Iceberg (như CI) thì tự bỏ qua. Commit trên <code>origin/thai</code>: <code>82fb16c</code>, <code>f3a2561</code>, <code>b696d84</code>.</div>
+</section>
+
+<!-- 14 -->
+<section id="issues">
+  <h2><span class="sn">14</span>Sự cố gặp phải và cách xử lý</h2>
+  <div class="tbl-wrap"><table>
+    <tr><th>Vấn đề</th><th>Nguyên nhân</th><th>Cách xử lý</th></tr>
+    <tr><td>Executor bị kill (exit 137) khi xử lý ETH</td><td>RAM job cố định 1 GB trong code</td><td><code>spark_k8s.resources(cfg)</code> lấy RAM từ config cho mọi DAG</td></tr>
+    <tr><td>Tải OFAC lỗi <code>CERTIFICATE_VERIFY_FAILED</code></td><td>Kho CA trong image thiếu root Sectigo R46</td><td>Dùng <code>certifi</code>, vẫn bật kiểm chứng chỉ; có test chặn tắt</td></tr>
+    <tr><td><code>volume_z</code> luôn null cho cặp BTC</td><td>Cặp pump định giá bằng BTC</td><td>Tải klines <code>BTCUSDT</code> 1m, quy đổi trong Silver</td></tr>
+    <tr><td>Timestamp lệch 1000 lần</td><td>Binance đổi ms → µs từ 2025</td><td>Parser tự nhận đơn vị theo độ lớn</td></tr>
+    <tr><td>Địa chỉ AWS 66 ký tự</td><td>Cột pad thành 32 byte</td><td><code>evm.normalize_address</code> cắt về 20 byte</td></tr>
+    <tr><td>Biến <code>CG_*_SVC_*</code> lọt vào pod Spark</td><td>K8s tự tạo biến cho Service tên <code>cg-*</code></td><td><code>job_env</code> chỉ chuyển biến mà <code>load_config</code> đọc</td></tr>
+    <tr><td>Strimzi mới nhất chỉ phục vụ API <code>v1</code></td><td>Manifest Kafka của nhóm dùng <code>v1beta2</code></td><td>Khóa Strimzi 0.51.0</td></tr>
+    <tr><td>Iceberg "replace branch… main has no snapshot"</td><td><code>CREATE OR REPLACE BRANCH</code> trên bảng rỗng</td><td><code>start_branch</code>: DROP BRANCH IF EXISTS rồi CREATE BRANCH</td></tr>
+    <tr><td>Worker Python báo "No module named cg_batch"</td><td>Executor local không thấy <code>batch/src</code></td><td>conftest đặt <code>PYTHONPATH</code></td></tr>
+    <tr><td>Gold OOM (exit 137) với trọn ngày BTCUSDT</td><td><code>applyInPandas</code> gom ≈ 5,5 triệu trade/ngày vào một nhóm pandas</td><td>Nhóm theo (symbol, ngày, khối 10 cửa sổ): cùng kết quả, mỗi nhóm nhỏ hơn ~144 lần</td></tr>
+    <tr><td>Cụm treo (OOM, API server timeout)</td><td>Kafka + stream + job batch cùng lúc trên 7,6 GB</td><td>Tạm scale Kafka, Mongo về 0 khi chạy DAG; khuyến nghị dừng stream trước khi chạy batch trên laptop</td></tr>
+  </table></div>
+</section>
+
+<!-- 15 -->
+<section id="limits">
+  <h2><span class="sn">15</span>Hạn chế và hướng phát triển</h2>
+  <div class="grid2">
+    <div class="card"><h4>Hạn chế hiện tại</h4>
+      <ul class="tight">
+        <li>Ngày 2026-11-20 không ví OFAC/darklist nào chuyển USDC/USDT/WETH, nên taint chưa lan trên dữ liệu thật (thuật toán đã được chứng minh bằng test).</li>
+        <li>Taint một chiều phủ thấp (~11 % trên Elliptic).</li>
+        <li>Ví sàn mới có OKX.</li>
+        <li>Luồng live đi qua cầu nối tạm <code>live_bridge</code> trên host (gọi <code>normalize_envelope</code> của R2) cho tới khi normalizer Flink ING-06 chạy.</li>
+        <li><code>volume_z</code> của ngày 2026-12-07 và dữ liệu live còn trống: cần 7 ngày trước làm baseline.</li>
+        <li>Cổng audit mới áp dụng cho <code>silver.trades</code>; <code>onchain_transfers</code> vẫn MERGE thẳng.</li>
+        <li>Gộp file và xóa snapshot mới chứng minh trong test, chưa có gì để gộp trên cụm.</li>
+        <li><code>missing_ids</code> chỉ thấy lỗ hổng trong một phút, không thấy ở ranh giới hai phút.</li>
+      </ul></div>
+    <div class="card"><h4>Bước tiếp theo</h4>
+      <ul class="tight">
+        <li><span class="k k-must">BAT-11</span> GCP: backfill 3–6 tháng, 50+ symbol, đo theo 2/4/6 executor, xử lý skew (ví sàn là node siêu lớn), compaction thật. Chỉ đổi profile <code>cloud</code>.</li>
+        <li><span class="k k-opt">BAT-12</span> Tín hiệu tin tức GDELT cho lý do <code>NO_NEWS</code>.</li>
+        <li>Risk v1.2: điểm upstream exposure riêng (cần R3/R5 duyệt).</li>
+        <li>Thêm ETH native (bảng <code>transactions</code>, 0,8 GB/ngày) và ví sàn Binance qua API proof-of-reserves.</li>
+        <li>ADR-0006 (streaming lakehouse) đang ở trạng thái Proposed, chờ nhóm duyệt.</li>
+      </ul></div>
+  </div>
+</section>
+
+<!-- 16 -->
+<section id="gloss">
+  <h2><span class="sn">16</span>Thuật ngữ</h2>
+  <div class="gloss">
+    <div><b>Medallion</b>: chia lakehouse thành Bronze (thô) / Silver (sạch) / Gold (phục vụ)</div>
+    <div><b>MERGE INTO</b>: upsert theo khóa; chạy lại không sinh trùng</div>
+    <div><b>Snapshot</b>: phiên bản của bảng Iceberg sau mỗi commit, dùng cho time travel</div>
+    <div><b>Branch (Iceberg)</b>: con trỏ snapshot riêng, ghi vào mà không ảnh hưởng <code>main</code></div>
+    <div><b>WAP</b>: Write–Audit–Publish, ghi vào nhánh, kiểm, rồi mới công bố</div>
+    <div><b>fast_forward</b>: đưa <code>main</code> tới snapshot của nhánh, không chép dữ liệu</div>
+    <div><b>foreachBatch</b>: xử lý mỗi micro-batch như một DataFrame batch bình thường</div>
+    <div><b>Watermark</b>: mốc "đã đủ dữ liệu tới thời điểm T" để đóng cửa sổ và xóa state</div>
+    <div><b>Checkpoint</b>: offset và state của query, lưu để chạy tiếp sau khi chết</div>
+    <div><b>Quarantine</b>: bảng giữ bản ghi hỏng kèm nguyên văn để truy lại</div>
+    <div><b>Taint</b>: tỷ lệ tiền của ví đến từ nguồn bẩn, giảm dần theo số bước</div>
+    <div><b>Airflow Dataset</b>: sự kiện "bảng X vừa đổi" dùng để kích hoạt DAG khác</div>
+    <div><b>Orphan file</b>: file dữ liệu không snapshot nào tham chiếu</div>
+    <div><b>volume_z</b>: volume phút hiện tại cách baseline bao nhiêu độ lệch chuẩn</div>
+  </div>
+</section>
+
+</main>
+
+<footer class="wrap">CryptoGuard · Kiến trúc phần R4 · Số liệu đo trên cụm kind local từ 2026-11-23 đến 2026-12-04, branch <code>thai</code>. Chi tiết hơn: <code>batch/TECHNOLOGY.md</code>, <code>batch/STREAMING.md</code>, <code>docs/decisions/ADR-0006-streaming-lakehouse.md</code>.</footer>
+
+<button class="theme-btn" id="themeBtn" type="button">◐ Giao diện</button>
+<script>
+(function(){
+  var root=document.documentElement, btn=document.getElementById('themeBtn');
+  try{var t=localStorage.getItem('brief-theme'); if(t) root.setAttribute('data-theme',t);}catch(e){}
+  btn.addEventListener('click',function(){
+    var cur=root.getAttribute('data-theme');
+    if(!cur){cur=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}
+    var next=cur==='dark'?'light':'dark';
+    root.setAttribute('data-theme',next);
+    try{localStorage.setItem('brief-theme',next);}catch(e){}
+  });
+})();
+</script>
+</body>
+</html>
