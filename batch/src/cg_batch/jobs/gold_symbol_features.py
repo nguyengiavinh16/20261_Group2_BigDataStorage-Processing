@@ -84,10 +84,15 @@ def features_df(trades, computed_at: int, baselines: dict[str, list[dict]] | Non
         recs = gold.apply_baseline(recs, by_day.get(pdf["dt"].iloc[0], ()))
         return concat_frames(to_frames(({k: r[k] for k in cols} for r in recs), cols), cols)
 
+    # Windows never cross a block of 10 windows, so (symbol, day, block) groups give the same rows as (symbol, day)
+    # while keeping one pandas group small: a BTCUSDT day (≈ 5M trades) per group, even per hour, OOM-killed the
+    # Python worker of a 2 GB executor.
+    block_us = WINDOW_SECONDS * 10 * 1_000_000
     return (
         trades.select(*TRADE_COLUMNS)
         .withColumn("dt", sf.date_format(sf.expr("timestamp_micros(event_ts_us)"), "yyyy-MM-dd"))
-        .groupBy("symbol", "dt")
+        .withColumn("block", sf.floor(sf.col("event_ts_us") / sf.lit(block_us)))
+        .groupBy("symbol", "dt", "block")
         .applyInPandas(features_fn, spark_schema(cols, extra=()))
     )
 

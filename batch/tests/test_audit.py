@@ -120,7 +120,10 @@ def test_maintenance_keeps_rows_and_compacts(lakehouse, monkeypatch):
     dry = maintenance.procedures(table, conf, now=datetime.now(timezone.utc), dry_run=True)
     assert len(dry) == 1 and "dry_run => true" in dry[0]
     # the in-memory catalog has no file system to list: remove_orphan_files is checked on the cluster
-    monkeypatch.setattr(maintenance, "procedures", lambda *a, **k: calls[:2])
+    live = maintenance.procedures(
+        table, conf, now=datetime.now(timezone.utc)
+    )  # a fixed date expires nothing later
+    monkeypatch.setattr(maintenance, "procedures", lambda *a, **k: live[:2])
     out = maintenance.maintain(spark, table, conf)
     assert (out["files_before"], out["files_after"], out["failed_rewrites"]) == (6, 1, 0)
     assert out["snapshots"] < 7 and spark.table(table).count() == 6
