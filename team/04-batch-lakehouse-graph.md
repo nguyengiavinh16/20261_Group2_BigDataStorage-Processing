@@ -112,6 +112,8 @@ Bronze trên MinIO (local) hoặc GCS (cloud), luôn truy cập qua S3 API (`cg_
 - [x] **BAT-17** `data_quality_daily` chạy theo Airflow Dataset; DAG `lakehouse_maintenance`.
   - *Kết quả (2026-12-04):* Dataset kích hoạt đúng 8 ngày vừa nạp; bảo trì dry-run 13 bảng, chạy thật trên 2 bảng Gold. Chưa xóa snapshot cũ trên cụm.
 - *Cần báo nhóm:* R1: `up-local.sh` cài Strimzi `latest` (1.x) chỉ còn API `v1`, trong khi manifest dùng `v1beta2`; cần pin 0.51.0 (đã kiểm) hoặc đổi manifest. R2/R3: duyệt ADR-0006 và thêm `batch/stream_trades (R4)` vào `consumers` của `canonical.trades.v1`. R5: hai bảng mới `silver.trades_quarantine`, `gold.stream_quality_1m`.
+- *Ghi chú (2026-12-08), dữ liệu thật:* đã nạp trọn ngày 2026-12-07 BTC + ETH (7.589.910 trade, qua cổng audit, chạy lại 0 dòng mới) và chạy luồng live Binance → Silver/Gold (≈ 4.300 trade/phút, ≤ ~70 s). Sửa OOM của `gold_symbol_features`: nhóm pandas theo khối 10 cửa sổ. Kết quả: `batch/STREAMING.md` §8b.
+- *Cần báo nhóm (2026-12-08):* R2: `cg_batch.tools.live_bridge` là cầu nối tạm raw → canonical, gọi nguyên `normalize_envelope` của R2; tắt khi ING-06 chạy. Collector Binance của R2 đã chạy live trên host 30 phút (một kết nối, không reconnect, không lỗi, 202.449 tin, 0 vào DLQ), là bằng chứng cho tiêu chí "needs live run" của ING-03 nhưng chưa đủ 1 giờ.
 
 ### P4: Scale (cloud)
 - [ ] **BAT-11** Backfill trên GCP (3–6 tháng, 50+ symbol, 3 tháng ETH); tối ưu partition, skew (ví sàn là node siêu lớn), compaction Iceberg; đo bảng scale.

@@ -143,10 +143,55 @@ Test tự động (`batch/tests/test_stream.py`, `test_audit.py`): chạy cả m
 chạy lại cùng batch, giao dịch trễ, so khớp stream với batch, nhánh audit, fast-forward bị từ chối, gộp 6 file thành 1.
 Không có jar Iceberg trên máy (như CI) thì các test này tự bỏ qua.
 
+## 8b. Dữ liệu thật: 1 ngày đầy đủ và luồng live (2026-12-08)
+
+**Một ngày đầy đủ.** `binance_vision_daily` với `{"symbols": ["BTC-USDT", "ETH-USDT"], "dates": ["2026-12-07"]}`:
+
+| Bước | Kết quả | Thời gian |
+|---|---|---|
+| Bronze (2 file zip, 45,2 + 20,7 MB) | Tải và kiểm checksum | 10 s |
+| Silver qua nhánh audit | 7.589.910 trade (BTC 5.505.288, ETH 2.084.622), 0 bị loại, 0 trùng, 0 thiếu USD | 183 s |
+| Chạy lại cả DAG | 0 dòng mới (7.589.910 đã có) | 236 s |
+| Gold | 5.760 cửa sổ 1 phút (2 cặp × 1.440 × {binance, ALL}) | 127 s |
+| `data_quality_daily` | 7.589.910 bản ghi, 0 trùng, 0 lỗi schema, 0 gap | 199 s |
+
+Lần đầu bước Gold bị OOM (exit 137): `applyInPandas` gom **cả ngày** BTCUSDT (≈ 5,5 triệu trade) vào một nhóm pandas,
+vượt bộ nhớ ngoài heap của executor 2 GB; chia theo giờ vẫn OOM. Sửa: nhóm theo (symbol, ngày, khối 10 cửa sổ). Cửa sổ 1
+phút không bao giờ vắt qua ranh giới khối nên kết quả giống hệt, còn mỗi nhóm nhỏ hơn khoảng 144 lần. `volume_z` của
+ngày này còn trống vì chưa có 7 ngày trước đó làm baseline.
+
+**Luồng live.** Normalizer Flink của R2 (ING-06) chưa xong, nên R4 dùng một cầu nối tạm
+[`tools/live_bridge.py`](src/cg_batch/tools/live_bridge.py). Cầu nối gọi **nguyên** hàm `normalize_envelope` của R2 và ghi
+vào đúng hai topic mà job Flink sẽ ghi. Ngày job đó chạy thì chỉ cần tắt cầu nối, job streaming không phải đổi gì.
+
+```
+Binance WS ──▶ collector R2 (host) ──▶ raw.trades.binance.v1 ──▶ live_bridge (host) ──▶ canonical.trades.v1 ──▶ stream_trades
+                                                                        └──▶ dlq.normalizer.v1
+```
+
+```bash
+PYTHONPATH=ingest/src python -m collectors.main --source binance                          # cần websockets
+PYTHONPATH=batch/src:streaming/normalizer/src python -m cg_batch.tools.live_bridge        # --max-seconds N
+kubectl apply -f batch/k8s/stream-trades.sparkapplication.yaml
+```
+
+Đo trong khoảng 6 phút đầu (BTC-USDT, ETH-USDT):
+
+| Chỉ số | Giá trị |
+|---|---|
+| Lưu lượng | ≈ 4.300 trade/phút; micro-batch 60 s xử lý trong 7–8 s (lần đầu 22 s) |
+| Silver | 26.096 trade (BTC 23.052, ETH 3.044) = 26.096 `event_id`, 0 thiếu USD, 0 vào quarantine, cầu nối 0 DLQ |
+| Gold | Mỗi cặp 6–7 cửa sổ; tổng `trade_count` khớp đúng số dòng Silver |
+| Độ trễ sàn → collector | p95 ≈ 430 ms |
+| Độ trễ sàn → Kafka canonical | p95 trung bình 3,4–4,9 s, tối đa 11 s (`gold.stream_quality_1m`) |
+| Mã giao dịch Binance bị hụt | 0 |
+| Từ giao dịch tới Silver/Gold | ≤ khoảng 70 s (trigger 60 s + 7–8 s xử lý) |
+| RAM cụm | 6,4/7,6 GB khi Kafka, Mongo, Redis, Airflow và stream cùng chạy |
+
 ## 9. Hạn chế
 
-- **Chưa có dữ liệu live thật:** producer của `canonical.trades.v1` (normalizer của R2) chưa chạy, nên mới kiểm bằng dữ
-  liệu demo và giao dịch GTO phát lại.
+- **Cầu nối live là tạm thời:** chạy trên host, một tiến trình, không khử trùng (Silver MERGE lo việc đó) và không có
+  metric. Bản chính thức là normalizer Flink của R2 (ING-06).
 - **RAM:** Docker 7,6 GB không đủ cho Kafka + stream + một job batch cùng lúc (cụm đã treo một lần). Trên laptop nên
   dừng stream trước khi chạy DAG.
 - **Cặp không phải USD** trong luồng live có `quote_qty_usd = null` cho tới khi có klines của ngày đó.
