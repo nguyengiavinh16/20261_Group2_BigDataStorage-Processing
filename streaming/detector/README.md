@@ -105,6 +105,47 @@ part of M09. M06 fills in baseline fields after feature construction.
 The job prints `status=feature` with a nested feature record in live and
 replay previews.
 
+### DET-02 · Flink vs Spark feature parity
+
+The [comparison](src/detector/parity.py) checks one replay ID at a time.
+It selects the largest Kafka offset for each (symbol, exchange,
+window_seconds, window_start_ts_us) within a partition. Ambiguous partitions
+or repeated offsets are errors. Missing, extra and duplicate Gold keys fail
+parity. Window end, count, completeness and null placement must match
+exactly. Every finite number must have absolute error strictly below 1e-9.
+Processing timestamps are excluded. Gold omits the Kafka envelope.
+
+The [integration test](tests/test_batch_parity.py) uses R4's
+[BAT-05 features_df](https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/58935fae93bd3ba440434cd10f9cf6539046529a/batch/src/cg_batch/jobs/gold_symbol_features.py)
+in local Spark. Use an unchanged checkout of that revision on a separate
+path. In addition to the M12 Kafka, Redis, connector and GVT/GTO cache
+settings, provide a second disposable Redis database for the fixture.
+Install PySpark 3.5.3, pandas and PyArrow in the test environment. Run
+from the repo root under Linux or WSL with Python 3.11 and Java 17.
+
+```bash
+export PYTHONPATH="$R4_ROOT/batch/src:$PWD/libs/common/src:$PWD/streaming/detector/src:$PWD/ml/src:${PYTHONPATH:-}"
+export CG_DETECTOR_TEST_ARCHIVE="$HOME/.cache/cg-historical"
+export CG_DETECTOR_TEST_KAFKA="$CG_KAFKA__BOOTSTRAP_SERVERS"
+export CG_DETECTOR_TEST_REDIS_URL="$CG_REDIS__REPLAY_URL"
+export CG_DETECTOR_TEST_FIXTURE_REDIS_URL="$FIXTURE_REDIS_URL"
+pytest -o pythonpath= -q -rs -s -m integration streaming/detector/tests/test_batch_parity.py
+```
+
+The pytest override keeps the local batch skeleton from shadowing the
+selected R4 checkout. The test requires cached archives and never downloads
+data. It reads Kafka input back to verify IDs and all trade fields, runs
+three bounded Flink jobs, then starts Spark. Each printed JSON result
+includes the run ID, offsets, differences, examples and numeric errors.
+
+The unmodified GTO replay has 68 windows without an hourly snapshot.
+R3 falls back to EMA while Gold keeps both scoring fields null. The test
+checks this known discrepancy explicitly and requires full parity for all
+other windows. A separate GTO run copies the prior day's 00 UTC snapshot
+into the four missing slots for both engines, solely to exercise scoring.
+Exclude this controlled run from threshold tuning and O6. See the
+[DET-02 findings](report/DET-02.vi.md) for the boundaries of this check.
+
 ## M06 · Redis baseline and EMA
 
 The detector reads `baseline:<symbol>:<exchange>:<hour>` using the UTC hour

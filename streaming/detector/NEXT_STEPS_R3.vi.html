@@ -164,7 +164,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
   <header class="hero">
     <div class="eyebrow">01 / 11 &nbsp;·&nbsp; CryptoGuard &nbsp;/&nbsp; R3 <time datetime="2026-12-12">12.12.2026</time></div>
     <h1 id="title">Kế hoạch R3 trước khi R2 bàn giao</h1>
-    <p><strong>DET-01 · Cả bốn lượt Flink đều khớp với Python.</strong> GVT có 4 cảnh báo mỗi lượt. GTO bị bỏ sót. Tiếp theo, đối chiếu feature với R4 và thử sink replay khi có dịch vụ R5.</p>
+    <p><strong>DET-02 · Flink và Spark khớp 2.624 bản ghi feature thô.</strong> Còn 68 bản ghi GTO khác điểm vì thiếu baseline. Tiếp theo, chốt cách quy đổi USD và xử lý giờ thiếu dữ liệu với R4.</p>
   </header>
   <div class="kicker">Tiến độ · Đã kiểm tra đến Kafka · Chưa thử MongoDB</div>
   <h2>Bảy ngày làm việc không cần chờ R2</h2>
@@ -182,7 +182,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
   <ul>
     <li><strong>Chỉ có Python.</strong> Giữ mốc <a href="tests/test_detector_flow.py">26 giao dịch → 8 feature → 4 cảnh báo → 2 case</a>. Đối chiếu GVT và GTO, giữ nguyên ngưỡng.</li>
     <li><strong>Đã chạy Kafka, Redis và Flink.</strong> Mở <a href="demo/replay-local.html">kết quả GVT và GTO</a> để xem offset, mã lượt và cảnh báo. Nếu R1 có kind, thử phục hồi.</li>
-    <li><strong>Có Gold của R4.</strong> So feature từng phút độc lập với tiến độ dashboard.</li>
+    <li><strong>Đã chạy Spark của R4.</strong> Xem <a href="#parity">kết quả DET-02</a> và <a href="report/DET-02.vi.md">báo cáo đối chiếu</a>. Còn bước kiểm tra dữ liệu Silver và Gold lưu trong Iceberg.</li>
   </ul>
   <div class="note coord"><strong><a href="#dashboard-r5">Dashboard chính của R5</a> · Tích hợp được từng phần.</strong> Thử REST live bằng mẫu riêng và kiểm tra replay đến MongoDB. Giữ trang Python cho DET-01 đến khi R5 hỗ trợ xem theo lượt. <a href="#test-r5">Xem thứ tự thử →</a></div>
   <h3>Kết quả cũ dùng để đối chiếu</h3>
@@ -225,14 +225,14 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
 </section>
 <section id="parity" aria-labelledby="d4">
   <div class="kicker"><b>03 / 11</b> Ngày 3 · DET-02, DET-03, DET-04</div>
-  <h2 id="d4">Kiểm tra feature trước khi có dữ liệu live</h2>
-  <p class="lede">R3 có thể kiểm tra cách chia cửa sổ, loại trùng và tính điểm trên tệp mẫu. Dùng <a href="tests/test_features.py">test feature</a> và <a href="tests/test_baseline.py">test baseline</a> để xác định trường nào lệch trước khi đối chiếu kết quả thật của R4.</p>
-  <div class="flow"><span>Trade mẫu<br>đã loại trùng</span><i>→</i><span>Cửa sổ<br>60 giây</span><i>→</i><span>Binance, OKX<br>và ALL</span><i>→</i><span>So kết quả<br>từng trường</span></div>
-  <h3>R3 tự kiểm tra trên cùng đầu vào</h3>
+  <h2 id="d4">Đối chiếu Flink và Spark trên GVT, GTO</h2>
+  <p class="lede">Đã chạy <a href="tests/test_batch_parity.py">test tích hợp</a> với <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/58935fae93bd3ba440434cd10f9cf6539046529a/batch/src/cg_batch/jobs/gold_symbol_features.py">Spark Gold của R4 · 58935fa</a>. Cùng giao dịch và tỷ giá, cả 2.624 bản ghi thô khớp, sai số lớn nhất bằng 0. Chưa đọc bảng Iceberg.</p>
+  <div class="flow"><span>14.052 lệnh<br>hai cặp</span><i>→</i><span>Cửa sổ<br>60 giây</span><i>→</i><span>Binance<br>và ALL</span><i>→</i><span>2.624 bản ghi<br>feature</span></div>
+  <h3>Kết quả theo từng phép thử</h3>
   <ol class="steps">
-    <li><strong>Kiểm tra đầu vào.</strong> Đối chiếu danh sách <code>event_id</code> sau loại trùng và <code>quote_qty_usd</code> từng lệnh. Thử khi giá BTC thay đổi mạnh giữa hai phút. Tách lỗi quy đổi khỏi lỗi tổng hợp.</li>
-    <li><strong>So feature thô.</strong> Đối chiếu <a href="src/detector/features.py">features_for_window</a> với kết quả mẫu cố định. Kiểm tra riêng từng sàn và ALL từ trade gốc. Thêm ca mẫu hai sàn, dùng lại <a href="../../libs/common/src/cryptoguard_common/features.py">window_features</a> và kiểm tra đủ OHLC, VWAP, số lệnh, tỷ lệ mua và volume.</li>
-    <li><strong>Kiểm tra điểm.</strong> Đưa bản baseline giả lập đã biết trung bình, độ lệch chuẩn, số mẫu và thời gian vào <code>score_feature</code>. Thử bản hợp lệ, thiếu, hết hạn và EMA chưa đủ mẫu. Nếu không có nguồn nền hợp lệ, cần giữ feature và không phát cảnh báo.</li>
+    <li><strong>GVT · 1.962/1.962 khớp toàn bộ.</strong> Dùng đầu vào chuẩn hóa của R3. Bảng symbol R4 thiếu GVTBTC, nên Silver chưa tự tạo được dữ liệu này.</li>
+    <li><strong>GTO · 594/662 khớp toàn bộ.</strong> 68 bản ghi ở các giờ 01, 02, 08 và 10 UTC thiếu snapshot. R3 dùng EMA, R4 trả null cho <code>baseline_volume_usd</code> và <code>volume_z</code>.</li>
+    <li><strong>GTO · 662/662 khi cùng baseline.</strong> Riêng lượt kiểm thử, dùng snapshot 00 UTC ngày nền cho bốn giờ thiếu ở cả hai phía. Loại lượt này khỏi đánh giá ngưỡng và O6.</li>
   </ol>
   <h3>Ma trận dữ liệu kiểm thử</h3>
   <table>
@@ -244,9 +244,9 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
       <tr><th>Trễ và gián đoạn</th><td>Thử bản sửa đến trễ và sự kiện quá hạn với đầu vào giả lập. Kiểm tra <code>is_complete</code> và DLQ. Giữ riêng ca mất dữ liệu do reconnect, cần tín hiệu từ ING-09.</td></tr>
     </tbody>
   </table>
-  <h3>Khi R4 có tệp Gold · Không cần R2</h3>
-  <p>So với <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/58935fae93bd3ba440434cd10f9cf6539046529a/batch/src/cg_batch/gold.py">features_for_trades và apply_baseline</a> trên cùng tệp và cùng baseline. Với Spark và Flink thật, chọn bản sửa cuối của từng lượt theo symbol, exchange, window_seconds và window_start_ts_us. Ghi khóa thiếu, thừa, trùng và offset.</p>
-  <div class="note"><strong>Đạt khi</strong> mỗi khóa có đúng một bản cuối, cờ, số nguyên, thời điểm cửa sổ và vị trí null khớp tuyệt đối. Với từng số thực, |R3 − R4| &lt; 10⁻⁹, kể cả <code>volume_z</code> khi cùng baseline. Loại đồng hồ xử lý khỏi phép so. Nếu chỉ thử hàm Python, ghi rõ còn thiếu đối chiếu Spark và Flink thật.</div>
+  <h3>Việc cần chốt tiếp theo với R4</h3>
+  <p>Đối chiếu phút quy đổi BTC, phút trống, ngày hiệu lực và EMA ở <a href="#quyet-dinh">phần 09</a>. Thống nhất thứ tự khi hai sàn có cùng thời gian và mã lệnh. Kiểm tra lại từ Silver đến bảng Gold khi có mapping GVTBTC.</p>
+  <div class="note"><strong><a href="src/detector/parity.py">Bộ so sánh</a></strong> chọn bản cuối theo offset cho từng khóa trong một lượt. Số nguyên, cờ và vị trí null phải khớp tuyệt đối. Với từng số thực, |R3 − R4| &lt; 10⁻⁹. Xem <a href="report/DET-02.vi.md">báo cáo và bằng chứng</a>.</div>
   <footer class="foot"><span>Test liên quan · <a href="tests/test_features.py">feature</a> · <a href="tests/test_baseline.py">baseline</a> · <a href="tests/test_windows.py">cửa sổ</a> · <a href="../../contracts/schemas/symbol_features_1m.v1.schema.json">schema</a></span><a href="#onchain">Dòng tiền →</a></footer>
 </section>
 <section id="onchain" aria-labelledby="d5">
@@ -407,7 +407,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
     <thead><tr><th>PR dự kiến</th><th>Tệp R3 cần xem hoặc bổ sung</th><th>Bằng chứng để review</th></tr></thead>
     <tbody>
       <tr><th>A · DET-01<br>Replay</th><td data-label="Tệp R3 cần xem hoặc bổ sung"><code>historical_data.py</code>, <code>demo.py</code>, <code>offline_replay.py</code>, <code>events.csv</code>, <code>test_demo.py</code></td><td data-label="Bằng chứng để review">Ca GVT giữ nguyên kết quả với cùng nguồn. Ca thứ hai có nguồn, giờ, SHA, mã lượt, kết quả và đối chứng. Tách kết quả Python, Kafka và MongoDB.</td></tr>
-      <tr><th>B · DET-02<br>So khớp</th><td data-label="Tệp R3 cần xem hoặc bổ sung"><code>features.py</code> của detector, <code>baseline.py</code>, test dữ liệu mẫu và test so sánh mới.</td><td data-label="Bằng chứng để review">Bảng sai lệch trên mẫu. Ghi riêng bước so với Gold khi có R4. Chỉ đề xuất thay ngưỡng DET-05 sau khi đối chiếu.</td></tr>
+      <tr><th>B · DET-02<br>So khớp</th><td data-label="Tệp R3 cần xem hoặc bổ sung"><code>parity.py</code>, <code>test_parity.py</code>, <code>test_batch_parity.py</code>.</td><td data-label="Bằng chứng để review">Đã so Spark và Flink trên cùng đầu vào. Giữ mở khác biệt Silver, baseline và thứ tự khi hòa trước khi chỉnh ngưỡng.</td></tr>
       <tr><th>C · DET-08<br>Dòng tiền</th><td data-label="Tệp R3 cần xem hoặc bổ sung">Các mô-đun dự kiến ở phần 04, <code>case_stream.py</code>, <code>job.py</code> và test trạng thái.</td><td data-label="Bằng chứng để review">Mẫu giả lập hợp lệ, mẫu bị loại, thu hồi lặp và chế độ tắt. Tách việc bật nguồn ETH thật sang bước sau ING-10/11.</td></tr>
       <tr><th>D · DET-06/07<br>Phục hồi</th><td data-label="Tệp R3 cần xem hoặc bổ sung">Test tích hợp, hướng dẫn chạy và khôi phục trong <code>streaming/detector/README.md</code>.</td><td data-label="Bằng chứng để review">Mẫu pump/dump, biên 30–31 phút, cách ly hai mã lượt và cách tái hiện. Ghi thêm bằng chứng phục hồi nếu R1 đã có kind.</td></tr>
     </tbody>
