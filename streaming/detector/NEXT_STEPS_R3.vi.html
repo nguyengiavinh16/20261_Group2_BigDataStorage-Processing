@@ -164,7 +164,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
   <header class="hero">
     <div class="eyebrow">01 / 11 &nbsp;·&nbsp; CryptoGuard &nbsp;/&nbsp; R3 <time datetime="2026-12-12">12.12.2026</time></div>
     <h1 id="title">Kế hoạch R3 trước khi R2 bàn giao</h1>
-    <p><strong>DET-02 · Flink và Spark khớp 2.624 bản ghi feature thô.</strong> Còn 68 bản ghi GTO khác điểm vì thiếu baseline. Tiếp theo, chốt cách quy đổi USD và xử lý giờ thiếu dữ liệu với R4.</p>
+    <p><strong>DET-03 · Đã so ba cách tính baseline.</strong> Cả ba phát hiện GVT sau 60 giây và bỏ sót GTO. Giữ pump-v1, chốt quy ước với R4 và tiếp tục DET-08 bằng mẫu giả lập.</p>
   </header>
   <div class="kicker">Tiến độ · Đã kiểm tra đến Kafka · Chưa thử MongoDB</div>
   <h2>Bảy ngày làm việc không cần chờ R2</h2>
@@ -244,8 +244,9 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
       <tr><th>Trễ và gián đoạn</th><td>Thử bản sửa đến trễ và sự kiện quá hạn với đầu vào giả lập. Kiểm tra <code>is_complete</code> và DLQ. Giữ riêng ca mất dữ liệu do reconnect, cần tín hiệu từ ING-09.</td></tr>
     </tbody>
   </table>
-  <h3>Việc cần chốt tiếp theo với R4</h3>
-  <p>Đối chiếu phút quy đổi BTC, phút trống, ngày hiệu lực và EMA ở <a href="#quyet-dinh">phần 09</a>. Thống nhất thứ tự khi hai sàn có cùng thời gian và mã lệnh. Kiểm tra lại từ Silver đến bảng Gold khi có mapping GVTBTC.</p>
+  <h3>DET-03 · Ba cách tính baseline trên cùng 14.052 lệnh</h3>
+  <p>Z tại nhãn GVT và GTO lần lượt là 233,76 và 261,19 với phút có lệnh, 435,50 và 609,51 khi thêm phút trống, 100,98 và 4,80 khi chỉ dùng EMA. Không có pump trong ngày đối chứng.</p>
+  <p>Thêm phút trống giúp 44/68 bản ghi GTO có nền giờ. Còn 24 bản ghi lúc 10 UTC dùng EMA do giờ nền trống. <a href="report/DET-03.vi.md">Báo cáo DET-03</a> · <a href="report/DET-03.results.json">Kết quả JSON</a> · <a href="#quyet-dinh">Chốt quy ước với R4</a></p>
   <div class="note"><strong><a href="src/detector/parity.py">Bộ so sánh</a></strong> chọn bản cuối theo offset cho từng khóa trong một lượt. Số nguyên, cờ và vị trí null phải khớp tuyệt đối. Với từng số thực, |R3 − R4| &lt; 10⁻⁹. Xem <a href="report/DET-02.vi.md">báo cáo và bằng chứng</a>.</div>
   <footer class="foot"><span>Test liên quan · <a href="tests/test_features.py">feature</a> · <a href="tests/test_baseline.py">baseline</a> · <a href="tests/test_windows.py">cửa sổ</a> · <a href="../../contracts/schemas/symbol_features_1m.v1.schema.json">schema</a></span><a href="#onchain">Dòng tiền →</a></footer>
 </section>

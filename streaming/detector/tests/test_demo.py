@@ -13,6 +13,7 @@ from cryptoguard_common.config import load_config
 from cryptoguard_common.contracts import validate
 from cryptoguard_common.timeutil import iso_to_us
 from detector import demo
+from detector.baseline_comparison import compare_event, policies
 from detector.demo import equivalence_key
 from detector.historical_data import (
     MINUTE_US,
@@ -73,6 +74,14 @@ def test_baseline_counts_populated_minutes_with_complete_usd_only():
         }
         for venue in ("binance", "ALL")
     }
+    filled = baseline_snapshots(trades, GVT, include_empty=True)
+    assert filled.keys() == snapshots.keys()
+    for snapshot in filled.values():
+        assert snapshot["n_windows"] == 59
+        assert snapshot["mean_volume_usd"] == pytest.approx(300 / 59)
+    assert baseline_snapshots([], GVT, include_empty=True) == {}
+    with pytest.raises(ValueError, match="outside the baseline day"):
+        baseline_snapshots(trades, GTO, include_empty=True)
 
 
 def test_run_comparison_ignores_run_id_clock_and_uuid_and_keeps_case():
@@ -154,6 +163,49 @@ def _write_case(cache, event):
             lines = [f"{i},0.001,1,0.001,{t + i},false,true" for i in range(25)]
             lines.append(f"25,0.002,1,0.002,{t + 25},false,true")
         _archive_fixture(cache, f"{event.base}BTC-trades-{day}.zip", lines)
+
+
+def test_baseline_policies_isolate_history_and_ema_warmup(tmp_path):
+    _write_case(tmp_path, GVT)
+    data = load_historical_data(tmp_path, BUDGET, GVT, cache_only=True)
+    original = deepcopy(data)
+    cfg = load_config("local", env={})["detector"]
+    result = compare_event(GVT, data, cfg)
+    assert data == original
+    assert result["windows"] == 6
+    a, b, c = (result["policies"][k] for k in ("populated", "zero_fill", "ema_only"))
+    assert a["detected"] and b["detected"]
+    assert a["label_snapshot"]["n_windows"] == 2
+    assert b["label_snapshot"]["n_windows"] == 60
+    assert c["sources"] == {"none": 6}
+    assert c["label_z"] is None and c["alerts_binance"] == 0
+    for name, snapshots in policies(GVT, data).items():
+        records = replay_records(data | {"snapshots": snapshots}, cfg, name)
+        for kind, schema in [("features", "symbol_features_1m.v1"), ("alerts", "alert.v1")]:
+            for row in records[kind]:
+                validate(row["record"], schema)
+    data["trades"][-1]["quote_qty_usd"] *= 1000
+    assert policies(GVT, data) == policies(GVT, original)
+
+
+@pytest.mark.integration
+def test_cached_baseline_comparison():
+    archive = os.getenv("CG_DETECTOR_TEST_ARCHIVE")
+    if not archive:
+        pytest.skip("Requires cached DET-01 archives")
+    cfg = load_config("local", env={})
+    for event in (GVT, GTO):
+        data = load_historical_data(Path(archive), BUDGET, event, cache_only=True)
+        result = compare_event(event, data, cfg["detector"])
+        for policy in result["policies"].values():
+            assert policy["detected"] == (event == GVT)
+            assert policy["control_pumps"] == 0
+            assert sum(policy["sources"].values()) == result["windows"]
+        if event == GTO:
+            assert result["missing_by_utc_hour"] == {1: 14, 2: 22, 8: 8, 10: 24}
+            assert result["missing_cohort"]["populated"] == {"ema": 68}
+            assert result["missing_cohort"]["zero_fill"] == {"snapshot": 44, "ema": 24}
+            assert result["missing_cohort"]["ema_only"] == {"ema": 68}
 
 
 def test_only_cached_archives_and_checksums_are_accepted(tmp_path, monkeypatch):

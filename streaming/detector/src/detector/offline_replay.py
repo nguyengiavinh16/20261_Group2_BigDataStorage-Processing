@@ -41,7 +41,14 @@ def replay_records(data: dict, detector: dict, run_id: str) -> dict:
             if scored.baseline_source == "redis":
                 scored = replace(scored, baseline_source="snapshot")
             validate(scored.feature, "symbol_features_1m.v1")
-            records["features"].append({"record": scored.feature})
+            # Diagnostics belong to the local wrapper, never the Kafka contract.
+            records["features"].append(
+                {
+                    "record": scored.feature,
+                    "baseline_source": scored.baseline_source,
+                    "lookup": scored.redis_status,
+                }
+            )
             cases[key], hit = advance_case(
                 cases.get(key),
                 scored,

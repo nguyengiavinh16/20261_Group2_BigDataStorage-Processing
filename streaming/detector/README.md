@@ -148,6 +148,27 @@ Exclude this controlled run from threshold tuning and O6. See the
 
 ## M06 · Redis baseline and EMA
 
+### DET-03 · Compare three baseline policies
+
+Run from the repository root with the six dates already cached by DET-01.
+No downloads or live services are needed. The command writes JSON to stdout.
+
+```bash
+export PYTHONPATH="libs/common/src:streaming/detector/src:ml/src:${PYTHONPATH:-}"
+export CG_DETECTOR_TEST_ARCHIVE="$HOME/.cache/cg-historical"
+python -m detector.baseline_comparison --cache-dir "$CG_DETECTOR_TEST_ARCHIVE"
+pytest -q -m integration streaming/detector/tests/test_demo.py::test_cached_baseline_comparison
+```
+
+The comparison holds trades, previous-minute FX and rules fixed. It varies
+the prior day's hourly snapshots (populated minutes, zero-filled quiet
+minutes, or none). Each run starts fresh and can fall back to causal EMA.
+Unknown USD minutes stay excluded. Score Binance once and count both
+Binance and ALL for missing snapshot diagnostics. See the
+[DET-03 results](report/DET-03.vi.md) and [JSON](report/DET-03.results.json).
+
+### Runtime behavior
+
 The detector reads `baseline:<symbol>:<exchange>:<hour>` using the UTC hour
 of the window start. It scores volume with the shared `volume_zscore()` helper.
 Redis snapshots must contain a finite positive mean, a finite non-negative

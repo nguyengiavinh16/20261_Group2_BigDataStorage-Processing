@@ -157,12 +157,21 @@ def convert_trade(row: list[str], rates: dict[int, float], event: ReplayEvent) -
     }
 
 
-def baseline_snapshots(trades: list[dict], event: ReplayEvent) -> dict[str, dict]:
+def baseline_snapshots(
+    trades: list[dict], event: ReplayEvent, *, include_empty: bool = False
+) -> dict[str, dict]:
+    """Use one verified baseline day. An unknown USD minute is never a zero."""
     windows = defaultdict(list)
     for trade in trades:
         windows[floor_to_window(trade["event_ts_us"], 60)].append(trade)
     by_hour = defaultdict(list)
+    occupied = defaultdict(int)
     for start, rows in windows.items():
+        timestamp = datetime.fromtimestamp(start // US_PER_SECOND, tz=UTC)
+        if timestamp.date() != event.baseline_day:
+            raise ValueError("Unexpected trade outside the baseline day")
+        hour = timestamp.hour
+        occupied[hour] += 1
         feature = window_features(
             rows,
             symbol=event.symbol,
@@ -172,10 +181,11 @@ def baseline_snapshots(trades: list[dict], event: ReplayEvent) -> dict[str, dict
             computed_at_ts_us=start + MINUTE_US,
         )
         if feature["volume_usd"] is not None:
-            hour = datetime.fromtimestamp(start // US_PER_SECOND, tz=UTC).hour
             by_hour[hour].append(feature["volume_usd"])
     snapshots = {}
     for hour, values in by_hour.items():
+        if include_empty:
+            values.extend([0.0] * (60 - occupied[hour]))
         if len(values) >= 2 and fmean(values) > 0:
             snapshot = {
                 "mean_volume_usd": fmean(values),
@@ -244,6 +254,7 @@ def load_historical_data(
         "trades": [*by_day[event.control_day], *by_day[event.event_day]],
         "trade_counts": {day.isoformat(): len(rows) for day, rows in by_day.items()},
         "snapshots": baseline_snapshots(by_day[event.baseline_day], event),
+        "baseline_trades": by_day[event.baseline_day],
         "label_ts_us": event.center(event.event_day),
         "label_times": times,
         "sources": sources,
