@@ -7,9 +7,13 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from time import monotonic
+from typing import TYPE_CHECKING
 
 from cryptoguard_common.features import volume_zscore
 from cryptoguard_common.timeutil import US_PER_SECOND, UTC
+
+if TYPE_CHECKING:
+    from detector.onchain import InflowSignal
 
 
 @dataclass(frozen=True)
@@ -72,6 +76,7 @@ class ScoredFeature:
     feature: dict
     baseline_source: str | None
     redis_status: str
+    inflow: "InflowSignal | None" = None
 
 
 def _finite_number(value) -> bool:

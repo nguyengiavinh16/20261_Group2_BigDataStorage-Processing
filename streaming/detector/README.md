@@ -233,6 +233,32 @@ pytest -q streaming/detector/tests/test_cases.py
 pytest -q -m integration streaming/detector/tests/test_cases.py
 ```
 
+### DET-08 · Simulate risky inflows into an exchange
+
+Run from the repository root with the common and detector packages on the
+Python path. The simulation reads local contract samples and supplies both
+Redis keys from memory. Only the integration tests require PyFlink and Java.
+
+```bash
+PYTHONPATH=libs/common/src:streaming/detector/src python -m detector.inflow_simulation
+pytest -q streaming/detector/tests/test_onchain.py streaming/detector/tests/test_wallet_lookup.py
+pytest -q -m integration streaming/detector/tests/test_onchain.py
+```
+
+Each bounded run evaluates one market window end T and one decision time.
+Confirmed transfers in [T − N minutes, T) contribute once per event ID.
+Retractions cancel the original USD on the original exchange. The Flink
+adapter counts outcomes in `cg_detector_inflow_transfers_total` by status
+and joins the final exchange totals at the end of the bounded inputs.
+Only a matching venue pump can gain `RISKY_INFLOW_TO_EXCHANGE`. The reason
+cannot identify an asset purchase. Case assignment and the feature schema
+stay unchanged.
+
+The test settings in `inflow_simulation.py` apply only to the experiment.
+The live and replay jobs have no transfer source or wallet client.
+See the [experiment report](report/DET-08.vi.md) and
+[off/on alerts](report/DET-08.results.json) for assumptions and limitations.
+
 ## M09 · Kafka outputs
 
 Publishing is the default for `python -m detector.job --mode live` and

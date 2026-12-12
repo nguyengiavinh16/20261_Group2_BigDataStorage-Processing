@@ -164,7 +164,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
   <header class="hero">
     <div class="eyebrow">01 / 11 &nbsp;·&nbsp; CryptoGuard &nbsp;/&nbsp; R3 <time datetime="2026-12-12">12.12.2026</time></div>
     <h1 id="title">Kế hoạch R3 trước khi R2 bàn giao</h1>
-    <p><strong>DET-03 · Đã so ba cách tính baseline.</strong> Cả ba phát hiện GVT sau 60 giây và bỏ sót GTO. Giữ pump-v1, chốt quy ước với R4 và tiếp tục DET-08 bằng mẫu giả lập.</p>
+    <p><strong>DET-08 · Đã thử bằng Python và PyFlink.</strong> Dòng tiền giả lập 25.000 USD nâng điểm pump từ 0,86 lên 0,91. Giữ tắt trên live và replay. Tiếp theo là thử phục hồi trên kind với R1.</p>
   </header>
   <div class="kicker">Tiến độ · Đã kiểm tra đến Kafka · Chưa thử MongoDB</div>
   <h2>Bảy ngày làm việc không cần chờ R2</h2>
@@ -252,22 +252,22 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
 </section>
 <section id="onchain" aria-labelledby="d5">
   <div class="kicker"><b>04 / 11</b> Ngày 4 · DET-08 · Ngoại tuyến</div>
-  <h2 id="d5">Mô phỏng dòng tiền trước khi có ETH live</h2>
-  <p class="lede">Dùng <a href="../../contracts/samples/onchain_transfer.valid.jsonl">giao dịch mẫu</a> và <a href="../../contracts/samples/wallet_risk.valid.jsonl">điểm ví mẫu</a>. Giả lập hai khóa Redis bằng dữ liệu trong bộ nhớ. R3 có thể thiết kế và kiểm tra logic mà chưa cần Ethereum, Redis thật hay ING-10/11.</p>
+  <h2 id="d5">DET-08 đã qua mô phỏng ngoại tuyến</h2>
+  <p class="lede">Đã thử <a href="../../contracts/samples/onchain_transfer.valid.jsonl">giao dịch mẫu</a> và <a href="../../contracts/samples/wallet_risk.valid.jsonl">điểm ví mẫu</a> với hai khóa Redis trong bộ nhớ. <a href="report/DET-08.vi.md">Báo cáo DET-08</a> · <a href="report/DET-08.results.json">Hai cảnh báo JSON</a> · <a href="src/detector/inflow_simulation.py">Chạy lại mô phỏng</a></p>
   <div class="flow"><span>Transfer<br>đã xác nhận</span><i>→</i><span>Ví nhận<br>thuộc sàn nào?</span><i>→</i><span>Ví gửi<br>có điểm rủi ro?</span><i>→</i><span>Tổng USD<br>theo sàn</span><i>→</i><span>Lý do trên<br>cảnh báo</span></div>
   <h3>Tính đóng góp theo từng giao dịch</h3>
   <ul>
     <li><strong>Đọc transfer.</strong> Validate <code>onchain_transfer.v1</code>, dùng <code>block_ts_us</code> cho thời gian sự kiện. Khóa Kafka là <code>token_address</code>. Gom theo <code>event_id</code> trước khi chuyển sang khóa sàn để xử lý lặp và thu hồi.</li>
     <li><strong>Tra ví.</strong> Dùng <code>exchange_wallet:&lt;to_address&gt;</code> để lấy tên sàn, rồi <code>wallet_risk:&lt;from_address&gt;</code> để đọc JSON v1. Kiểm tra địa chỉ, chain, ngày dữ liệu và thời điểm tính điểm. Mức 0,1 là ngưỡng R4 xuất Redis, chưa phải ngưỡng cảnh báo.</li>
-    <li><strong>Cộng và hoàn tác.</strong> Với T là cuối cửa sổ thị trường, đề xuất tính tổng <code>amount_usd</code> của giao dịch đủ điều kiện trong [T − N phút, T). Chỉ dùng thông tin đã biết khi quyết định. Lưu đóng góp ban đầu để trừ đúng một lần nếu bị thu hồi, kể cả khi Redis đã thay đổi.</li>
+    <li><strong>Cộng và hoàn tác.</strong> Với T là cuối cửa sổ thị trường, lấy tổng USD trong [T − 10 phút, T). Chỉ dùng thông tin đã biết khi quyết định. Thu hồi trừ đúng số tiền đã lưu ở sàn ban đầu, kể cả khi Redis thay đổi.</li>
   </ul>
   <h3>Thử trên cảnh báo pump có sẵn</h3>
   <ul>
-    <li>Đề xuất <code>onchain.py</code> cho logic, <code>wallet_lookup.py</code> cho Redis và <code>onchain_stream.py</code> cho trạng thái Flink. Thử giới hạn lưu tạm thời theo cửa sổ. Thời gian chờ thu hồi cần nhóm duyệt. Tách cập nhật theo sàn khỏi trạng thái case theo symbol.</li>
-    <li>Trong <a href="src/detector/case_stream.py">case_stream.py</a>, bổ sung lý do sau <code>advance_case</code> và trước <code>build_alert</code> khi đã có tín hiệu hợp lệ. Giữ <code>case_id</code>, lý do gốc và nguồn baseline. Giới hạn điểm ở 1, tính lại severity và tăng phiên bản rule khi thay đổi quyết định.</li>
-    <li>Đặt <code>RISKY_INFLOW_TO_EXCHANGE</code> trong <code>reasons</code> với giá trị và ngưỡng USD, mô tả cấp sàn tối đa 300 ký tự. Bỏ qua ALL theo đề xuất ban đầu. Thiếu giá, ví, Redis hoặc thông tin xác nhận thì giữ cảnh báo gốc và đếm lý do bỏ qua.</li>
+    <li><a href="src/detector/onchain.py">Logic giao dịch</a> và <a href="src/detector/wallet_lookup.py">tra ví</a> dùng chung cho Python và <a href="src/detector/onchain_stream.py">PyFlink</a>. Mỗi lượt xử lý một thời điểm quyết định. Flink tách trạng thái theo giao dịch và sàn, sau đó xóa khi đóng lượt.</li>
+    <li><a href="src/detector/case_stream.py">case_stream.py</a> thêm <code>RISKY_INFLOW_TO_EXCHANGE</code> sau khi gán case và trước khi tạo Alert v1. Giữ mã case, lý do gốc và nguồn baseline. Điểm tối đa là 1. Severity được tính lại.</li>
+    <li>Thử với điểm ví từ 0,60, dữ liệu tối đa 2 ngày và tổng từ 20.000 USD. Bỏ qua ALL, replay và dump. Thiếu giá, ví, Redis hoặc xác nhận thì giữ cảnh báo gốc và đếm nguyên nhân.</li>
   </ul>
-  <div class="note"><strong>Kết quả cần lưu.</strong> Đặt hai cảnh báo cạnh nhau khi tắt và bật tín hiệu mô phỏng. Kiểm tra điểm, severity, lý do và mã case. Tín hiệu chỉ phản ánh dòng tiền vào sàn, không cho biết ví đã mua coin nào.</div>
+  <div class="note"><strong>Binance · 25.000 USD.</strong> Khi tắt, điểm là 0,86 (high). Khi bật, điểm là 0,91 (critical). Cùng một case, từ 3 lên 4 lý do. Dòng tiền vào sàn không cho biết ví đã mua coin nào.</div>
   <div class="note warn"><strong>Cần duyệt trước khi bật live.</strong> Thống nhất N, ngưỡng điểm ví, ngưỡng USD, mức cộng tối đa, tuổi dữ liệu và cách xử lý thu hồi muộn với R2, R4, R5. Đề xuất mặc định tắt. Chưa có topic replay cho transfer trong registry, nên kiểm thử lịch sử bằng mẫu ngoại tuyến và giữ replay thị trường tách khỏi Redis live.</div>
   <footer class="foot"><span>Nguồn · <a href="../../docs/data-contracts.md">Quy ước §3–4</a> · <a href="../../contracts/schemas/onchain_transfer.v1.schema.json">Transfer</a> · <a href="../../contracts/schemas/wallet_risk.v1.schema.json">WalletRisk</a> · <a href="../../contracts/schemas/alert.v1.schema.json">Alert</a></span><a href="#kind">Ngày 5–6 →</a></footer>
 </section>
@@ -276,12 +276,12 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
   <h2 id="d6">Thử thu hồi, lặp giao dịch và phục hồi</h2>
   <p class="lede">Ngày 5 kiểm tra trạng thái bằng mẫu cục bộ. Ngày 6 dùng giao dịch tổng hợp để thử phục hồi với R1 nếu có kind. Cả hai bước đều có thể làm trước khi R2 phát dữ liệu.</p>
   <h3>Ngày 5 · Thử lại cùng một mã giao dịch</h3>
-  <p>Dữ liệu mẫu có giao dịch 25.000 USD và ví gửi có điểm 0,62. Điểm trong tệp được tính sau thời điểm chuyển tiền. Khi mô phỏng quyết định trước thời điểm tính điểm, phải bỏ qua bản đó. Với ca dương, dùng bản sao trong test có thời điểm hợp lệ, ánh xạ ví nhận giả lập và ngưỡng cho phép.</p>
+  <p><a href="tests/test_wallet_lookup.py">Kiểm tra ví</a> đã loại điểm 0,62 của bản gốc vì tính sau quyết định. <a href="tests/test_onchain.py">Thử trạng thái</a> dùng bản sao có thời điểm hợp lệ. Thu hồi đến sau cảnh báo chỉ làm thay đổi tổng cho lần quyết định tiếp theo.</p>
   <table>
     <thead><tr><th>Chuỗi cùng ID</th><th>USD còn đóng góp</th><th>Kết quả cần giữ</th></tr></thead>
     <tbody>
       <tr><th>pending</th><td data-label="USD còn đóng góp">0</td><td data-label="Kết quả cần giữ">Chưa đủ xác nhận. Không chặn luồng trade.</td></tr>
-      <tr><th>confirmed × 2</th><td data-label="USD còn đóng góp">25.000 → 25.000</td><td data-label="Kết quả cần giữ">Chỉ cộng một lần. Khi có Flink, lặp lại phép thử sau khi khôi phục checkpoint.</td></tr>
+      <tr><th>confirmed × 2</th><td data-label="USD còn đóng góp">25.000 → 25.000</td><td data-label="Kết quả cần giữ">Chỉ cộng một lần. Đã thử gửi lại sau khi khôi phục checkpoint trên Flink local.</td></tr>
       <tr><th>retracted × 2</th><td data-label="USD còn đóng góp">0 → 0</td><td data-label="Kết quả cần giữ">Trừ đúng đóng góp cũ. Ghi nhận cảnh báo đã phát và xử lý các cửa sổ sau theo chính sách R5.</td></tr>
       <tr><th>Ca biên độc lập</th><td data-label="USD còn đóng góp">Kiểm tra T − N và T</td><td data-label="Kết quả cần giữ">Chỉ lấy đầu trái. Thử thêm thu hồi đến trước xác nhận, ví khác sàn, điểm quá cũ, USD null, Redis timeout, cờ tắt và replay.</td></tr>
     </tbody>
@@ -409,7 +409,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
     <tbody>
       <tr><th>A · DET-01<br>Replay</th><td data-label="Tệp R3 cần xem hoặc bổ sung"><code>historical_data.py</code>, <code>demo.py</code>, <code>offline_replay.py</code>, <code>events.csv</code>, <code>test_demo.py</code></td><td data-label="Bằng chứng để review">Ca GVT giữ nguyên kết quả với cùng nguồn. Ca thứ hai có nguồn, giờ, SHA, mã lượt, kết quả và đối chứng. Tách kết quả Python, Kafka và MongoDB.</td></tr>
       <tr><th>B · DET-02<br>So khớp</th><td data-label="Tệp R3 cần xem hoặc bổ sung"><code>parity.py</code>, <code>test_parity.py</code>, <code>test_batch_parity.py</code>.</td><td data-label="Bằng chứng để review">Đã so Spark và Flink trên cùng đầu vào. Giữ mở khác biệt Silver, baseline và thứ tự khi hòa trước khi chỉnh ngưỡng.</td></tr>
-      <tr><th>C · DET-08<br>Dòng tiền</th><td data-label="Tệp R3 cần xem hoặc bổ sung">Các mô-đun dự kiến ở phần 04, <code>case_stream.py</code>, <code>job.py</code> và test trạng thái.</td><td data-label="Bằng chứng để review">Mẫu giả lập hợp lệ, mẫu bị loại, thu hồi lặp và chế độ tắt. Tách việc bật nguồn ETH thật sang bước sau ING-10/11.</td></tr>
+      <tr><th>C · DET-08<br>Dòng tiền</th><td data-label="Tệp R3 cần xem hoặc bổ sung"><a href="#onchain">Các mô-đun phần 04</a>, <code>case_stream.py</code> và test trạng thái. Chưa nối nguồn ETH vào <code>job.py</code>.</td><td data-label="Bằng chứng để review"><a href="report/DET-08.vi.md">Mô phỏng Python và Flink</a>, mẫu bị loại, thu hồi lặp và chế độ tắt. Đối chiếu dữ liệu thật sau ING-10/11.</td></tr>
       <tr><th>D · DET-06/07<br>Phục hồi</th><td data-label="Tệp R3 cần xem hoặc bổ sung">Test tích hợp, hướng dẫn chạy và khôi phục trong <code>streaming/detector/README.md</code>.</td><td data-label="Bằng chứng để review">Mẫu pump/dump, biên 30–31 phút, cách ly hai mã lượt và cách tái hiện. Ghi thêm bằng chứng phục hồi nếu R1 đã có kind.</td></tr>
     </tbody>
   </table>

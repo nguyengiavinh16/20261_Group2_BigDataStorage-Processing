@@ -1,17 +1,19 @@
 """PyFlink managed case state and Alert v1 stream."""
 
 import logging
+from collections.abc import Callable
 
 from pyflink.common import Time, Types
 from pyflink.datastream.functions import KeyedProcessFunction
 from pyflink.datastream.state import StateTtlConfig, ValueStateDescriptor
 
 from cryptoguard_common.log import get_logger, log_kv
-from cryptoguard_common.timeutil import US_PER_SECOND, floor_to_window
+from cryptoguard_common.timeutil import US_PER_SECOND, floor_to_window, now_us
 from detector.baseline import ScoredFeature
 from detector.cases import CaseProgress, advance_case, build_alert
 from detector.features import feature_key
 from detector.metrics import US_PER_MILLISECOND, LatencyHistogram, live_alert_latency_ms
+from detector.onchain import enrich_pump
 
 MIN_CASE_STATE_TTL_SECONDS = 24 * 60 * 60
 
@@ -24,12 +26,14 @@ class DetectCases(KeyedProcessFunction):
         case_merge_minutes: int,
         window_seconds: int,
         allowed_lateness_seconds: int,
+        clock: Callable[[], int] = now_us,
     ):
         self.pump_rule = pump_rule
         self.dump_rule = dump_rule
         self.gap_us = case_merge_minutes * 60 * US_PER_SECOND
         self.window_seconds = window_seconds
         self.allowed_lateness_seconds = allowed_lateness_seconds
+        self.clock = clock
 
     def open(self, runtime_context):
         # Processing-time TTL is a fallback if watermarks stop advancing.
@@ -74,7 +78,11 @@ class DetectCases(KeyedProcessFunction):
                 timers.register_event_time_timer(cleanup)
             self.progress.update((current, cleanup))
         if hit is not None:
-            alert = build_alert(hit, scored.feature, current.case.case_id)
+            detected_at = self.clock()
+            hit = enrich_pump(hit, scored, detected_at_ts_us=detected_at)
+            alert = build_alert(
+                hit, scored.feature, current.case.case_id, detected_at_ts_us=detected_at
+            )
             self._observe_alert(alert)
             yield alert
 
@@ -125,13 +133,19 @@ def case_alerts(
     case_merge_minutes: int,
     window_seconds: int,
     allowed_lateness_seconds: int,
+    clock: Callable[[], int] = now_us,
 ):
     key_type = Types.TUPLE([Types.STRING(), Types.STRING(), Types.STRING()])
     return (
         scored.key_by(_case_key, key_type=key_type)
         .process(
             DetectCases(
-                pump_rule, dump_rule, case_merge_minutes, window_seconds, allowed_lateness_seconds
+                pump_rule,
+                dump_rule,
+                case_merge_minutes,
+                window_seconds,
+                allowed_lateness_seconds,
+                clock,
             )
         )
         .name("Detect alert cases")
