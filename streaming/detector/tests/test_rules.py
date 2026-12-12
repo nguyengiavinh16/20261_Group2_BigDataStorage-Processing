@@ -1,11 +1,13 @@
 import json
 from dataclasses import replace
+from math import nextafter
 
 import pytest
 
 from cryptoguard_common.config import load_config
 from cryptoguard_common.contracts import validate
 from cryptoguard_common.paths import contracts_dir
+from cryptoguard_common.timeutil import US_PER_SECOND
 from detector.baseline import ScoredFeature
 from detector.cases import CaseTracker, build_alert
 from detector.rules import evaluate_dump, evaluate_pump, evaluate_scored_feature
@@ -99,6 +101,7 @@ def _pump_at_thresholds():
 
 
 def _eval(features, *, pump_case_open=False, baseline_source="redis"):
+    validate(features, "symbol_features_1m.v1")
     return evaluate_scored_feature(
         ScoredFeature(
             features, baseline_source, "hit" if baseline_source == "redis" else "missing"
@@ -139,6 +142,57 @@ def test_dump_requires_open_case_and_accepts_threshold():
         assert hit.alert_type == "DUMP_PHASE"
         assert hit.rule_version == CFG["dump_rule"]["version"]
         assert 0 <= hit.risk_score <= 1
+
+
+@pytest.mark.parametrize("price,ratio", [(10, 0.75), (5, 0.75), (15, 0.70), (5, 0.70)])
+def test_trial_pump_uses_exact_limits_and_preserves_default_decision(price, ratio):
+    rule = CFG["pump_rule"] | {
+        "version": f"pump-trial-{price}-{ratio}",
+        "price_change_pct_min": price,
+        "taker_buy_ratio_min": ratio,
+    }
+    feature = _pump_at_thresholds() | {"price_change_pct": price, "taker_buy_ratio": ratio}
+    original = feature.copy(), rule.copy()
+    assert _eval(feature) is None
+    for field in ("price_change_pct", "taker_buy_ratio"):
+        # A miss can round to the threshold in an alert's displayed precision.
+        below = feature | {field: nextafter(feature[field], 0)}
+        validate(below, "symbol_features_1m.v1")
+        assert evaluate_pump(below, rule) is None
+    hit = evaluate_pump(feature, rule)
+    case_id = f"{feature['symbol']}:{feature['exchange']}:{feature['window_start_ts_us']}"
+    alert = build_alert(hit, feature, case_id)
+    validate(alert, "alert.v1")
+    assert alert["rule_version"] == rule["version"]
+    assert {r["code"]: r["threshold"] for r in alert["reasons"]} == {
+        "VOLUME_Z_HIGH": rule["volume_z_min"],
+        "PRICE_SPIKE": price,
+        "TAKER_BUY_DOMINANT": ratio,
+    }
+    assert (feature, rule) == original
+    assert _eval(feature) is None
+
+
+@pytest.mark.parametrize("limit", [-5, -15])
+def test_trial_dump_needs_an_open_case_and_reports_the_selected_limit(limit):
+    rule = CFG["dump_rule"] | {"version": f"dump-trial{limit}", "price_change_pct_max": limit}
+    feature = _pump_at_thresholds() | {"price_change_pct": limit}
+    above = feature | {"price_change_pct": nextafter(limit, 0)}
+    for row in (feature, above):
+        validate(row, "symbol_features_1m.v1")
+    original = feature.copy(), rule.copy()
+    assert evaluate_dump(feature, rule, pump_case_open=False) is None
+    assert evaluate_dump(above, rule, pump_case_open=True) is None
+    hit = evaluate_dump(feature, rule, pump_case_open=True)
+    opened = feature["window_start_ts_us"] - feature["window_seconds"] * US_PER_SECOND
+    alert = build_alert(hit, feature, f"{feature['symbol']}:{feature['exchange']}:{opened}")
+    validate(alert, "alert.v1")
+    assert alert["rule_version"] == rule["version"]
+    assert alert["risk_score"] == 0.75
+    assert [(r["code"], r["value"], r["threshold"]) for r in alert["reasons"]] == [
+        ("PRICE_DROP_AFTER_PUMP", limit, limit)
+    ]
+    assert (feature, rule) == original
 
 
 @pytest.mark.parametrize("missing", ["source", "zscore"])

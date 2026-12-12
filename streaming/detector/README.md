@@ -206,7 +206,37 @@ the configured rule version, risk, reasons and baseline source. A hit
 from an incomplete window includes `INCOMPLETE_WINDOW`. When an alert
 is built, the baseline source is recorded in `evidence.baseline_source`.
 
-Rule calibration against real cases uses the DET-01 replay dataset.
+### DET-05 · Compare pump and dump thresholds
+
+Run from the repository root with the GVT/GTO archives from DET-01.
+The command checks the cached files and never downloads data. All 15 trials
+share the same scored windows. Each starts with empty case state.
+
+```bash
+export PYTHONPATH="libs/common/src:streaming/detector/src:ml/src:${PYTHONPATH:-}"
+export CG_DETECTOR_TEST_ARCHIVE="$HOME/.cache/cg-historical"
+python -m detector.rule_calibration --cache-dir "$CG_DETECTOR_TEST_ARCHIVE"
+pytest -q -m integration streaming/detector/tests/test_rule_calibration.py
+```
+
+[Trial definitions](demo/thresholds.yaml) inherit the local profile. Each
+pump step changes one threshold relative to its parent. A-10 uses the
+original profile. E-10 lowers both pump thresholds in two steps and keeps
+the original dump threshold. No trial modifies the running detector.
+
+For the six bounded replays, also set `CG_DETECTOR_TEST_KAFKA`,
+`CG_DETECTOR_TEST_REDIS_URL` and `CG_FLINK_JARS` as in DET-01. Use an
+isolated replay Redis database and dedicated replay topics with no other
+writers. The test sets rule overrides only for each test and its Flink
+subprocess. Each `DET05_RESULT` line contains one run, its offset ranges,
+raw alerts and the result of comparing all records with offline Python.
+
+```bash
+pytest -q -s -rs -m integration streaming/detector/tests/test_calibration_flink.py
+```
+
+[Calibration report](report/DET-05.vi.md) · [15 trials](report/DET-05.results.json) ·
+[Kafka/Flink evidence](report/DET-05.flink.json)
 
 ## M08 · Pump and dump cases
 

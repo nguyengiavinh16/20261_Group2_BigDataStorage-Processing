@@ -164,7 +164,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
   <header class="hero">
     <div class="eyebrow">01 / 11 &nbsp;·&nbsp; CryptoGuard &nbsp;/&nbsp; R3 <time datetime="2026-12-12">12.12.2026</time></div>
     <h1 id="title">Kế hoạch R3 trước khi R2 bàn giao</h1>
-    <p><strong>DET-06 và DET-07 · Đã thử local.</strong> Hai lượt replay và một lượt live giả lập đều cho 8 feature, 4 cảnh báo và 2 case. Tiếp theo là đánh giá DET-05 trên GVT và GTO. Thử kind khi có cụm của R1.</p>
+    <p><strong>DET-05 · Đã so 15 tổ hợp ngưỡng.</strong> Mốc hiện tại phát hiện GVT. Phương án E phát hiện thêm GTO. Sáu lượt Kafka và Flink khớp Python. Tiếp theo, thử E-10 trên các vụ độc lập và kiểm tra phục hồi trên kind với R1.</p>
   </header>
   <div class="kicker">Tiến độ · Đã kiểm tra đến Kafka · Chưa thử MongoDB</div>
   <h2>Bảy ngày làm việc không cần chờ R2</h2>
@@ -180,7 +180,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
   </figure>
   <h3>Chọn việc theo những gì đang có</h3>
   <ul>
-    <li><strong>Chỉ có Python.</strong> Giữ mốc <a href="tests/test_detector_flow.py">26 giao dịch → 8 feature → 4 cảnh báo → 2 case</a>. Đối chiếu GVT và GTO, giữ nguyên ngưỡng.</li>
+    <li><strong>Chỉ có Python.</strong> Giữ mốc <a href="tests/test_detector_flow.py">26 giao dịch → 8 feature → 4 cảnh báo → 2 case</a>. Xem <a href="#evaluation">15 tổ hợp ngưỡng</a> và <a href="report/DET-05.vi.md">báo cáo DET-05</a>.</li>
     <li><strong>Đã chạy Kafka, Redis và Flink.</strong> Mở <a href="demo/replay-local.html">kết quả GVT và GTO</a> để xem offset, mã lượt và cảnh báo. Nếu R1 có kind, thử phục hồi.</li>
     <li><strong>Đã chạy Spark của R4.</strong> Xem <a href="#parity">kết quả DET-02</a> và <a href="report/DET-02.vi.md">báo cáo đối chiếu</a>. Còn bước kiểm tra dữ liệu Silver và Gold lưu trong Iceberg.</li>
   </ul>
@@ -189,7 +189,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
   <table>
     <thead><tr><th>Hạng mục</th><th>Bằng chứng tại nhánh R3</th><th>Cần chứng minh tiếp</th></tr></thead>
     <tbody>
-      <tr><th>Replay DET-01</th><td data-label="Bằng chứng tại nhánh R3">GVT có 1.962 feature và 4 cảnh báo. GTO có 662 feature và 0 cảnh báo. Hai ngày đối chứng đều không có pump.</td><td data-label="Cần chứng minh tiếp">Giữ pump-v1 làm mốc. Chọn thêm ca độc lập với R4 và R5 trước khi hiệu chỉnh.</td></tr>
+      <tr><th>Replay DET-01</th><td data-label="Bằng chứng tại nhánh R3">Với A-10, GVT có 1.962 feature và 4 cảnh báo. GTO có 662 feature và 0 cảnh báo. Hai ngày đối chứng đều không có pump.</td><td data-label="Cần chứng minh tiếp">Giữ A-10 làm mốc. Chọn ca độc lập với R4 và R5 để kiểm tra E-10.</td></tr>
       <tr><th>Độ trễ</th><td data-label="Bằng chứng tại nhánh R3">p95 từ cuối cửa sổ đến cảnh báo khoảng 8,90 giây trên 16 cảnh báo mô phỏng.</td><td data-label="Cần chứng minh tiếp">Đo lại trên luồng live của R2 trong kind với cấu hình chung.</td></tr>
       <tr><th>Phục hồi</th><td data-label="Bằng chứng tại nhánh R3">Đã thử khôi phục checkpoint với trình giả lập S3 ở local. Cảnh báo dump giữ đúng mã vụ việc.</td><td data-label="Cần chứng minh tiếp">Thử thay TaskManager trong kind với MinIO và kiểm tra trùng ở MongoDB.</td></tr>
     </tbody>
@@ -207,7 +207,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
     <thead><tr><th>Vai trò của ca</th><th>Thời điểm công bố UTC</th><th>Kết quả Python hoặc mục đích</th></tr></thead>
     <tbody>
       <tr><th>GVT-BTC<br>Hồi quy</th><td data-label="Thời điểm công bố UTC">17/09/2020 · 17:59</td><td data-label="Kết quả Python hoặc mục đích">11.340 giao dịch, 1.962 feature, 4 cảnh báo. Binance phát hiện sau 60 giây. Gộp nhãn 17:59 và 18:00 để thử hồi quy.</td></tr>
-      <tr><th>GTO-BTC<br>Bỏ sót</th><td data-label="Thời điểm công bố UTC">03/11/2020 · 16:00</td><td data-label="Kết quả Python hoặc mục đích">2.712 giao dịch, 662 feature, 0 cảnh báo. Giá tăng 5,41% và tỷ lệ mua 73,77% ở phút công bố, dưới ngưỡng 15% và 75%.</td></tr>
+      <tr><th>GTO-BTC<br>Mốc A-10</th><td data-label="Thời điểm công bố UTC">03/11/2020 · 16:00</td><td data-label="Kết quả Python hoặc mục đích">2.712 giao dịch, 662 feature, 0 cảnh báo. Giá tăng 5,41% và tỷ lệ mua 73,77%, dưới ngưỡng 15% và 75%. <a href="#evaluation">E bắt được ca này.</a></td></tr>
       <tr><th>DNT-BTC<br>Dự phòng</th><td data-label="Thời điểm công bố UTC">27/02/2020 · 16:00</td><td data-label="Kết quả Python hoặc mục đích">Thay GTO nếu thiếu dữ liệu. Giữ ngoài tập chỉnh ngưỡng nếu chọn làm ca đánh giá độc lập.</td></tr>
     </tbody>
   </table>
@@ -298,23 +298,28 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
 </section>
 <section id="evaluation" aria-labelledby="d7">
   <div class="kicker"><b>06 / 11</b> Ngày 7 · DET-01, DET-05, DET-07 · R3 → R5</div>
-  <h2 id="d7">Tổng hợp kết quả R3 và chuẩn bị demo</h2>
-  <p class="lede">Ngày 7 kết thúc bằng bộ kết quả có thể chuyển cho R5. Với mỗi ca, ghi nguồn, ngày đối chứng, phiên bản rule, cảnh báo và kết quả ghép nhãn. Tách dữ liệu giả lập khỏi dữ liệu lịch sử thật.</p>
-  <table class="third">
-    <thead><tr><th>Phép đo</th><th>Cách tính hoặc điều kiện</th><th>Tiêu chí và bằng chứng</th></tr></thead>
+  <h2 id="d7">Chỉ phương án E phát hiện cả GVT và GTO</h2>
+  <p class="lede">Thử 5 ngưỡng pump × 3 ngưỡng dump trên 14.052 giao dịch và 2.624 feature của DET-01. Ở phút công bố, GTO tăng 5,41% với 73,77% mua chủ động. Cả hai điều kiện đều thấp hơn mốc A. Giữ z ≥ 5 và ít nhất 20 lệnh ở mọi lượt.</p>
+  <table>
+    <thead><tr><th>Phương án</th><th>Giá tăng / mua tối thiểu</th><th>Recall</th><th>Precision</th><th>Số dump ở −5% / −10% / −15%</th></tr></thead>
     <tbody>
-      <tr><th>Chạy thử DET-01</th><td data-label="Cách tính hoặc điều kiện">Ít nhất một <code>PUMP_SUSPECTED</code> có đầu cửa sổ trong ±30 phút quanh nhãn.</td><td data-label="Tiêu chí và bằng chứng">Ghi mã case, thời gian và các lý do. Giữ ca GVT làm phép kiểm tra hồi quy.</td></tr>
-      <tr><th>Recall</th><td data-label="Cách tính hoặc điều kiện">Số sự kiện ghép được chia số sự kiện hợp lệ. So đầu cửa sổ từ −10 đến +30 phút quanh nhãn, cùng cặp và sàn hoặc ALL.</td><td data-label="Tiêu chí và bằng chứng">Mục tiêu ≥ 60%. Mỗi vụ chỉ tính một lần. Báo cả tử số và mẫu số. Một ca tự chọn chưa chứng minh khả năng tổng quát.</td></tr>
-      <tr><th>Precision</th><td data-label="Cách tính hoặc điều kiện">Số cảnh báo pump ghép đúng chia tổng số cảnh báo pump. Dump không được tính là phát hiện.</td><td data-label="Tiêu chí và bằng chứng">Khi thử GVT, chỉ chấm Binance để tránh đếm trùng ALL. Giữ bản thô, ghi cỡ mẫu nếu báo precision@k. R5 duyệt cách chấm chung.</td></tr>
-      <tr><th>Độ trễ phát hiện</th><td data-label="Cách tính hoặc điều kiện">Cuối cửa sổ khớp sớm nhất trừ giờ công bố. Chặn dưới ở 0 theo hàm R5.</td><td data-label="Tiêu chí và bằng chứng">Trung vị ≤ 3 phút. Nếu không có vụ khớp, ghi thiếu kết quả và số vụ bị bỏ sót.</td></tr>
-      <tr><th>Cảnh báo sai</th><td data-label="Cách tính hoặc điều kiện">Đếm pump sai trên ngày đối chứng. Báo số ngày thực quan sát và số cặp. Tách khỏi chỉ số tính trên toàn bộ ngày replay.</td><td data-label="Tiêu chí và bằng chứng">≤ 5 cảnh báo sai/ngày/10 symbol. Khi chưa đủ độ phủ, chỉ ghi số thực đo và đánh dấu chưa kiểm chứng mục tiêu.</td></tr>
-      <tr><th>Độ trễ live</th><td data-label="Cách tính hoặc điều kiện"><code>detected_at_ts_us</code> trừ <code>window_end_ts_us</code>, chia 1.000.000 để ra giây.</td><td data-label="Tiêu chí và bằng chứng">Chờ ING-06. Mục tiêu p95 &lt; 10 giây và không có backpressure kéo dài. Ghi cỡ mẫu và cấu hình.</td></tr>
+      <tr><th>A · gốc</th><td data-label="Giá tăng / mua">15% / 75%</td><td data-label="Recall">1/2</td><td data-label="Precision">1/1</td><td data-label="Dump ở −5% / −10% / −15%">1 / 1 / 1</td></tr>
+      <tr><th>B · từ A</th><td data-label="Giá tăng / mua">10% / 75%</td><td data-label="Recall">1/2</td><td data-label="Precision">1/1</td><td data-label="Dump ở −5% / −10% / −15%">1 / 1 / 1</td></tr>
+      <tr><th>C · từ A</th><td data-label="Giá tăng / mua">5% / 75%</td><td data-label="Recall">1/2</td><td data-label="Precision">1/1</td><td data-label="Dump ở −5% / −10% / −15%">1 / 1 / 1</td></tr>
+      <tr><th>D · từ A</th><td data-label="Giá tăng / mua">15% / 70%</td><td data-label="Recall">1/2</td><td data-label="Precision">1/1</td><td data-label="Dump ở −5% / −10% / −15%">1 / 1 / 1</td></tr>
+      <tr><th>E · từ C</th><td data-label="Giá tăng / mua"><strong>5% / 70%</strong></td><td data-label="Recall"><strong>2/2</strong></td><td data-label="Precision">2/2</td><td data-label="Dump ở −5% / −10% / −15%"><strong>2</strong> / 1 / 1</td></tr>
     </tbody>
   </table>
-  <h3>Lập bảng ngưỡng thử, giữ nguyên cấu hình chung</h3>
-  <p>Ghi kết quả gốc của <code>pump-v1</code> với z-score ≥ 5, giá tăng ≥ 15%, tỷ lệ mua chủ động ≥ 0,75 và ≥ 20 lệnh. <code>dump-v1</code> yêu cầu case mở và giá thay đổi ≤ −10%. Chỉ thử đổi một tham số mỗi lần trên tập hiệu chỉnh, lưu lý do và chênh lệch. Khóa phiên bản trước khi chạy tập giữ lại.</p>
-  <div class="note"><strong>R3 tự bàn giao được.</strong> Lưu dữ liệu mẫu, kết quả mong đợi và danh sách phép thử còn thiếu. Nếu đã replay qua Kafka, kèm <code>replay_run_id</code>, offset, biểu đồ, cặp cảnh báo pump/dump, <code>case_id</code> và kết quả chấm sơ bộ. Nếu chỉ thử ngoại tuyến, ghi rõ phạm vi.</div>
-  <div class="note coord"><strong>Bàn giao cho R5.</strong> Kèm số cảnh báo trên Kafka và trong <code>alerts_replay</code> theo từng lượt nếu có sink. Ghi riêng kết quả thử REST live. Chỉ xác nhận dashboard replay sau khi đạt các tiêu chí ở <a href="#test-r5">phần 08</a>.</div>
+  <p>GVT giảm 16,36% sau 1 phút, cả ba mức đều phát dump. GTO giảm 5,13% sau 17 phút. Chỉ E-5 phát dump cùng <code>case_id</code> với pump GTO. Chưa có nhãn độc lập cho pha giảm.</p>
+  <div class="note"><strong>Đề xuất thử tiếp E-10.</strong> Giữ dump ở −10% và so với A-10 trên các vụ chưa dùng để chỉnh ngưỡng. Cấu hình chung vẫn là A-10. <a href="report/DET-05.vi.md">Báo cáo</a> · <a href="report/DET-05.results.json">15 tổ hợp</a> · <a href="report/DET-05.flink.json">6 lượt Kafka/Flink</a>.</div>
+  <h3>Đọc kết quả và kiểm chứng tiếp</h3>
+  <ul>
+    <li><strong>Ghép nhãn.</strong> Chỉ chấm pump Binance, bỏ bản ALL. Đếm vụ đúng cho recall và cảnh báo đúng cho precision. So đầu cửa sổ từ −10 đến +30 phút quanh nhãn. Gộp hai thông báo GVT thành một vụ. DET-01 dùng riêng khoảng ±30 phút để thử hồi quy.</li>
+    <li><strong>Độ trễ.</strong> Trung vị 60 giây từ nhãn đến cuối cửa sổ khớp sớm nhất, chặn dưới ở 0. Cần đo lại mục tiêu ≤ 3 phút và recall ≥ 60% trên tập độc lập.</li>
+    <li><strong>Ngày đối chứng.</strong> Không có pump trong hai ngày, mỗi ngày một cặp. Chưa đủ để xác nhận ≤ 5 cảnh báo sai/ngày/10 cặp.</li>
+    <li><strong>Live.</strong> Chờ ING-06 để đo p95 từ cuối cửa sổ đến lúc phát hiện, mục tiêu &lt; 10 giây và không có backpressure kéo dài.</li>
+  </ul>
+  <div class="note coord"><strong>Bàn giao cho R5.</strong> A-10, E-10 và E-5 đều khớp Python khi chạy qua Kafka/Flink. Đối chiếu số cảnh báo với <code>alerts_replay</code> theo mã lượt khi có sink. Kiểm tra REST live và dashboard theo <a href="#test-r5">phần 08</a>.</div>
   <footer class="foot"><span>Định nghĩa · <a href="../../ml/src/cg_ml/evaluation/metrics.py">evaluate</a> · <a href="src/detector/rules.py">rule hiện tại</a> · <a href="../../team/03-realtime-detection.md">R3 §5, §9</a></span><a href="#dashboard-r5">Dashboard R5 →</a></footer>
 </section>
 <section id="dashboard-r5" aria-labelledby="dashboard-title">
@@ -402,7 +407,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
 <section id="ban-giao" aria-labelledby="d8">
   <div class="kicker"><b>11 / 11</b> Kết thúc đợt triển khai · R3</div>
   <h2 id="d8">Tách PR tự kiểm thử khỏi nghiệm thu chung</h2>
-  <p class="lede">Bốn PR đề xuất dưới đây có thể chuẩn bị trước khi R2 bàn giao. Ghi rõ phần đã kiểm tra, phần còn chờ và liên kết tới bằng chứng. Xác nhận nhánh đích của PR #2 để tránh lặp thay đổi.</p>
+  <p class="lede">Năm PR dưới đây có thể chuẩn bị trước khi R2 bàn giao. Ghi rõ phần đã kiểm tra, phần còn chờ và liên kết tới bằng chứng. Xác nhận nhánh đích của PR #2 để tránh lặp thay đổi.</p>
   <table class="third">
     <thead><tr><th>PR dự kiến</th><th>Tệp R3 cần xem hoặc bổ sung</th><th>Bằng chứng để review</th></tr></thead>
     <tbody>
@@ -410,6 +415,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
       <tr><th>B · DET-02<br>So khớp</th><td data-label="Tệp R3 cần xem hoặc bổ sung"><code>parity.py</code>, <code>test_parity.py</code>, <code>test_batch_parity.py</code>.</td><td data-label="Bằng chứng để review">Đã so Spark và Flink trên cùng đầu vào. Giữ mở khác biệt Silver, baseline và thứ tự khi hòa trước khi chỉnh ngưỡng.</td></tr>
       <tr><th>C · DET-08<br>Dòng tiền</th><td data-label="Tệp R3 cần xem hoặc bổ sung"><a href="#onchain">Các mô-đun phần 04</a>, <code>case_stream.py</code> và test trạng thái. Chưa nối nguồn ETH vào <code>job.py</code>.</td><td data-label="Bằng chứng để review"><a href="report/DET-08.vi.md">Mô phỏng Python và Flink</a>, mẫu bị loại, thu hồi lặp và chế độ tắt. Đối chiếu dữ liệu thật sau ING-10/11.</td></tr>
       <tr><th>D · DET-06/07<br>Phục hồi</th><td data-label="Tệp R3 cần xem hoặc bổ sung"><a href="#kind">Test tích hợp</a>, chọn Redis theo chế độ, kiểm tra ID và <a href="README.md">hướng dẫn chạy</a>.</td><td data-label="Bằng chứng để review"><a href="report/DET-06-07.vi.md">Kết quả local</a> gồm biên 30–31 phút, hai lượt replay, live giả lập và phục hồi. Còn thử trên kind với R1.</td></tr>
+      <tr><th>E · DET-05<br>Ngưỡng</th><td data-label="Tệp R3 cần xem hoặc bổ sung"><a href="demo/thresholds.yaml">Ngưỡng thử</a> và <a href="src/detector/rule_calibration.py">mã so sánh</a>.</td><td data-label="Bằng chứng để review"><a href="#evaluation">15 tổ hợp và 6 lượt Flink</a>. Giữ A-10, kiểm tra E-10 trên tập độc lập.</td></tr>
     </tbody>
   </table>
   <div class="note warn"><strong>Chốt riêng từng mốc.</strong> Đánh dấu các lần thử với R5 ở <a href="#test-r5">phần 08</a> và các đầu ra từ R2 ở <a href="#r2">phần 10</a>. R3 chỉ bàn giao bằng chứng và đề xuất. R5 phụ trách thay đổi trong <code>serving/</code>.</div>

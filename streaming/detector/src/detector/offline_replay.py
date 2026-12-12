@@ -6,15 +6,15 @@ from dataclasses import replace
 
 from cryptoguard_common.contracts import validate
 from cryptoguard_common.timeutil import US_PER_SECOND, floor_to_window, now_us
-from detector.baseline import BaselineSettings, RedisBaselineReader, score_feature
+from detector.baseline import BaselineSettings, RedisBaselineReader, ScoredFeature, score_feature
 from detector.cases import advance_case, build_alert
 from detector.features import feature_key, features_for_window
 from detector.historical_data import MINUTE_US
 from detector.window_data import TradeWindow
 
 
-def replay_records(data: dict, detector: dict, run_id: str) -> dict:
-    """Use one event per call. Never reuse EMA, cases or snapshots across runs."""
+def replay_features(data: dict, detector: dict, run_id: str) -> list[ScoredFeature]:
+    """Compute causal features once per history, independently of the trial rules."""
     settings = BaselineSettings(**detector.get("baseline", {}))
     snapshots = {key: json.dumps(value) for key, value in data["snapshots"].items()}
     reader = RedisBaselineReader(snapshots.get, settings, redis_errors=())
@@ -29,8 +29,7 @@ def replay_records(data: dict, detector: dict, run_id: str) -> dict:
         start = floor_to_window(row["event_ts_us"], 60)
         windows[start, row["symbol"]].append(row)
 
-    ema, cases = {}, {}
-    records = {"features": [], "alerts": []}
+    ema, features = {}, []
     for (start, symbol), trades in sorted(windows.items()):
         window = TradeWindow(symbol, run_id, start, start + MINUTE_US, tuple(trades), (), ())
         for feature in features_for_window(window, computed_at_ts_us=now_us()):
@@ -41,23 +40,37 @@ def replay_records(data: dict, detector: dict, run_id: str) -> dict:
             if scored.baseline_source == "redis":
                 scored = replace(scored, baseline_source="snapshot")
             validate(scored.feature, "symbol_features_1m.v1")
-            # Diagnostics belong to the local wrapper, never the Kafka contract.
-            records["features"].append(
-                {
-                    "record": scored.feature,
-                    "baseline_source": scored.baseline_source,
-                    "lookup": scored.redis_status,
-                }
-            )
-            cases[key], hit = advance_case(
-                cases.get(key),
-                scored,
-                detector["pump_rule"],
-                detector["dump_rule"],
-                gap_us=detector["case_merge_minutes"] * 60 * US_PER_SECOND,
-            )
-            if hit:
-                alert = build_alert(hit, scored.feature, cases[key].case.case_id)
-                validate(alert, "alert.v1")
-                records["alerts"].append({"record": alert})
-    return records
+            features.append(scored)
+    return features
+
+
+def replay_alerts(features: list[ScoredFeature], detector: dict) -> list[dict]:
+    """Start fresh cases for every trial, even when the scored windows are reused."""
+    cases, alerts = {}, []
+    for scored in features:
+        key = feature_key(scored.feature)
+        cases[key], hit = advance_case(
+            cases.get(key),
+            scored,
+            detector["pump_rule"],
+            detector["dump_rule"],
+            gap_us=detector["case_merge_minutes"] * 60 * US_PER_SECOND,
+        )
+        if hit:
+            alert = build_alert(hit, scored.feature, cases[key].case.case_id)
+            validate(alert, "alert.v1")
+            alerts.append(alert)
+    return alerts
+
+
+def replay_records(data: dict, detector: dict, run_id: str) -> dict:
+    """Use one event per call. Never reuse EMA, cases or snapshots across runs."""
+    features = replay_features(data, detector, run_id)
+    # Diagnostics belong to the local wrapper, never the Kafka contract.
+    return {
+        "features": [
+            {"record": f.feature, "baseline_source": f.baseline_source, "lookup": f.redis_status}
+            for f in features
+        ],
+        "alerts": [{"record": alert} for alert in replay_alerts(features, detector)],
+    }
