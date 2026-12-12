@@ -22,3 +22,7 @@ class BinanceCollector(BaseCollector):
 
     def native_symbol_of(self, msg: dict) -> str | None:
         return msg.get("data", {}).get("s")
+
+    def sequence_id_of(self, msg: dict) -> int | None:
+        tid = msg.get("data", {}).get("t")
+        return int(tid) if isinstance(tid, int) or (isinstance(tid, str) and tid.isdigit()) else None

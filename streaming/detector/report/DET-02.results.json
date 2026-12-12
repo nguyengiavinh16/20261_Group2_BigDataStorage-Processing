@@ -1,0 +1,284 @@
+{
+  "r4_commit": "58935fae93bd3ba440434cd10f9cf6539046529a",
+  "profile": "local",
+  "absolute_tolerance_exclusive": 1e-9,
+  "runs": [
+    {
+      "symbol": "GVT-BTC",
+      "baseline": "DET-01",
+      "run_id": "det01-gvt-btc-6522393df086",
+      "windows": 1962,
+      "revisions": 0,
+      "missing_in_flink": [],
+      "extra_in_flink": [],
+      "duplicate_gold_keys": [],
+      "field_errors": {},
+      "first_errors": {},
+      "max_abs_error": {
+        "volume_base": 0,
+        "volume_usd": 0,
+        "open": 0,
+        "high": 0,
+        "low": 0,
+        "close": 0,
+        "vwap": 0,
+        "price_change_pct": 0,
+        "taker_buy_ratio": 0,
+        "baseline_volume_usd": 0,
+        "volume_z": 0
+      },
+      "raw_match": true,
+      "full_match": true,
+      "offsets": [
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 0,
+          "start": 2,
+          "end_exclusive": 4
+        },
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 1,
+          "start": 2,
+          "end_exclusive": 4
+        },
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 2,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 0,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 1,
+          "start": 11340,
+          "end_exclusive": 22680
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 2,
+          "start": 5424,
+          "end_exclusive": 5424
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 0,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 1,
+          "start": 1324,
+          "end_exclusive": 1324
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 2,
+          "start": 1962,
+          "end_exclusive": 3924
+        }
+      ]
+    },
+    {
+      "symbol": "GTO-BTC",
+      "baseline": "DET-01",
+      "run_id": "det01-gto-btc-4d546b1f2208",
+      "windows": 662,
+      "revisions": 0,
+      "missing_in_flink": [],
+      "extra_in_flink": [],
+      "duplicate_gold_keys": [],
+      "field_errors": {
+        "baseline_volume_usd": 68,
+        "volume_z": 68
+      },
+      "first_errors": {
+        "baseline_volume_usd": {
+          "key": [
+            "GTO-BTC",
+            "ALL",
+            60,
+            1604278920000000
+          ],
+          "partition": 1,
+          "offset": 1344,
+          "flink": 139.39618458048102,
+          "gold": null
+        },
+        "volume_z": {
+          "key": [
+            "GTO-BTC",
+            "ALL",
+            60,
+            1604278920000000
+          ],
+          "partition": 1,
+          "offset": 1344,
+          "flink": -0.5929723078666918,
+          "gold": null
+        }
+      },
+      "max_abs_error": {
+        "volume_base": 0,
+        "volume_usd": 0,
+        "open": 0,
+        "high": 0,
+        "low": 0,
+        "close": 0,
+        "vwap": 0,
+        "price_change_pct": 0,
+        "taker_buy_ratio": 0,
+        "baseline_volume_usd": 0,
+        "volume_z": 0
+      },
+      "raw_match": true,
+      "full_match": false,
+      "offsets": [
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 0,
+          "start": 4,
+          "end_exclusive": 4
+        },
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 1,
+          "start": 4,
+          "end_exclusive": 4
+        },
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 2,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 0,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 1,
+          "start": 22680,
+          "end_exclusive": 22680
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 2,
+          "start": 5424,
+          "end_exclusive": 8136
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 0,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 1,
+          "start": 1324,
+          "end_exclusive": 1986
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 2,
+          "start": 3924,
+          "end_exclusive": 3924
+        }
+      ]
+    },
+    {
+      "symbol": "GTO-BTC",
+      "baseline": "controlled_prior_day_00_utc_fill",
+      "run_id": "det01-gto-btc-f41149134603",
+      "windows": 662,
+      "revisions": 0,
+      "missing_in_flink": [],
+      "extra_in_flink": [],
+      "duplicate_gold_keys": [],
+      "field_errors": {},
+      "first_errors": {},
+      "max_abs_error": {
+        "volume_base": 0,
+        "volume_usd": 0,
+        "open": 0,
+        "high": 0,
+        "low": 0,
+        "close": 0,
+        "vwap": 0,
+        "price_change_pct": 0,
+        "taker_buy_ratio": 0,
+        "baseline_volume_usd": 0,
+        "volume_z": 0
+      },
+      "raw_match": true,
+      "full_match": true,
+      "offsets": [
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 0,
+          "start": 4,
+          "end_exclusive": 4
+        },
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 1,
+          "start": 4,
+          "end_exclusive": 4
+        },
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 2,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 0,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 1,
+          "start": 22680,
+          "end_exclusive": 22680
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 2,
+          "start": 8136,
+          "end_exclusive": 10848
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 0,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 1,
+          "start": 1986,
+          "end_exclusive": 2648
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 2,
+          "start": 3924,
+          "end_exclusive": 3924
+        }
+      ]
+    }
+  ]
+}

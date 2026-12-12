@@ -1,196 +1,215 @@
-"""Baseline volume statistics (Redis 7-day lookup + online EWMA fallback) for detector."""
-
-from __future__ import annotations
+"""Redis volume baselines and causal EMA fallback for detector features."""
 
 import json
 import math
-import time
-from abc import ABC, abstractmethod
-from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Any
+from collections import OrderedDict
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+from datetime import date, datetime
+from time import monotonic
+from typing import TYPE_CHECKING
 
-from cryptoguard_common.config import load_config
 from cryptoguard_common.features import volume_zscore
-from cryptoguard_common.log import get_logger
+from cryptoguard_common.timeutil import US_PER_SECOND, UTC
 
-log = get_logger("detector.baseline")
-
-
-def hour_of_day_utc(ts_us: int) -> int:
-    return datetime.fromtimestamp(ts_us / 1_000_000.0, tz=timezone.utc).hour
-
-
-def hour_of_week_utc(ts_us: int) -> int:
-    dt = datetime.fromtimestamp(ts_us / 1_000_000.0, tz=timezone.utc)
-    return dt.weekday() * 24 + dt.hour
+if TYPE_CHECKING:
+    from detector.onchain import InflowSignal
 
 
 @dataclass(frozen=True)
-class BaselineStats:
-    mean_usd: float
-    std_usd: float
-    n: int
-    source: str  # "redis" | "online" | "cold_start"
+class BaselineSettings:
+    max_age_days: int = 3
+    min_windows: int = 2
+    cache_seconds: int = 60
+    cache_max_entries: int = 512
+    socket_timeout_seconds: float = 0.25
+    ema_alpha: float = 0.2
+    ema_min_windows: int = 5
+
+    def __post_init__(self):
+        for name in (
+            "max_age_days",
+            "min_windows",
+            "cache_seconds",
+            "cache_max_entries",
+            "ema_min_windows",
+        ):
+            value = getattr(self, name)
+            if type(value) is not int or value < 1:
+                raise ValueError(f"detector.baseline.{name} must be a positive integer")
+        if not _finite_number(self.socket_timeout_seconds) or self.socket_timeout_seconds <= 0:
+            raise ValueError("detector.baseline.socket_timeout_seconds must be positive and finite")
+        if not _finite_number(self.ema_alpha) or not 0 < self.ema_alpha < 1:
+            raise ValueError("detector.baseline.ema_alpha must be between 0 and 1")
 
 
-class BaselineProvider(ABC):
-    @abstractmethod
-    def get_baseline(
-        self, exchange: str, symbol: str, window_start_ts_us: int, window_seconds: int = 60
-    ) -> BaselineStats | None:
-        ...
+@dataclass(frozen=True)
+class RedisBaseline:
+    mean: float
+    std: float
+    n_windows: int
+    as_of_date: date
 
-    def observe(
-        self, exchange: str, symbol: str, window_seconds: int, volume_usd: float
-    ) -> None:
-        return None
 
-    def evaluate_and_update(self, features: dict[str, Any]) -> BaselineStats:
-        vol = features.get("volume_usd")
-        stats = self.get_baseline(
-            exchange=features["exchange"],
-            symbol=features["symbol"],
-            window_start_ts_us=features["window_start_ts_us"],
-            window_seconds=features.get("window_seconds", 60),
+@dataclass(frozen=True)
+class BaselineLookup:
+    snapshot: RedisBaseline | None
+    status: str
+
+
+@dataclass(frozen=True)
+class EmaStats:
+    mean: float
+    std: float
+    n_windows: int
+
+
+@dataclass(frozen=True)
+class EmaWindow:
+    start_ts_us: int
+    history: EmaStats | None
+    sample: float | None
+
+
+@dataclass(frozen=True)
+class ScoredFeature:
+    feature: dict
+    baseline_source: str | None
+    redis_status: str
+    inflow: "InflowSignal | None" = None
+
+
+def _finite_number(value) -> bool:
+    if type(value) not in (int, float):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def parse_baseline(payload: bytes | str) -> RedisBaseline:
+    data = json.loads(payload)
+    if not isinstance(data, dict):
+        raise ValueError("Redis baseline must be a JSON object")
+    mean = data.get("mean_volume_usd")
+    std = data.get("std_volume_usd")
+    windows = data.get("n_windows")
+    if not _finite_number(mean) or mean <= 0 or not _finite_number(std) or std < 0:
+        raise ValueError(
+            "Redis baseline requires a positive mean and non-negative standard deviation"
         )
-        if stats is None or vol is None:
-            features["baseline_volume_usd"] = None if stats is None else round(stats.mean_usd, 4)
-            features["volume_z"] = None
-            result = BaselineStats(0.0, 0.0, 0, "cold_start") if stats is None else stats
-        else:
-            z = volume_zscore(float(vol), stats.mean_usd, stats.std_usd)
-            features["baseline_volume_usd"] = round(stats.mean_usd, 4)
-            features["volume_z"] = round(z, 4) if z is not None else None
-            result = stats
-
-        if vol is not None and float(vol) > 0.0:
-            self.observe(
-                features["exchange"],
-                features["symbol"],
-                features.get("window_seconds", 60),
-                float(vol),
-            )
-        return result
+    if type(windows) is not int or windows < 0:
+        raise ValueError("Redis baseline requires a non-negative integer n_windows")
+    return RedisBaseline(float(mean), float(std), windows, date.fromisoformat(data["as_of_date"]))
 
 
-class RedisBaseline(BaselineProvider):
-    """Read `baseline:<symbol>:<exchange>:<hour>` (or `<hour_of_week>`) from Redis with TTL cache."""
-
-    def __init__(self, redis_client: Any | None = None, cache_ttl_s: float = 300.0) -> None:
-        self._client = redis_client
-        self._cache_ttl_s = cache_ttl_s
-        self._cache: dict[str, tuple[float, BaselineStats | None]] = {}
-
-    def _get_client(self) -> Any | None:
-        if self._client is not None:
-            return self._client
-        try:
-            import redis  # type: ignore[import-untyped]
-
-            url = load_config().get("redis", {}).get("url", "redis://localhost:30379/0")
-            self._client = redis.Redis.from_url(url, decode_responses=True, socket_timeout=1.5)
-        except Exception:  # noqa: BLE001
-            self._client = None
-        return self._client
-
-    def get_baseline(
-        self, exchange: str, symbol: str, window_start_ts_us: int, window_seconds: int = 60
-    ) -> BaselineStats | None:
-        hod = hour_of_day_utc(window_start_ts_us)
-        how = hour_of_week_utc(window_start_ts_us)
-        keys = [
-            f"baseline:{symbol}:{exchange}:{hod}",
-            f"baseline:{exchange}:{symbol}:{how}",
-        ]
-        now = time.monotonic()
-        for key in keys:
-            cached = self._cache.get(key)
-            if cached and cached[0] > now:
-                if cached[1] is not None:
-                    return cached[1]
-                continue
-            client = self._get_client()
-            if client is None:
-                return None
-            try:
-                raw = client.get(key)
-                if raw:
-                    data = json.loads(raw)
-                    stats = BaselineStats(
-                        mean_usd=float(data["mean_usd"]),
-                        std_usd=float(data["std_usd"]),
-                        n=int(data.get("n", 1)),
-                        source="redis",
-                    )
-                    self._cache[key] = (now + self._cache_ttl_s, stats)
-                    return stats
-                self._cache[key] = (now + 30.0, None)
-            except Exception:  # noqa: BLE001
-                return None
-        return None
-
-
-class OnlineBaseline(BaselineProvider):
-    """Streaming EWMA baseline fallback when Redis baseline is missing."""
-
-    def __init__(self, alpha: float = 0.2, min_windows: int = 5) -> None:
-        self.alpha = float(alpha)
-        self.min_windows = max(1, int(min_windows))
-        self._state: dict[tuple[str, str, int], list[float]] = {}  # [n, mean, var]
-
-    def get_baseline(
-        self, exchange: str, symbol: str, window_start_ts_us: int, window_seconds: int = 60
-    ) -> BaselineStats | None:
-        entry = self._state.get((exchange, symbol, window_seconds))
-        if not entry or entry[0] < self.min_windows:
-            return None
-        return BaselineStats(
-            mean_usd=entry[1],
-            std_usd=math.sqrt(max(0.0, entry[2])),
-            n=int(entry[0]),
-            source="online",
-        )
-
-    def observe(self, exchange: str, symbol: str, window_seconds: int, volume_usd: float) -> None:
-        key = (exchange, symbol, window_seconds)
-        entry = self._state.get(key)
-        if entry is None:
-            self._state[key] = [1.0, volume_usd, 0.0]
-            return
-        n, mean, var = entry
-        if n < self.min_windows:
-            n_new = n + 1.0
-            delta = volume_usd - mean
-            mean_new = mean + delta / n_new
-            var_new = ((n - 1.0) * var + delta * (volume_usd - mean_new)) / max(1.0, n_new - 1.0)
-            self._state[key] = [n_new, mean_new, max(0.0, var_new)]
-        else:
-            diff = volume_usd - mean
-            incr = self.alpha * diff
-            mean_new = mean + incr
-            var_new = (1.0 - self.alpha) * (var + diff * incr)
-            self._state[key] = [n + 1.0, mean_new, max(0.0, var_new)]
-
-
-class CombinedBaselineProvider(BaselineProvider):
-    """Prefer Redis 7-day baseline; fall back to online EWMA on cold start or outage."""
+class RedisBaselineReader:
+    """Bound Redis lookups per worker and validate freshness against event time."""
 
     def __init__(
         self,
-        redis_baseline: RedisBaseline | None = None,
-        online_baseline: OnlineBaseline | None = None,
-    ) -> None:
-        self.redis = redis_baseline or RedisBaseline()
-        self.online = online_baseline or OnlineBaseline()
+        get: Callable[[str], bytes | str | None],
+        settings: BaselineSettings,
+        *,
+        redis_errors: tuple[type[Exception], ...],
+        clock: Callable[[], float] = monotonic,
+    ):
+        self.get = get
+        self.settings = settings
+        self.redis_errors = redis_errors
+        self.clock = clock
+        self.cache: OrderedDict[tuple[str | None, str], tuple[float, BaselineLookup]] = (
+            OrderedDict()
+        )
 
-    def get_baseline(
-        self, exchange: str, symbol: str, window_start_ts_us: int, window_seconds: int = 60
-    ) -> BaselineStats | None:
-        stats = self.redis.get_baseline(exchange, symbol, window_start_ts_us, window_seconds)
-        if stats is not None:
-            return stats
-        return self.online.get_baseline(exchange, symbol, window_start_ts_us, window_seconds)
+    def lookup(self, feature: dict) -> BaselineLookup:
+        dt = datetime.fromtimestamp(feature["window_start_ts_us"] // US_PER_SECOND, tz=UTC)
+        key = f"baseline:{feature['symbol']}:{feature['exchange']}:{dt.hour}"
+        run_id = feature.get("replay_run_id")
+        cache_key = run_id, key
+        now = self.clock()
+        cached = self.cache.pop(cache_key, None)
+        if cached is not None and cached[0] > now:
+            self.cache[cache_key] = cached
+            lookup = cached[1]
+        else:
+            try:
+                payload = self.get(key)
+            except self.redis_errors:
+                return BaselineLookup(None, "redis_error")
 
-    def observe(self, exchange: str, symbol: str, window_seconds: int, volume_usd: float) -> None:
-        self.online.observe(exchange, symbol, window_seconds, volume_usd)
+            lookup = BaselineLookup(None, "missing")
+            if payload is not None:
+                try:
+                    lookup = BaselineLookup(parse_baseline(payload), "hit")
+                except (KeyError, TypeError, ValueError, RecursionError):
+                    lookup = BaselineLookup(None, "invalid")
+            self.cache[cache_key] = (now + self.settings.cache_seconds, lookup)
+            if len(self.cache) > self.settings.cache_max_entries:
+                self.cache.popitem(last=False)
+
+        snapshot = lookup.snapshot
+        if snapshot is None:
+            return lookup
+        age = (dt.date() - snapshot.as_of_date).days
+        if age < 0 or (run_id is not None and age == 0):
+            return BaselineLookup(None, "future")
+        if age > self.settings.max_age_days:
+            return BaselineLookup(None, "stale")
+        if snapshot.n_windows < self.settings.min_windows:
+            return BaselineLookup(None, "insufficient_samples")
+        return lookup
+
+
+def _include_sample(stats: EmaStats | None, sample: float | None, alpha: float) -> EmaStats | None:
+    if sample is None:
+        return stats
+    if stats is None:
+        return EmaStats(sample, 0.0, 1)
+    delta = sample - stats.mean
+    std = math.hypot(math.sqrt(1 - alpha) * stats.std, math.sqrt(alpha * (1 - alpha)) * delta)
+    return EmaStats(stats.mean + alpha * delta, std, stats.n_windows + 1)
+
+
+def score_feature(
+    feature: dict,
+    lookup: BaselineLookup,
+    state: EmaWindow | None,
+    settings: BaselineSettings,
+) -> tuple[ScoredFeature, EmaWindow]:
+    """Score from prior windows. A revision replaces the latest sample without double counting."""
+    start = feature["window_start_ts_us"]
+    volume = feature.get("volume_usd")
+    sample = float(volume) if _finite_number(volume) and volume >= 0 else None
+    if state is None:
+        history = None
+        next_state = EmaWindow(start, history, sample)
+    elif start > state.start_ts_us:
+        history = _include_sample(state.history, state.sample, settings.ema_alpha)
+        next_state = EmaWindow(start, history, sample)
+    elif start == state.start_ts_us:
+        history = state.history
+        next_state = replace(state, sample=sample)
+    else:
+        # A revision of an older window must not use newer samples or advance the EMA.
+        history = None
+        next_state = state
+
+    snapshot = lookup.snapshot
+    if snapshot is not None:
+        mean, std, source = snapshot.mean, snapshot.std, "redis"
+    elif history is not None and history.n_windows >= settings.ema_min_windows and history.mean > 0:
+        mean, std, source = history.mean, history.std, "ema"
+    else:
+        mean, std, source = None, None, None
+
+    try:
+        score = volume_zscore(sample, mean, std)
+    except ZeroDivisionError:
+        score = None
+    output = feature | {
+        "baseline_volume_usd": mean,
+        "volume_z": score if _finite_number(score) else None,
+    }
+    return ScoredFeature(output, source, lookup.status), next_state

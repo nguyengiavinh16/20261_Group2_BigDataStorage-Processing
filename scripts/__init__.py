@@ -1,1 +1,0 @@
-"""CryptoGuard operational scripts."""

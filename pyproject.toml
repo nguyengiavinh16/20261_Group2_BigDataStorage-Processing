@@ -24,8 +24,11 @@ testpaths = [
   "batch/tests",
   "ml/tests",
   "serving/tests",
+  "tests",
 ]
 pythonpath = [
+  ".",
+  "libs/common/src",
   "ingest/src",
   "streaming/normalizer/src",
   "streaming/detector/src",

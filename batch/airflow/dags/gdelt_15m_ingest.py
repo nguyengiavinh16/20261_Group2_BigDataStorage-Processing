@@ -1,56 +1,44 @@
-"""Airflow DAG: 15-minute GDELT 2.0 news ingestion to Bronze & Redis."""
+"""Every 15 minutes: ingest GDELT 2.0 GKG feed to Bronze for NO_NEWS reason enrichment (BAT-12)."""
 
 from __future__ import annotations
 
 from datetime import datetime, timedelta
 
 try:
-    from airflow import DAG  # type: ignore[import-not-found]
-    from airflow.operators.bash import BashOperator  # type: ignore[import-not-found]
+    from airflow.decorators import dag, task
+
+    _HAS_AIRFLOW = True
 except ImportError:  # pragma: no cover
-    _ACTIVE_DAG: "DAG | None" = None
+    _HAS_AIRFLOW = False
 
-    class BashOperator:  # type: ignore[no-redef]
-        def __init__(self, task_id: str, bash_command: str, dag=None, **kwargs):
-            self.task_id = task_id
-            self.bash_command = bash_command
-            target_dag = dag or _ACTIVE_DAG
-            if target_dag is not None:
-                target_dag.tasks[task_id] = self
+    def task(fn):
+        return fn
 
-    class DAG:  # type: ignore[no-redef]
-        def __init__(self, dag_id: str, **kwargs):
-            self.dag_id = dag_id
-            self.kwargs = kwargs
-            self.tasks: dict[str, BashOperator] = {}
-
-        def __enter__(self):
-            global _ACTIVE_DAG
-            _ACTIVE_DAG = self
-            return self
-
-        def __exit__(self, *args):
-            global _ACTIVE_DAG
-            _ACTIVE_DAG = None
-            return False
+    def dag(**_kwargs):
+        def _wrap(fn):
+            return fn
+        return _wrap
 
 
-with DAG(
-    dag_id="cryptoguard_gdelt_15m_ingest",
-    default_args={
-        "owner": "cryptoguard-batch",
-        "depends_on_past": False,
-        "retries": 1,
-        "retry_delay": timedelta(minutes=2),
-    },
-    description="15m GDELT GKG fetch and Redis news:gdelt:<ASSET> update",
+from cg_batch.ingest.gdelt import ingest_gdelt_latest
+
+
+@dag(
+    dag_id="gdelt_15m_ingest",
     schedule="*/15 * * * *",
-    start_date=datetime(2026, 1, 1),
+    start_date=datetime(2026, 11, 1),
     catchup=False,
     max_active_runs=1,
-    tags=["cryptoguard", "gdelt", "news"],
-) as dag:
-    t_gdelt = BashOperator(
-        task_id="ingest_gdelt_news",
-        bash_command="python -m cg_batch.ingest.gdelt",
-    )
+    default_args={"retries": 2, "retry_delay": timedelta(minutes=2)},
+    tags=["cryptoguard", "bronze", "gdelt", "R4"],
+)
+def gdelt_15m_ingest():
+    @task
+    def fetch_gdelt(ds: str | None = None) -> dict:
+        return ingest_gdelt_latest(date_override=ds)
+
+    fetch_gdelt()
+
+
+if _HAS_AIRFLOW:
+    gdelt_15m_ingest()

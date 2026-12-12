@@ -1,206 +1,193 @@
-"""PyFlink job: canonical.trades.v1 → features.symbol_1m.v1 + alerts.v1 + dlq.detector.v1 (DET-04)."""
-
-from __future__ import annotations
+"""Read trades and publish detector features, alerts and live DLQ records."""
 
 import argparse
 import json
-from typing import Any
+import os
 
 from cryptoguard_common.config import load_config
-from cryptoguard_common.contracts import replay_topic, topic as check_topic
-from cryptoguard_common.log import get_logger
-from cryptoguard_common.metrics import start_metrics_server
-from cryptoguard_common.timeutil import now_us
-from detector.engine import DetectorEngine
+from detector.baseline import BaselineSettings, ScoredFeature
+from detector.outputs import attach_kafka_outputs, kafka_outputs
+from detector.source import MODES, baseline_redis_url, kafka_source_options, kafka_trade_source
+
+DEFAULT_DEDUP_TTL_SECONDS = 600
+DEFAULT_WATERMARK_IDLE_TIMEOUT_SECONDS = 10
 
 
-def build_dlq_from_error(
-    raw_json: str,
-    *,
-    error_type: str,
-    message: str,
-    source_topic: str,
-) -> dict[str, Any]:
-    return {
-        "schema_version": "1.0",
-        "error_type": error_type,
-        "error_message": message[:2000],
-        "source_topic": source_topic,
-        "source_partition": None,
-        "source_offset": None,
-        "source_key": None,
-        "raw_value": raw_json[:65536],
-        "detected_at_ts_us": now_us(),
-        "detected_by": "detector.flink",
-    }
-
-
-def build_and_execute_flink_job(
-    *,
-    mode: str = "live",
-    from_beginning: bool = False,
-    parallelism: int | None = None,
-    metrics_port: int = 9100,
-) -> None:
-    log = get_logger("detector.flink")
-    cfg = load_config()
-    start_metrics_server(metrics_port)
-
-    prefix = cfg["replay"]["topic_prefix"]
-    in_topic = replay_topic("canonical.trades.v1", prefix) if mode == "replay" else "canonical.trades.v1"
-    feat_topic = (
-        replay_topic("features.symbol_1m.v1", prefix)
-        if mode == "replay"
-        else "features.symbol_1m.v1"
-    )
-    alert_topic = replay_topic("alerts.v1", prefix) if mode == "replay" else "alerts.v1"
-    dlq_topic = "dlq.detector.v1"
-    for t in (in_topic, feat_topic, alert_topic, dlq_topic):
-        check_topic(t)
-
-    bootstrap = cfg["kafka"]["bootstrap_servers"]
-    watermark_seconds = int(cfg.get("detector", {}).get("watermark_seconds", 5))
-    checkpoint_ms = int(cfg.get("flink", {}).get("checkpoint_interval_ms", 30_000))
-
-    from pyflink.common import Duration, SimpleStringSchema, Types, WatermarkStrategy
-    from pyflink.common.watermark_strategy import TimestampAssigner
-    from pyflink.datastream import KeyedProcessFunction, OutputTag, RuntimeContext, StreamExecutionEnvironment
-    from pyflink.datastream.connectors.kafka import KafkaOffsetsInitializer, KafkaSource
-    from pyflink.table import DataTypes, Schema, StreamTableEnvironment
-
-    env = StreamExecutionEnvironment.get_execution_environment()
-    if parallelism is not None and parallelism > 0:
-        env.set_parallelism(parallelism)
-    env.enable_checkpointing(checkpoint_ms)
-
-    offsets = (
-        KafkaOffsetsInitializer.earliest() if from_beginning else KafkaOffsetsInitializer.latest()
-    )
-    kafka_source = (
-        KafkaSource.builder()
-        .set_bootstrap_servers(bootstrap)
-        .set_topics(in_topic)
-        .set_group_id(f"cg-detector-{mode}")
-        .set_starting_offsets(offsets)
-        .set_value_only_deserializer(SimpleStringSchema())
-        .build()
+def _accepted_preview(record) -> str:
+    return json.dumps(
+        {
+            "topic": record.source.source_topic,
+            "partition": record.source.source_partition,
+            "offset": record.source.source_offset,
+            "replay_run_id": record.trade.get("replay_run_id"),
+            "status": "accepted",
+        }
     )
 
-    alert_tag = OutputTag("alerts-out", Types.STRING())
-    dlq_tag = OutputTag("dlq-out", Types.STRING())
 
-    class TradeTsAssigner(TimestampAssigner):
-        def extract_timestamp(self, value: str, record_timestamp: int) -> int:
-            try:
-                return int(json.loads(value)["event_ts_us"]) // 1_000
-            except Exception:  # noqa: BLE001
-                return record_timestamp
-
-    class DetectorKeyedProcess(KeyedProcessFunction):
-        def __init__(self) -> None:
-            self._engine: DetectorEngine | None = None
-
-        def open(self, runtime_context: RuntimeContext) -> None:
-            self._engine = DetectorEngine(cfg=cfg, use_external_services=(mode == "live"))
-
-        def process_element(self, value: str, ctx: KeyedProcessFunction.Context):  # type: ignore[override]
-            assert self._engine is not None
-            try:
-                trade = json.loads(value)
-                outputs = self._engine.process_trade(trade)
-            except Exception as exc:  # noqa: BLE001
-                dlq = build_dlq_from_error(
-                    value, error_type="SCHEMA_VIOLATION", message=str(exc), source_topic=in_topic
-                )
-                yield dlq_tag, json.dumps(dlq, separators=(",", ":"))
-                return
-
-            for kind, payload in outputs:
-                encoded = json.dumps(payload, separators=(",", ":"))
-                if kind == "features":
-                    yield encoded
-                elif kind == "alert":
-                    yield alert_tag, encoded
-                elif kind == "late":
-                    dlq = build_dlq_from_error(
-                        encoded, error_type="LATE_EVENT", message="late trade", source_topic=in_topic
-                    )
-                    yield dlq_tag, json.dumps(dlq, separators=(",", ":"))
-
-    raw_stream = env.from_source(
-        kafka_source,
-        WatermarkStrategy.for_bounded_out_of_orderness(Duration.of_seconds(watermark_seconds))
-        .with_timestamp_assigner(TradeTsAssigner()),
-        "kafka-canonical-trades",
+def _rejected_preview(record: dict) -> str:
+    return json.dumps(
+        {
+            "topic": record["source_topic"],
+            "partition": record["source_partition"],
+            "offset": record["source_offset"],
+            "status": "rejected",
+            "error_type": record["error_type"],
+        }
     )
 
-    # Key by canonical symbol so CrossVenueRule observes all exchanges for the same coin in one slot.
-    features_stream = (
-        raw_stream.key_by(lambda s: json.loads(s).get("symbol", "UNKNOWN"), key_type=Types.STRING())
-        .process(DetectorKeyedProcess(), output_type=Types.STRING())
-        .name("detector-engine")
-    )
-    alerts_stream = features_stream.get_side_output(alert_tag)
-    dlq_stream = features_stream.get_side_output(dlq_tag)
 
-    feat_rows = features_stream.map(
-        lambda s: (json.loads(s)["symbol"], s),
-        output_type=Types.ROW_NAMED(["msg_key", "msg_val"], [Types.STRING(), Types.STRING()]),
-    )
-    alert_rows = alerts_stream.map(
-        lambda s: (json.loads(s)["case_id"], s),
-        output_type=Types.ROW_NAMED(["msg_key", "msg_val"], [Types.STRING(), Types.STRING()]),
-    )
-    dlq_rows = dlq_stream.map(
-        lambda s: (json.loads(s)["source_topic"], s),
-        output_type=Types.ROW_NAMED(["msg_key", "msg_val"], [Types.STRING(), Types.STRING()]),
+def _window_preview(window) -> str:
+    return json.dumps(
+        {
+            "status": "window",
+            "symbol": window.symbol,
+            "replay_run_id": window.replay_run_id,
+            "window_start_ts_us": window.window_start_ts_us,
+            "window_end_ts_us": window.window_end_ts_us,
+            "trade_count": len(window.trades),
+            "is_complete": window.is_complete,
+            "late_exchanges": window.late_exchanges,
+        }
     )
 
-    t_env = StreamTableEnvironment.create(env)
-    for tbl, topic_name in (
-        ("features_sink", feat_topic),
-        ("alerts_sink", alert_topic),
-        ("dlq_sink", dlq_topic),
-    ):
-        t_env.execute_sql(
-            f"""
-            CREATE TEMPORARY TABLE {tbl} (
-                msg_key STRING,
-                msg_val STRING
-            ) WITH (
-                'connector' = 'kafka',
-                'topic' = '{topic_name}',
-                'properties.bootstrap.servers' = '{bootstrap}',
-                'key.format' = 'raw',
-                'key.fields' = 'msg_key',
-                'value.format' = 'raw',
-                'value.fields-include' = 'EXCEPT_KEY'
-            )
-            """
+
+def _feature_preview(scored: ScoredFeature) -> str:
+    return json.dumps(
+        {
+            "status": "feature",
+            "feature": scored.feature,
+            "baseline_source": scored.baseline_source,
+            "redis_status": scored.redis_status,
+        }
+    )
+
+
+def _alert_preview(alert: dict) -> str:
+    return json.dumps({"status": "alert", "alert": alert})
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Run the CryptoGuard detector")
+    parser.add_argument("--mode", choices=MODES, default="live")
+    parser.add_argument(
+        "--preview", action="store_true", help="Print pipeline output without writing to Kafka"
+    )
+    parser.add_argument(
+        "--replay-run-id", default=os.getenv("CG_REPLAY_RUN_ID"), help="Process one replay run"
+    )
+    args = parser.parse_args(argv)
+    config = load_config()
+    try:
+        options = kafka_source_options(config, args.mode)
+        if args.preview:
+            options["properties.commit.offsets.on.checkpoint"] = "false"
+        else:
+            outputs = kafka_outputs(config, args.mode)
+            checkpoint_interval = config["flink"]["checkpoint_interval_seconds"]
+            if type(checkpoint_interval) is not int or checkpoint_interval <= 0:
+                raise ValueError("flink.checkpoint_interval_seconds must be a positive integer")
+        detector = config["detector"]
+        replay_run_id = args.replay_run_id
+        if replay_run_id is not None:
+            if args.mode != "replay":
+                raise ValueError("--replay-run-id requires --mode replay")
+            if not replay_run_id.strip() or len(replay_run_id) > 64:
+                raise ValueError("--replay-run-id must contain 1 to 64 characters")
+        ttl_seconds = detector.get("dedup_ttl_seconds", DEFAULT_DEDUP_TTL_SECONDS)
+        if type(ttl_seconds) is not int or ttl_seconds <= 0:
+            raise ValueError("detector.dedup_ttl_seconds must be a positive integer")
+        watermark_seconds = detector["watermark_seconds"]
+        allowed_lateness_seconds = detector["allowed_lateness_seconds"]
+        idle_timeout_seconds = detector.get(
+            "watermark_idle_timeout_seconds", DEFAULT_WATERMARK_IDLE_TIMEOUT_SECONDS
         )
+        if type(idle_timeout_seconds) is not int or idle_timeout_seconds <= 0:
+            raise ValueError("detector.watermark_idle_timeout_seconds must be a positive integer")
+        for name in ("watermark_seconds", "allowed_lateness_seconds"):
+            if type(detector[name]) is not int or detector[name] < 0:
+                raise ValueError(f"detector.{name} must be a non-negative integer")
+        baseline = BaselineSettings(**detector.get("baseline", {}))
+        pump_rule, dump_rule = detector["pump_rule"], detector["dump_rule"]
+        case_merge_minutes = detector["case_merge_minutes"]
+        if type(case_merge_minutes) is not int or case_merge_minutes < 0:
+            raise ValueError("detector.case_merge_minutes must be a non-negative integer")
+        redis_url = baseline_redis_url(config, args.mode)
+        metrics_port = detector.get("metrics_port")
+        if metrics_port is not None and (
+            type(metrics_port) is not int or not 1 <= metrics_port < 65535
+        ):
+            raise ValueError("detector.metrics_port must be an integer between 1 and 65534")
+    except (KeyError, TypeError, ValueError) as exc:
+        parser.error(str(exc))
 
-    stmt_set = t_env.create_statement_set()
-    schema = Schema.new_builder().column("msg_key", DataTypes.STRING()).column("msg_val", DataTypes.STRING()).build()
-    stmt_set.add_insert("features_sink", t_env.from_data_stream(feat_rows, schema))
-    stmt_set.add_insert("alerts_sink", t_env.from_data_stream(alert_rows, schema))
-    stmt_set.add_insert("dlq_sink", t_env.from_data_stream(dlq_rows, schema))
-    log.info("submitting detector Flink job mode=%s bootstrap=%s", mode, bootstrap)
-    stmt_set.execute().wait()
+    from pyflink.common import Configuration, Types
+    from pyflink.datastream import StreamExecutionEnvironment
+    from pyflink.table import StreamTableEnvironment
 
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description="CryptoGuard PyFlink Detector (DET-04)")
-    parser.add_argument("--mode", choices=["live", "replay"], default="live")
-    parser.add_argument("--from-beginning", action="store_true")
-    parser.add_argument("--parallelism", type=int, default=None)
-    parser.add_argument("--metrics-port", type=int, default=9100)
-    args = parser.parse_args()
-    build_and_execute_flink_job(
-        mode=args.mode,
-        from_beginning=args.from_beginning,
-        parallelism=args.parallelism,
-        metrics_port=args.metrics_port,
+    from detector.baseline_stream import enrich_features
+    from detector.case_stream import case_alerts
+    from detector.input_stream import prepare_trades
+    from detector.windows import (
+        WINDOW_SECONDS,
+        BuildWindowFeatures,
+        assign_trade_watermarks,
+        window_trades,
     )
+
+    flink_config = Configuration()
+    if metrics_port is not None:
+        reporter = "metrics.reporter.prom"
+        flink_config.set_string(
+            f"{reporter}.factory.class",
+            "org.apache.flink.metrics.prometheus.PrometheusReporterFactory",
+        )
+        flink_config.set_string(f"{reporter}.port", f"{metrics_port}-{metrics_port + 1}")
+        flink_config.set_boolean(f"{reporter}.filterLabelValueCharacters", False)
+    env = StreamExecutionEnvironment.get_execution_environment(flink_config)
+    env.set_parallelism(config["flink"]["parallelism"])
+    if not args.preview:
+        env.enable_checkpointing(checkpoint_interval * 1000)
+    jars = [uri.strip() for uri in os.getenv("CG_FLINK_JARS", "").split(";") if uri.strip()]
+    if jars:
+        env.add_jars(*jars)
+
+    table_env = StreamTableEnvironment.create(env)
+    records = kafka_trade_source(table_env, options)
+    trades, dlq = prepare_trades(records, args.mode, ttl_seconds, replay_run_id=replay_run_id)
+    timestamped = assign_trade_watermarks(trades, watermark_seconds, idle_timeout_seconds)
+    windows, late_dlq = window_trades(timestamped, allowed_lateness_seconds)
+    errors = dlq.union(late_dlq)
+    # Keep metric increments in record processing, outside the Python window timer.
+    features = (
+        windows.flat_map(BuildWindowFeatures()).name("Build window features").disable_chaining()
+    )
+    scored = enrich_features(features, redis_url, baseline)
+    alerts = case_alerts(
+        scored,
+        pump_rule,
+        dump_rule,
+        case_merge_minutes=case_merge_minutes,
+        window_seconds=WINDOW_SECONDS,
+        allowed_lateness_seconds=allowed_lateness_seconds,
+    )
+    if args.preview:
+        trades.map(_accepted_preview, output_type=Types.STRING()).union(
+            errors.map(_rejected_preview, output_type=Types.STRING()),
+            windows.map(_window_preview, output_type=Types.STRING()),
+            scored.map(_feature_preview, output_type=Types.STRING()),
+            alerts.map(_alert_preview, output_type=Types.STRING()),
+        ).print()
+    else:
+        if args.mode == "replay":
+            errors.map(_rejected_preview, output_type=Types.STRING()).print().set_parallelism(1)
+        attach_kafka_outputs(
+            table_env,
+            {"features": scored.map(lambda row: row.feature), "alerts": alerts, "dlq": errors},
+            outputs,
+            config["kafka"],
+        )
+    env.execute(f"cg-detector-{args.mode}")
 
 
 if __name__ == "__main__":

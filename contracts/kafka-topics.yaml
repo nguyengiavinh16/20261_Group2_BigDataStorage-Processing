@@ -48,6 +48,13 @@ topics:
     phase: P3
     producer: ingest/collectors (R2)
     consumers: [streaming/normalizer (R2), ingest/archiver (R2)]
+  - name: raw.depth.binance.v1
+    key: native_symbol
+    schema: raw_envelope.v1.schema.json
+    retention_hours: 72
+    phase: P4
+    producer: ingest/collectors (R2)
+    consumers: [ingest/archiver (R2)]
 
   # ---------------- canonical (normalizer → detector, archive) ----------------
   - name: canonical.trades.v1

@@ -1,10 +1,8 @@
-"""Monotonic trade_id gap detection for data quality monitoring (O7)."""
-
-from __future__ import annotations
+"""Trade sequence gap tracker per (exchange, native_symbol) for Data Quality O7."""
 
 
 class TradeGapTracker:
-    """Track highest seen numeric trade_id per (exchange, native_symbol) and return missing count."""
+    """Tracks monotonic numeric `trade_id` values and reports missing sequence gaps."""
 
     def __init__(self) -> None:
         self._last_id: dict[tuple[str, str], int] = {}
@@ -19,6 +17,7 @@ class TradeGapTracker:
         return int(s) if s.isdigit() else None
 
     def observe(self, exchange: str, native_symbol: str, trade_id: str | int) -> int:
+        """Record `trade_id` and return gap count (>0 if jumped ahead; 0 if contiguous or late)."""
         tid = self._to_numeric_id(trade_id)
         if tid is None:
             return 0

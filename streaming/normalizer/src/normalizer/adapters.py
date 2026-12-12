@@ -5,6 +5,7 @@ with a DLQ error_type when the message cannot be normalized. Side semantics MUST
 docs (ING-01) and covered by tests using real captured samples.
 """
 
+import math
 from collections.abc import Callable
 
 from cryptoguard_common.reference import USD_QUOTES, symbol_map
@@ -33,12 +34,14 @@ def _trade(
         raise AdapterError(
             "UNKNOWN_SYMBOL", f"{exchange} native symbol {native_symbol} not in symbol_map"
         )
+    if isinstance(price, bool) or isinstance(qty, bool):
+        raise AdapterError("INVALID_VALUE", f"price/qty cannot be boolean: {price!r}/{qty!r}")
     try:
         price_f, qty_f = float(price), float(qty)
     except (TypeError, ValueError) as exc:
         raise AdapterError("INVALID_VALUE", f"price/qty not numeric: {price!r}/{qty!r}") from exc
-    if price_f <= 0 or qty_f <= 0:
-        raise AdapterError("INVALID_VALUE", f"non-positive price/qty: {price_f}/{qty_f}")
+    if not (math.isfinite(price_f) and math.isfinite(qty_f)) or price_f <= 0 or qty_f <= 0:
+        raise AdapterError("INVALID_VALUE", f"non-positive or non-finite price/qty: {price_f}/{qty_f}")
     quote_qty = price_f * qty_f
     return {
         "schema_version": "1.0",

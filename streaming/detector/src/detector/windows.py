@@ -1,185 +1,124 @@
-"""Event-time tumbling windows producing SymbolFeatures1m + micro-structure metrics."""
+"""Flink event-time windows for validated detector trades."""
 
-from __future__ import annotations
+from pyflink.common import Duration, Time, Types
+from pyflink.common.watermark_strategy import TimestampAssigner, WatermarkStrategy
+from pyflink.datastream import OutputTag
+from pyflink.datastream.functions import FlatMapFunction, MapFunction, ProcessWindowFunction
+from pyflink.datastream.state import MapStateDescriptor
+from pyflink.datastream.window import EventTimeTrigger, TumblingEventTimeWindows
 
-import math
-from collections import Counter
-from dataclasses import dataclass, field
-from typing import Any
-
-from cryptoguard_common.features import window_features
+from cryptoguard_common.log import get_logger
 from cryptoguard_common.timeutil import floor_to_window, now_us
+from detector.features import features_for_window
+from detector.metrics import US_PER_MILLISECOND, log_rejection
+from detector.validation import TradeInputError, ValidatedTrade, input_dlq_record
+from detector.window_data import TradeWindow
 
-_MAX_MICRO_SAMPLES = 4096
-
-
-@dataclass
-class WindowMicroStats:
-    qty_entropy: float = 0.0
-    buy_sell_alternation: float = 0.0
-    interval_cv: float = 1.0
-
-
-@dataclass
-class _WindowBucket:
-    symbol: str
-    exchange: str
-    window_seconds: int
-    window_start_ts_us: int
-    replay_run_id: str | None = None
-    trades: list[dict[str, Any]] = field(default_factory=list)
-    is_complete: bool = True
+WINDOW_SECONDS = 60
+LATE_TRADES = OutputTag("detector-late-trades")
+LATE_EXCHANGES = MapStateDescriptor("late-exchanges", Types.STRING(), Types.BOOLEAN())
+COUNTED_EXCHANGES = MapStateDescriptor("counted-exchanges", Types.STRING(), Types.BOOLEAN())
 
 
-def compute_micro_stats(trades: list[dict[str, Any]]) -> WindowMicroStats:
-    """Compute qty Shannon entropy, buy/sell alternation, and inter-arrival CV for wash trading."""
-    if not trades:
-        return WindowMicroStats()
-    ordered = sorted(trades, key=lambda t: (t["event_ts_us"], str(t["trade_id"])))
-    sample = ordered[:_MAX_MICRO_SAMPLES]
-
-    buckets = Counter(f"{float(t['qty']):.4g}" for t in sample)
-    total = len(sample)
-    entropy = 0.0
-    for cnt in buckets.values():
-        p = cnt / total
-        if p > 0:
-            entropy -= p * math.log2(p)
-
-    sides = [t["taker_side"] for t in sample if t.get("taker_side") in ("buy", "sell")]
-    if len(sides) >= 2:
-        flips = sum(1 for i in range(1, len(sides)) if sides[i] != sides[i - 1])
-        alternation = flips / (len(sides) - 1)
-    else:
-        alternation = 0.0
-
-    ts_list = [int(t["event_ts_us"]) for t in sample]
-    if len(ts_list) >= 3:
-        deltas = [ts_list[i] - ts_list[i - 1] for i in range(1, len(ts_list))]
-        mean_dt = sum(deltas) / len(deltas)
-        if mean_dt > 0:
-            var = sum((d - mean_dt) ** 2 for d in deltas) / len(deltas)
-            interval_cv = math.sqrt(var) / mean_dt
-        else:
-            interval_cv = 0.0
-    else:
-        interval_cv = 1.0
-
-    return WindowMicroStats(
-        qty_entropy=round(entropy, 6),
-        buy_sell_alternation=round(alternation, 6),
-        interval_cv=round(interval_cv, 6),
-    )
+class TradeTimestamp(TimestampAssigner):
+    def extract_timestamp(self, record: ValidatedTrade, record_timestamp: int) -> int:
+        return int(record.trade["event_ts_us"]) // US_PER_MILLISECOND
 
 
-class TumblingWindowAggregator:
-    """Event-time tumbling window aggregator with watermark and late-event detection."""
+def _window_key(record: ValidatedTrade) -> tuple[str, str]:
+    return record.trade.get("replay_run_id") or "", record.trade["symbol"]
 
-    def __init__(
-        self,
-        window_sizes_s: tuple[int, ...] | list[int] = (60, 300),
-        watermark_seconds: int = 5,
-    ) -> None:
-        self.window_sizes_s = tuple(sorted({int(w) for w in window_sizes_s}))
-        self.watermark_us = int(watermark_seconds) * 1_000_000
-        self._buckets: dict[tuple[str, str, int, int], _WindowBucket] = {}
-        self._max_event_ts_us: dict[tuple[str, str], int] = {}
-        self._watermark_ts_us: dict[tuple[str, str], int] = {}
 
-    def active_keys(self) -> list[tuple[str, str]]:
-        return sorted({(b.exchange, b.symbol) for b in self._buckets.values()})
+class TrackLateExchanges(EventTimeTrigger):
+    def on_element(self, element, timestamp, window, ctx):
+        if ctx.get_current_watermark() >= window.max_timestamp():
+            ctx.get_partitioned_state(LATE_EXCHANGES).put(element.trade["exchange"], True)
+        return super().on_element(element, timestamp, window, ctx)
 
-    def add_trade(
-        self, trade: dict[str, Any]
-    ) -> tuple[list[tuple[dict[str, Any], WindowMicroStats]], bool]:
-        exchange = trade["exchange"]
-        symbol = trade["symbol"]
-        ts_us = int(trade["event_ts_us"])
-        key_pair = (exchange, symbol)
+    def clear(self, window, ctx):
+        ctx.get_partitioned_state(LATE_EXCHANGES).clear()
+        super().clear(window, ctx)
 
-        wm = self._watermark_ts_us.get(key_pair)
-        is_late = wm is not None and ts_us < wm
-        if is_late:
-            # Mark any open bucket covering this late timestamp as incomplete, and signal late
-            for w_sec in self.window_sizes_s:
-                w_start = floor_to_window(ts_us, w_sec)
-                b = self._buckets.get((exchange, symbol, w_sec, w_start))
-                if b is not None:
-                    b.is_complete = False
-            return [], True
 
-        prev_max = self._max_event_ts_us.get(key_pair, ts_us)
-        new_max = max(prev_max, ts_us)
-        self._max_event_ts_us[key_pair] = new_max
-        new_wm = new_max - self.watermark_us
-        self._watermark_ts_us[key_pair] = max(wm or new_wm, new_wm)
+class CollectTrades(ProcessWindowFunction):
+    def process(self, key, context, elements):
+        run_id, symbol = key
+        window = context.window()
+        window_state = context.window_state()
+        late = window_state.get_map_state(LATE_EXCHANGES)
+        counted = window_state.get_map_state(COUNTED_EXCHANGES)
+        trades = tuple(element.trade for element in elements)
+        exchanges = {"ALL", *(trade["exchange"] for trade in trades)}
+        new_exchanges = tuple(
+            sorted(exchange for exchange in exchanges if not counted.contains(exchange))
+        )
+        for exchange in new_exchanges:
+            counted.put(exchange, True)
+        # M05 can derive both venue features and ALL from this one raw trade set.
+        yield TradeWindow(
+            symbol=symbol,
+            replay_run_id=run_id or None,
+            window_start_ts_us=window.start * US_PER_MILLISECOND,
+            window_end_ts_us=window.end * US_PER_MILLISECOND,
+            trades=trades,
+            late_exchanges=tuple(sorted(late.keys())),
+            new_exchanges=new_exchanges,
+        )
 
-        for w_sec in self.window_sizes_s:
-            w_start = floor_to_window(ts_us, w_sec)
-            b_key = (exchange, symbol, w_sec, w_start)
-            bucket = self._buckets.get(b_key)
-            if bucket is None:
-                bucket = _WindowBucket(
-                    symbol=symbol,
-                    exchange=exchange,
-                    window_seconds=w_sec,
-                    window_start_ts_us=w_start,
-                    replay_run_id=trade.get("replay_run_id"),
+    def clear(self, context):
+        context.window_state().get_map_state(COUNTED_EXCHANGES).clear()
+
+
+class BuildWindowFeatures(FlatMapFunction):
+    """Report window counts while processing records emitted by Flink timers."""
+
+    def open(self, runtime_context):
+        self.metrics = runtime_context.get_metrics_group()
+        self.counters = {}
+
+    def flat_map(self, window: TradeWindow):
+        for exchange in window.new_exchanges:
+            if exchange not in self.counters:
+                self.counters[exchange] = self.metrics.add_group("exchange", exchange).counter(
+                    "cg_detector_windows_total"
                 )
-                self._buckets[b_key] = bucket
-            bucket.trades.append(trade)
+            self.counters[exchange].inc()
+        yield from features_for_window(window, computed_at_ts_us=now_us())
 
-        closed = self._close_ready(self._watermark_ts_us[key_pair], exchange=exchange, symbol=symbol)
-        return closed, False
 
-    def _close_ready(
-        self, watermark_us: int, *, exchange: str | None = None, symbol: str | None = None
-    ) -> list[tuple[dict[str, Any], WindowMicroStats]]:
-        ready_keys: list[tuple[str, str, int, int]] = []
-        for b_key, bucket in self._buckets.items():
-            if exchange and bucket.exchange != exchange:
-                continue
-            if symbol and bucket.symbol != symbol:
-                continue
-            w_end = bucket.window_start_ts_us + bucket.window_seconds * 1_000_000
-            if watermark_us >= w_end:
-                ready_keys.append(b_key)
+class ReportLateTrade(MapFunction):
+    def open(self, runtime_context):
+        self.late = runtime_context.get_metrics_group().counter("cg_detector_late_events_total")
+        self.logger = get_logger(__name__)
 
-        ready_keys.sort(key=lambda k: (k[3], k[2], k[0], k[1]))
-        out: list[tuple[dict[str, Any], WindowMicroStats]] = []
-        computed_ts = now_us()
-        for b_key in ready_keys:
-            bucket = self._buckets.pop(b_key)
-            feats = window_features(
-                bucket.trades,
-                symbol=bucket.symbol,
-                exchange=bucket.exchange,
-                window_seconds=bucket.window_seconds,
-                window_start_ts_us=bucket.window_start_ts_us,
-                computed_at_ts_us=computed_ts,
-                is_complete=bucket.is_complete,
-                replay_run_id=bucket.replay_run_id,
-            )
-            if feats is not None:
-                out.append((feats, compute_micro_stats(bucket.trades)))
-        return out
+    def map(self, record):
+        self.late.inc()
+        start_us = floor_to_window(record.trade["event_ts_us"], WINDOW_SECONDS)
+        error = TradeInputError("LATE_EVENT", f"Trade arrived after expiry of window {start_us}")
+        dlq = input_dlq_record(record.source, error, step="event_time")
+        log_rejection(self.logger, dlq, record.trade.get("replay_run_id"))
+        return dlq
 
-    def flush_all(self) -> list[tuple[dict[str, Any], WindowMicroStats]]:
-        keys = sorted(self._buckets.keys(), key=lambda k: (k[3], k[2], k[0], k[1]))
-        out: list[tuple[dict[str, Any], WindowMicroStats]] = []
-        computed_ts = now_us()
-        for b_key in keys:
-            bucket = self._buckets.pop(b_key)
-            feats = window_features(
-                bucket.trades,
-                symbol=bucket.symbol,
-                exchange=bucket.exchange,
-                window_seconds=bucket.window_seconds,
-                window_start_ts_us=bucket.window_start_ts_us,
-                computed_at_ts_us=computed_ts,
-                is_complete=bucket.is_complete,
-                replay_run_id=bucket.replay_run_id,
-            )
-            if feats is not None:
-                out.append((feats, compute_micro_stats(bucket.trades)))
-        return out
+
+def assign_trade_watermarks(trades, watermark_seconds: int, idle_timeout_seconds: int):
+    strategy = (
+        WatermarkStrategy.for_bounded_out_of_orderness(Duration.of_seconds(watermark_seconds))
+        .with_idleness(Duration.of_seconds(idle_timeout_seconds))
+        .with_timestamp_assigner(TradeTimestamp())
+    )
+    return trades.assign_timestamps_and_watermarks(strategy)
+
+
+def window_trades(timestamped_trades, allowed_lateness_seconds: int):
+    """Return window snapshots and one DLQ record per expired trade."""
+    windows = (
+        timestamped_trades.key_by(
+            _window_key, key_type=Types.TUPLE([Types.STRING(), Types.STRING()])
+        )
+        .window(TumblingEventTimeWindows.of(Time.seconds(WINDOW_SECONDS)))
+        .trigger(TrackLateExchanges())
+        .allowed_lateness(allowed_lateness_seconds * 1000)
+        .side_output_late_data(LATE_TRADES)
+        .process(CollectTrades())
+    )
+    return windows, windows.get_side_output(LATE_TRADES).map(ReportLateTrade())

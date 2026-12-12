@@ -1,6 +1,4 @@
-"""TTL-bounded deduplication set keyed by event_id."""
-
-from __future__ import annotations
+"""Bounded TTL deduplication set using microsecond timestamps."""
 
 from collections import OrderedDict
 
@@ -8,7 +6,7 @@ from cryptoguard_common.timeutil import now_us
 
 
 class TtlDedupSet:
-    """In-memory TTL + LRU-bounded deduplication set (default 10 minutes)."""
+    """Bounded TTL set for deduplicating `event_id` keys."""
 
     def __init__(self, ttl_us: int = 600_000_000, max_size: int = 500_000) -> None:
         if ttl_us <= 0:
@@ -34,16 +32,17 @@ class TtlDedupSet:
                 break
         return removed
 
-    def is_duplicate(self, event_id: str, current_us: int | None = None) -> bool:
+    def is_duplicate(self, key: str, current_us: int | None = None) -> bool:
+        """Return True if `key` is active; otherwise record it with refreshed TTL."""
         now = current_us if current_us is not None else now_us()
         self.evict_expired(now)
 
-        existing_expiry = self._store.get(event_id)
-        if existing_expiry is not None and existing_expiry > now:
+        existing = self._store.get(key)
+        if existing is not None and existing > now:
             return True
 
-        self._store[event_id] = now + self.ttl_us
-        self._store.move_to_end(event_id)
+        self._store[key] = now + self.ttl_us
+        self._store.move_to_end(key)
         while len(self._store) > self.max_size:
             self._store.popitem(last=False)
         return False

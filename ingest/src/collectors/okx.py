@@ -2,8 +2,7 @@
 
 Subscribe: {"op":"subscribe","args":[{"channel":"trades","instId":"BTC-USDT"}, ...]}
 Data:      {"arg":{"channel":"trades","instId":"BTC-USDT"},"data":[{...}, ...]}
-VERIFY (ING-01): OKX expects the client to send the text 'ping' if no message for < 30s; also check whether
-"trades" aggregates fills (vs "trades-all") and pick the channel that gives one record per trade.
+OKX expects the client to send the text 'ping' if no message for < 30s.
 """
 
 import asyncio
@@ -31,6 +30,13 @@ class OkxCollector(BaseCollector):
 
     def native_symbol_of(self, msg: dict) -> str | None:
         return msg.get("arg", {}).get("instId")
+
+    def sequence_id_of(self, msg: dict) -> int | None:
+        items = msg.get("data")
+        if not isinstance(items, list) or not items:
+            return None
+        tid = items[-1].get("tradeId")
+        return int(tid) if isinstance(tid, int) or (isinstance(tid, str) and tid.isdigit()) else None
 
     async def heartbeat(self, ws) -> None:
         while True:

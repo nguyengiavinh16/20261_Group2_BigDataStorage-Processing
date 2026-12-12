@@ -77,20 +77,6 @@ detector:
   dump_rule:                              # only evaluated while a pump case is open
     version: dump-v1
     price_change_pct_max: -10.0
-  wash_trading_rule:
-    version: wash-v1
-    volume_z_min: 5.0
-    max_abs_price_change_pct: 0.5
-    max_qty_entropy: 1.5
-    max_interval_cv: 0.5
-    min_trades: 10
-  cross_venue_rule:
-    version: cross-venue-v1
-    price_divergence_pct_pts: 10.0
-  spoofing_rule:
-    version: spoof-v1
-    wall_usd_threshold: 50000.0
-    max_lifetime_seconds: 10
 
 replay:
   speed: 50.0                             # 1.0 = real time

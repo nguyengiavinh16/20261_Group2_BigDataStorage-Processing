@@ -87,6 +87,23 @@ spec:
 apiVersion: kafka.strimzi.io/v1beta2
 kind: KafkaTopic
 metadata:
+  name: raw.depth.binance.v1
+  namespace: cg-kafka
+  labels:
+    strimzi.io/cluster: cg-kafka
+    app.kubernetes.io/part-of: cryptoguard
+spec:
+  topicName: raw.depth.binance.v1
+  partitions: 6
+  replicas: 3
+  config:
+    min.insync.replicas: 2
+    cleanup.policy: delete
+    retention.ms: 259200000
+---
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
   name: canonical.trades.v1
   namespace: cg-kafka
   labels:

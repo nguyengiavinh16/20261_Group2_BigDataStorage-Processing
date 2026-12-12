@@ -1,1 +1,13 @@
 chain,address,exchange,wallet_role,source,source_url,added_by,added_on
+eth,0x28c6c06298d514db089934071355e5743bf21d60,binance,hot,public_label_verify,https://etherscan.io/address/0x28c6c06298d514db089934071355e5743bf21d60,R4,2026-12-12
+eth,0x21a31ee1afc51d94c2efccaa2092ad1028285549,binance,hot,public_label_verify,https://etherscan.io/address/0x21a31ee1afc51d94c2efccaa2092ad1028285549,R4,2026-12-12
+eth,0xdfd5293d8e347dfe59e90efd55b2956a1343963d,binance,hot,public_label_verify,https://etherscan.io/address/0xdfd5293d8e347dfe59e90efd55b2956a1343963d,R4,2026-12-12
+eth,0x3f5ce5fbfe3e9af3971dd833d26ba9b5c936f0be,binance,hot,public_label_verify,https://etherscan.io/address/0x3f5ce5fbfe3e9af3971dd833d26ba9b5c936f0be,R4,2026-12-12
+eth,0xf977814e90da44bfa03b6295a0616a897441acec,binance,hot,public_label_verify,https://etherscan.io/address/0xf977814e90da44bfa03b6295a0616a897441acec,R4,2026-12-12
+eth,0x71660c4005ba85c37ccec55d0c4493e66fe775d3,coinbase,hot,public_label_verify,https://etherscan.io/address/0x71660c4005ba85c37ccec55d0c4493e66fe775d3,R4,2026-12-12
+eth,0x503828976d22510aad0201ac7ec88293211d23da,coinbase,hot,public_label_verify,https://etherscan.io/address/0x503828976d22510aad0201ac7ec88293211d23da,R4,2026-12-12
+eth,0xa9d1e08c7793af67e9d92fe308d5697fb81d3e43,coinbase,hot,public_label_verify,https://etherscan.io/address/0xa9d1e08c7793af67e9d92fe308d5697fb81d3e43,R4,2026-12-12
+eth,0x2910543af39aba0cd09dbb2d50200b3e800a63d2,kraken,hot,public_label_verify,https://etherscan.io/address/0x2910543af39aba0cd09dbb2d50200b3e800a63d2,R4,2026-12-12
+eth,0x267be1c1d684f78cb4f6a176c4911b741e4ffdc0,kraken,hot,public_label_verify,https://etherscan.io/address/0x267be1c1d684f78cb4f6a176c4911b741e4ffdc0,R4,2026-12-12
+eth,0x6cc5f688a315f3dc28a7781717a9a798a59fda7b,okx,hot,public_label_verify,https://etherscan.io/address/0x6cc5f688a315f3dc28a7781717a9a798a59fda7b,R4,2026-12-12
+eth,0x98ec059dc3adfbdd63429454aeb0c990fba4a128,okx,hot,public_label_verify,https://etherscan.io/address/0x98ec059dc3adfbdd63429454aeb0c990fba4a128,R4,2026-12-12

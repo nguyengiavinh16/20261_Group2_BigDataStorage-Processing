@@ -1,15 +1,52 @@
-"""Prometheus metrics for the real-time detector (O8)."""
+"""Detector latency buckets and structured diagnostic fields."""
 
-from __future__ import annotations
+import logging
 
-from cryptoguard_common.metrics import Counter, Histogram
+from cryptoguard_common.log import log_kv
+from cryptoguard_common.timeutil import US_PER_SECOND
 
-TRADES_TOTAL = Counter("cg_detector_trades_total", "Canonical trades processed by detector")
-LATE_EVENTS_TOTAL = Counter("cg_detector_late_events_total", "Late trades dropped after watermark")
-WINDOWS_TOTAL = Counter("cg_detector_windows_total", "Closed feature windows emitted", ["window"])
-ALERTS_TOTAL = Counter("cg_detector_alerts_total", "Alerts emitted by detector", ["type"])
-EVENT_TO_ALERT_MS = Histogram(
-    "cg_detector_latency_ms",
-    "Detector latency from window_end to detected_at (ms)",
-    buckets=(10.0, 50.0, 100.0, 250.0, 500.0, 1000.0, 2500.0, 5000.0, 15000.0, 60000.0),
-)
+US_PER_MILLISECOND = US_PER_SECOND // 1000
+LATENCY_BUCKETS_MS = (100, 250, 500, 1000, 2500, 5000, 7500, 10000, 15000, 30000, 60000, 120000)
+
+
+def live_alert_latency_ms(alert: dict) -> int | None:
+    if alert.get("replay_run_id") is not None:
+        return None
+    return (alert["detected_at_ts_us"] - alert["window_end_ts_us"]) // US_PER_MILLISECOND
+
+
+class LatencyHistogram:
+    """Cumulative Prometheus buckets backed by PyFlink counters."""
+
+    def __init__(self, group):
+        self.count = group.counter("cg_detector_latency_ms_count")
+        self.sum = group.counter("cg_detector_latency_ms_sum")
+        self.buckets = [
+            (upper, group.add_group("le", str(upper)).counter("cg_detector_latency_ms_bucket"))
+            for upper in LATENCY_BUCKETS_MS
+        ]
+        self.overflow = group.add_group("le", "+Inf").counter("cg_detector_latency_ms_bucket")
+
+    def observe(self, latency_ms: int) -> None:
+        if latency_ms < 0:
+            return
+        self.count.inc()
+        self.sum.inc(latency_ms)
+        self.overflow.inc()
+        for upper, counter in self.buckets:
+            if latency_ms <= upper:
+                counter.inc()
+
+
+def log_rejection(logger, record: dict, replay_run_id: str | None = None) -> None:
+    log_kv(
+        logger,
+        logging.WARNING,
+        "trade_rejected",
+        error_type=record["error_type"],
+        detected_by=record["detected_by"],
+        source_topic=record["source_topic"],
+        source_partition=record["source_partition"],
+        source_offset=record["source_offset"],
+        replay_run_id=replay_run_id,
+    )

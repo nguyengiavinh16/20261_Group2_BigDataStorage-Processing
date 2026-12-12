@@ -3,3 +3,13 @@ eth,0xdac17f958d2ee523a2206206994597c13d831ec7,USDT,6,true,true
 eth,0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48,USDC,6,true,true
 eth,0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2,WETH,18,false,true
 eth,0x0000000000000000000000000000000000000000,ETH,18,false,true
+eth,0x6b175474e89094c44da98b954eedeac495271d0f,DAI,18,true,false
+eth,0xc5f0f7b66764f6ec8c8dff7ba683102295e16409,FDUSD,18,true,false
+eth,0x2260fac5e5542a773aa44fbcfedf7c193bc2c599,WBTC,8,false,false
+eth,0x514910771af9ca656af840dff83e8264ecf986ca,LINK,18,false,false
+eth,0x95ad61b0a150d79219dcf64e1e6cc01f0b64c4ce,SHIB,18,false,false
+eth,0x6982508145454ce325ddbe47a25d4ec3d2311933,PEPE,18,false,false
+eth,0xcf0c122c6b73ff809c693db761e7baebe62b6a2e,FLOKI,9,false,false
+eth,0x7a58c0be72be218b41c608b7fe7c5bb630736c71,PEOPLE,18,false,false
+eth,0xb131f4a55907b10d1f0a50d8ab8fa09ec342cd74,MEME,18,false,false
+eth,0xa35923162c49cf95e6bf26623385eb431ad920d3,TURBO,18,false,false

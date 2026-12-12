@@ -1,11 +1,9 @@
-"""Ethereum ERC-20 Transfer logs via public RPC WebSocket (ING-10, phase P3). Not implemented yet.
+"""Ethereum ERC-20 Transfer logs + newHeads via public RPC WebSocket (ING-10, phase P3).
 
-Plan:
 - eth_subscribe "logs" with filter {address: [tracked token contracts], topics: [TRANSFER_TOPIC]}
-- each notification → RawEnvelope(source="eth_rpc", channel="transfer_log", payload=<log object>)
-- logs carry `removed: true` on reorg → keep them; the normalizer emits status="retracted"
-- confirmations are computed by the normalizer using newHeads (channel="new_head") → also subscribe newHeads
-- public endpoints rate-limit: keep the filter narrow (config ethereum.tracked_tokens)
+- eth_subscribe "newHeads" so the normalizer can compute block confirmations
+- logs carry `removed: true` on chain reorg -> kept untouched; normalizer emits status="retracted"
+- `native_symbol` is null on RawEnvelope v1 for on-chain messages; Kafka key is lowercase token_address.
 """
 
 from collectors.base import BaseCollector
@@ -21,8 +19,48 @@ class EthRpcCollector(BaseCollector):
     def url(self) -> str:
         return self.cfg["ws_url"]
 
+    def subscribe_messages(self) -> list[dict]:
+        contracts = [addr.lower() for addr in self.native_symbols]
+        return [
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "eth_subscribe",
+                "params": ["logs", {"address": contracts, "topics": [TRANSFER_TOPIC]}],
+            },
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "eth_subscribe",
+                "params": ["newHeads"],
+            },
+        ]
+
     def is_data_message(self, msg: dict) -> bool:
-        raise NotImplementedError("ING-10")
+        if msg.get("method") != "eth_subscription":
+            return False
+        params = msg.get("params")
+        if not isinstance(params, dict) or not isinstance(params.get("result"), dict):
+            return False
+        res = params["result"]
+        if res.get("removed") is True:
+            self.log.warning(
+                f"eth reorg removed=true tx={res.get('transactionHash')} logIndex={res.get('logIndex')}"
+            )
+        return True
+
+    def channel_of(self, msg: dict) -> str:
+        res = msg.get("params", {}).get("result", {})
+        if "parentHash" in res and "topics" not in res:
+            return "new_head"
+        return "transfer_log"
 
     def native_symbol_of(self, msg: dict) -> str | None:
+        return None
+
+    def kafka_key_of(self, msg: dict) -> str | None:
+        res = msg.get("params", {}).get("result", {})
+        addr = res.get("address")
+        if addr:
+            return str(addr).lower()
         return None
