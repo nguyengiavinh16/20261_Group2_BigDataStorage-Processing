@@ -15,14 +15,15 @@ from cryptoguard_common.config import load_config
 from cryptoguard_common.contracts import validate
 from cryptoguard_common.timeutil import now_us
 from detector.historical_data import (
-    BASELINE_DAY,
-    CONTROL_DAY,
-    EVENT_DAY,
+    CATALOG,
     MINUTE_US,
-    SYMBOL,
+    ReplayEvent,
     atomic_write,
+    check_budget,
+    event_catalog,
     load_historical_data,
 )
+from detector.offline_replay import replay_records
 from detector.outputs import kafka_outputs
 from detector.source import kafka_source_options
 
@@ -110,12 +111,31 @@ def _read(consumer, before, after, run_id, contracts):
     return rows
 
 
-def equivalence_key(records: list[dict]) -> list[str]:
-    stable = {"replay_run_id", "computed_at_ts_us", "detected_at_ts_us", "alert_id"}
-    return sorted(
-        json.dumps({k: v for k, v in row["record"].items() if k not in stable}, sort_keys=True)
-        for row in records
-    )
+def equivalence_key(records: list[dict], *, offline: bool = False) -> list[str]:
+    """Preserve multiplicity and business fields, including case IDs and reasons."""
+    volatile = {"replay_run_id", "computed_at_ts_us", "detected_at_ts_us", "alert_id"}
+    keys = []
+    for row in records:
+        record = {k: v for k, v in row["record"].items() if k not in volatile}
+        # The demo seeds Redis with precisely the snapshots used by offline_replay.
+        # Only translate the expected source. Never mask a fallback to EMA.
+        if offline and record.get("evidence", {}).get("baseline_source") == "snapshot":
+            record["evidence"] = record["evidence"] | {"baseline_source": "redis"}
+        keys.append(json.dumps(record, sort_keys=True, allow_nan=False))
+    return sorted(keys)
+
+
+def compare_replays(reference: dict, paced: dict, fast: dict) -> tuple[dict, dict, dict]:
+    """Compare the complete Kafka outputs before restricting the plots to ±30 minutes."""
+    between_runs, paced_vs_python, fast_vs_python = {}, {}, {}
+    for kind in ("features", "alerts"):
+        expected = equivalence_key(reference[kind], offline=True)
+        first = equivalence_key(paced[kind])
+        second = equivalence_key(fast[kind])
+        between_runs[kind] = first == second
+        paced_vs_python[kind] = first == expected
+        fast_vs_python[kind] = second == expected
+    return between_runs, paced_vs_python, fast_vs_python
 
 
 def _seed_baselines(redis_url: str, snapshots: dict) -> None:
@@ -127,6 +147,10 @@ def _seed_baselines(redis_url: str, snapshots: dict) -> None:
                 previous = redis.get(key)
                 if previous is None or json.loads(previous) != snapshot:
                     raise RuntimeError(f"Demo baseline differs from existing Redis key {key}")
+
+
+def _run_id(data: dict) -> str:
+    return f"det01-{data['trades'][0]['symbol'].lower()}-{uuid4().hex[:12]}"
 
 
 def _run_once(config: dict, data: dict, speed: float) -> tuple[dict, dict]:
@@ -141,7 +165,7 @@ def _run_once(config: dict, data: dict, speed: float) -> tuple[dict, dict]:
         features.topic: ("symbol_features_1m.v1", features.key_field),
         alerts.topic: ("alert.v1", alerts.key_field),
     }
-    run_id = f"m12-gvt-{uuid4().hex[:12]}"
+    run_id = _run_id(data)
     settings = {"bootstrap.servers": source["properties.bootstrap.servers"]}
     producer = Producer(settings)
     consumer = Consumer(
@@ -153,14 +177,15 @@ def _run_once(config: dict, data: dict, speed: float) -> tuple[dict, dict]:
         }
     )
     try:
+        redis_url = config["redis"].get("replay_url", config["redis"]["url"])
+        _seed_baselines(redis_url, data["snapshots"])
         before = topic_offsets(consumer, (input_topic, *contracts))
         print(f"{run_id} publishing {len(trades)} trades at speed {speed:g}", flush=True)
         send_seconds = _publish(producer, input_topic, trades, run_id, speed)
-        _seed_baselines(config["redis"]["url"], data["snapshots"])
         started = time.monotonic()
         subprocess.run(
             [sys.executable, "-m", "detector.job", "--mode", "replay", "--replay-run-id", run_id],
-            env=os.environ | {"CG_PROFILE": "local"},
+            env=os.environ | {"CG_PROFILE": "local", "CG_REDIS__URL": redis_url},
             check=True,
             timeout=240,
         )
@@ -182,28 +207,53 @@ def _run_once(config: dict, data: dict, speed: float) -> tuple[dict, dict]:
         "trades": len(trades),
         "features": len(records["features"]),
         "alerts": len(records["alerts"]),
+        "alert_rows": records["alerts"],
         "send_seconds": round(send_seconds, 3),
         "flink_seconds": round(flink_seconds, 3),
         "offsets": _ranges(before, after),
     }, records
 
 
-def run_demo(cache: Path, output: Path, paced_speed: float) -> dict:
+def event_report(
+    config: dict,
+    event: ReplayEvent,
+    data: dict,
+    paced_speed: float,
+    engine: str,
+) -> dict:
     from cg_ml.evaluation.metrics import PumpEvent, evaluate, precision_at_k
 
-    config = load_config("local")
-    data = load_historical_data(cache, config["data_budget"])
-    paced, original = _run_once(config, data, paced_speed)
-    fast, records = _run_once(config, data, 0)
-    parity = {
-        kind: equivalence_key(original[kind]) == equivalence_key(rows)
-        for kind, rows in records.items()
-    }
-    label = PumpEvent("la-morgia-gvt-2020-09-17", SYMBOL, "binance", data["label_ts_us"])
+    if engine == "python":
+        run_id = _run_id(data)
+        records = replay_records(data, config["detector"], run_id)
+        runs = [
+            {
+                "run_id": run_id,
+                "trades": len(data["trades"]),
+                "features": len(records["features"]),
+                "alerts": len(records["alerts"]),
+            }
+        ]
+        parity = None
+    else:
+        reference = replay_records(data, config["detector"], _run_id(data))
+        paced, original = _run_once(config, data, paced_speed)
+        fast, records = _run_once(config, data, 0)
+        runs = [paced, fast]
+        parity, paced["python_parity"], fast["python_parity"] = compare_replays(
+            reference, original, records
+        )
+    label = PumpEvent(
+        f"{event.symbol}:binance:{data['label_ts_us']}",
+        event.symbol,
+        "binance",
+        data["label_ts_us"],
+    )
     alerts = [row["record"] for row in records["alerts"] if row["record"]["exchange"] == "binance"]
-    metrics = evaluate(alerts, [label], days_covered=2.0)
-    smoke = evaluate(alerts, [label], days_covered=2.0, before_minutes=30)
-    control_start = data["label_ts_us"] - 24 * 60 * MINUTE_US
+    days = len(data["trade_counts"]) - 1  # exclude the baseline-only day
+    metrics = evaluate(alerts, [label], days_covered=days)
+    smoke = evaluate(alerts, [label], days_covered=days, before_minutes=30)
+    control_start = event.center(event.control_day)
     ranked = min(5, metrics.n_alerts)
     featured = [
         row["record"]
@@ -213,26 +263,32 @@ def run_demo(cache: Path, output: Path, paced_speed: float) -> dict:
             for center in (data["label_ts_us"], control_start)
         )
     ]
-    report = {
+    hour = int(event.hour_utc.split(":")[0])
+    return {
+        "event_id": label.event_id,
+        "role": event.role,
+        "engine": engine,
         "generated_at_ts_us": now_us(),
-        "symbol": SYMBOL,
-        "event_day": str(EVENT_DAY),
-        "control_day": str(CONTROL_DAY),
-        "baseline_day": str(BASELINE_DAY),
+        "symbol": event.symbol,
+        "event_day": str(event.event_day),
+        "control_day": str(event.control_day),
+        "baseline_day": str(event.baseline_day),
         "label_ts_us": data["label_ts_us"],
         "label_times": data["label_times"],
         "control_ts_us": control_start,
         "source_files": data["sources"],
         "trade_counts": data["trade_counts"],
-        "runs": [paced, fast],
+        "runs": runs,
         "parity": parity,
         "smoke_pass": smoke.detected_events == 1,
         "rules": {key: config["detector"][key] for key in ("pump_rule", "dump_rule")},
-        "baseline": data["snapshots"].get(f"baseline:{SYMBOL}:binance:17"),
+        "baseline": data["snapshots"].get(f"baseline:{event.symbol}:binance:{hour}"),
         "features": sorted(featured, key=lambda row: row["window_start_ts_us"]),
         "alerts": sorted(records["alerts"], key=lambda row: row["record"]["window_start_ts_us"]),
         "evaluation": {
             "recall": metrics.recall,
+            "days_covered": days,
+            "precision": metrics.precision,
             "detected_events": metrics.detected_events,
             "events": metrics.n_events,
             "precision_at_5": precision_at_k(alerts, [label], 5),
@@ -247,14 +303,59 @@ def run_demo(cache: Path, output: Path, paced_speed: float) -> dict:
             ),
         },
     }
-    payload = json.dumps(report, ensure_ascii=False, allow_nan=False).replace("<", r"\u003c")
+
+
+def run_demo(
+    cache: Path,
+    output: Path,
+    paced_speed: float,
+    *,
+    events: list[ReplayEvent],
+    engine: str,
+    cache_only: bool,
+) -> list[dict]:
+    config = load_config("local")
+    budget = config["data_budget"]
+    check_budget(events, budget)
+    reports = []
+    for event in events:
+        data = load_historical_data(cache, budget, event, cache_only=cache_only)
+        report = event_report(config, event, data, paced_speed, engine)
+        for run in report["runs"]:
+            summary = {k: v for k, v in run.items() if k != "alert_rows"}
+            print(f"{event.symbol} {engine}: {summary}", flush=True)
+        print(
+            f"{event.symbol} smoke={report['smoke_pass']} "
+            f"parity={report['parity']} evaluation={report['evaluation']}",
+            flush=True,
+        )
+        reports.append(report)
+    write_report(reports, output)
+    return reports
+
+
+def write_report(reports: list[dict], output: Path) -> None:
+    """Retain the measured results for diagnosis even if a comparison fails."""
+    payload = json.dumps(
+        reports[0] if len(reports) == 1 else reports, ensure_ascii=False, allow_nan=False
+    ).replace("<", r"\u003c")
     html = TEMPLATE.read_text(encoding="utf-8").replace("<!--REPLAY_DATA-->null", payload)
     atomic_write(output, html.encode("utf-8"))
-    print(f"Demo written to {output}. Smoke={report['smoke_pass']} parity={parity}", flush=True)
-    return report
+    print(f"Demo written to {output}", flush=True)
+    for report in reports:
+        if report["role"] == "regression" and not report["smoke_pass"]:
+            raise RuntimeError(f"{report['symbol']}: no pump within 30 minutes of the label")
+        if report["parity"] is None:
+            continue
+        for run in report["runs"]:
+            mismatches = [kind for kind, ok in run["python_parity"].items() if not ok]
+            if mismatches:
+                raise RuntimeError(f"{run['run_id']}: Python/Flink mismatch in {mismatches}")
+        if not all(report["parity"].values()):
+            raise RuntimeError(f"{report['symbol']}: Flink runs differ")
 
 
-def serve(cache: Path, output: Path, speed: float, port: int) -> None:
+def serve(output: Path, port: int, run) -> None:
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
     status = {"state": "idle"}
@@ -262,7 +363,7 @@ def serve(cache: Path, output: Path, speed: float, port: int) -> None:
 
     def replay():
         try:
-            run_demo(cache, output, speed)
+            run()
         except Exception:
             traceback.print_exc()
             result = "error"
@@ -314,23 +415,58 @@ def serve(cache: Path, output: Path, speed: float, port: int) -> None:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    catalog = event_catalog()
+    parser.add_argument(
+        "--event",
+        choices=catalog,
+        action="append",
+        type=str.upper,
+        help="Repeat to select multiple historical cases (default: GVT)",
+    )
+    parser.add_argument(
+        "--engine",
+        choices=("flink", "python"),
+        default="flink",
+        help="Use python to replay without Kafka, Redis or Flink",
+    )
+    parser.add_argument(
+        "--cache-only", action="store_true", help="Forbid archive and label downloads"
+    )
     parser.add_argument("--cache-dir", type=Path, default=Path.home() / ".cache" / "cg-historical")
-    parser.add_argument("--output", type=Path, default=DEMO_DIR / "replay-local.html")
+    parser.add_argument("--output", type=Path, default=None)
     parser.add_argument("--paced-speed", type=float, default=3600)
     parser.add_argument("--serve", type=int, metavar="PORT")
     args = parser.parse_args(argv)
     if not 1 <= args.paced_speed < float("inf"):
         parser.error("--paced-speed must be finite and at least 1")
-    if args.output.resolve() == TEMPLATE.resolve():
-        parser.error("--output must be separate from index.html")
+    if args.output is None:
+        args.output = DEMO_DIR / (
+            "replay-python.html" if args.engine == "python" else "replay-local.html"
+        )
+    events = [catalog[key] for key in args.event or ["GVT"]]
+    try:
+        check_budget(events, load_config("local")["data_budget"])
+    except ValueError as exc:
+        parser.error(str(exc))
+
+    def run():
+        return run_demo(
+            args.cache_dir,
+            args.output,
+            args.paced_speed,
+            events=events,
+            engine=args.engine,
+            cache_only=args.cache_only,
+        )
+
+    if args.output.resolve() in {TEMPLATE.resolve(), CATALOG.resolve()}:
+        parser.error("--output must be separate from index.html and events.csv")
     if args.serve is not None:
         if not 1 <= args.serve <= 65535:
             parser.error("--serve PORT must be between 1 and 65535")
-        serve(args.cache_dir, args.output, args.paced_speed, args.serve)
+        serve(args.output, args.serve, run)
     else:
-        result = run_demo(args.cache_dir, args.output, args.paced_speed)
-        if not result["smoke_pass"] or not all(result["parity"].values()):
-            raise SystemExit(1)
+        run()
 
 
 if __name__ == "__main__":

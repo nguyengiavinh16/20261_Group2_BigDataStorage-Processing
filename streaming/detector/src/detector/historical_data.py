@@ -3,8 +3,10 @@
 import csv
 import hashlib
 import io
+import re
 from collections import defaultdict
-from datetime import date, datetime, timedelta
+from dataclasses import dataclass
+from datetime import date, datetime
 from pathlib import Path
 from statistics import fmean, pstdev
 from urllib.request import urlopen
@@ -15,18 +17,68 @@ from cryptoguard_common.binance_vision import COLUMNS
 from cryptoguard_common.features import window_features
 from cryptoguard_common.timeutil import US_PER_SECOND, UTC, epoch_to_us, floor_to_window, iso_to_us
 
-BASE, QUOTE = "GVT", "BTC"
-SYMBOL = f"{BASE}-{QUOTE}"
-NATIVE_SYMBOL = f"{BASE}{QUOTE}"
-EVENT_DAY = date(2020, 9, 17)
-CONTROL_DAY = EVENT_DAY - timedelta(days=1)
-BASELINE_DAY = EVENT_DAY - timedelta(days=2)
+CATALOG = Path(__file__).resolve().parents[2] / "demo" / "events.csv"
 LABELS_URL = (
     "https://raw.githubusercontent.com/SystemsLab-Sapienza/pump-and-dump-dataset/"
     "master/pump_telegram.csv"
 )
 MINUTE_US = 60 * US_PER_SECOND
 ARCHIVE_LIMIT = 8 * 1024 * 1024
+
+
+@dataclass(frozen=True)
+class ReplayEvent:
+    base: str
+    baseline_day: date
+    control_day: date
+    event_day: date
+    hour_utc: str
+    role: str
+    other_label_utc: str = ""
+
+    @property
+    def symbol(self) -> str:
+        return f"{self.base}-BTC"
+
+    @property
+    def days(self) -> tuple[date, date, date]:
+        return self.baseline_day, self.control_day, self.event_day
+
+    def center(self, day: date) -> int:
+        return iso_to_us(f"{day}T{self.hour_utc}:00Z")
+
+
+def event_catalog() -> dict[str, ReplayEvent]:
+    events = {}
+    with CATALOG.open(encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file):
+            event = ReplayEvent(
+                row["base"],
+                date.fromisoformat(row["baseline_day"]),
+                date.fromisoformat(row["control_day"]),
+                date.fromisoformat(row["event_day"]),
+                row["hour_utc"],
+                row["role"],
+                row["other_label_utc"],
+            )
+            if not re.fullmatch("[A-Z0-9]{2,15}", event.base) or event.base in events:
+                raise ValueError(f"Invalid or duplicate event: {event.base}")
+            if not event.baseline_day < event.control_day < event.event_day:
+                raise ValueError(f"{event.symbol}: expected baseline < control < event")
+            event.center(event.event_day)  # validate UTC timestamp before any requests
+            events[event.base] = event
+    return events
+
+
+def check_budget(events: list[ReplayEvent], budget: dict) -> None:
+    if not events or len({e.symbol for e in events}) != len(events):
+        raise ValueError("Choose distinct replay events")
+    dates = {day for event in events for day in event.days}
+    symbols = {event.symbol for event in events} | {"BTC-USDT"}
+    if len(dates) > budget["max_days_history"] or len(symbols) > budget["max_symbols"]:
+        raise ValueError(
+            f"Replay exceeds the local data budget ({len(dates)} dates, {len(symbols)} symbols)"
+        )
 
 
 def atomic_write(path: Path, data: bytes) -> None:
@@ -47,9 +99,13 @@ def _download(url: str, limit: int) -> bytes:
     return payload
 
 
-def _archive(cache: Path, directory: str, file: str) -> tuple[list[list[str]], dict]:
+def _archive(
+    cache: Path, directory: str, file: str, *, cache_only: bool
+) -> tuple[list[list[str]], dict]:
     url = f"https://data.binance.vision/data/spot/daily/{directory}/{file}"
     path, checksum_path = cache / file, cache / f"{file}.sha256"
+    if cache_only and not (path.is_file() and checksum_path.is_file()):
+        raise FileNotFoundError(f"Missing cached ZIP or checksum for {file}")
     expected = (
         checksum_path.read_text().strip()
         if checksum_path.is_file()
@@ -73,8 +129,8 @@ def _archive(cache: Path, directory: str, file: str) -> tuple[list[list[str]], d
     return rows, {"url": url, "sha256": expected, "bytes": len(payload)}
 
 
-def convert_trade(row: list[str], rates: dict[int, float]) -> dict:
-    # Historical GVT-BTC is local to the demo and does not change the team symbol registry.
+def convert_trade(row: list[str], rates: dict[int, float], event: ReplayEvent) -> dict:
+    native_symbol = f"{event.base}BTC"
     fields = dict(zip(COLUMNS, row, strict=False))
     trade_id, timestamp = fields["trade_id"], epoch_to_us(fields["time"])
     price, qty, quote = (float(fields[key]) for key in ("price", "qty", "quote_qty"))
@@ -85,12 +141,12 @@ def convert_trade(row: list[str], rates: dict[int, float]) -> dict:
     rate = rates.get(floor_to_window(timestamp, 60) - MINUTE_US)
     return {
         "schema_version": "1.0",
-        "event_id": f"binance:{NATIVE_SYMBOL}:{trade_id}",
+        "event_id": f"binance:{native_symbol}:{trade_id}",
         "exchange": "binance",
-        "symbol": SYMBOL,
-        "base": BASE,
-        "quote": QUOTE,
-        "native_symbol": NATIVE_SYMBOL,
+        "symbol": event.symbol,
+        "base": event.base,
+        "quote": "BTC",
+        "native_symbol": native_symbol,
         "trade_id": trade_id,
         "price": price,
         "qty": qty,
@@ -101,7 +157,7 @@ def convert_trade(row: list[str], rates: dict[int, float]) -> dict:
     }
 
 
-def baseline_snapshots(trades: list[dict]) -> dict[str, dict]:
+def baseline_snapshots(trades: list[dict], event: ReplayEvent) -> dict[str, dict]:
     windows = defaultdict(list)
     for trade in trades:
         windows[floor_to_window(trade["event_ts_us"], 60)].append(trade)
@@ -109,7 +165,7 @@ def baseline_snapshots(trades: list[dict]) -> dict[str, dict]:
     for start, rows in windows.items():
         feature = window_features(
             rows,
-            symbol=SYMBOL,
+            symbol=event.symbol,
             exchange="binance",
             window_seconds=60,
             window_start_ts_us=start,
@@ -125,54 +181,70 @@ def baseline_snapshots(trades: list[dict]) -> dict[str, dict]:
                 "mean_volume_usd": fmean(values),
                 "std_volume_usd": pstdev(values),
                 "n_windows": len(values),
-                "as_of_date": BASELINE_DAY.isoformat(),
+                "as_of_date": event.baseline_day.isoformat(),
             }
             for exchange in ("binance", "ALL"):
-                snapshots[f"baseline:{SYMBOL}:{exchange}:{hour}"] = snapshot
+                snapshots[f"baseline:{event.symbol}:{exchange}:{hour}"] = snapshot
     return snapshots
 
 
-def load_historical_data(cache: Path, budget: dict) -> dict:
-    days = (BASELINE_DAY, CONTROL_DAY, EVENT_DAY)
-    if len(days) > budget["max_days_history"] or budget["max_symbols"] < 2:
-        raise ValueError("The historical fixture exceeds the configured local data budget")
+def label_times(label_data: bytes, event: ReplayEvent) -> list[str]:
+    """Collapse identical announcements and keep the catalog's earliest labeled minute."""
+    rows = csv.DictReader(io.StringIO(label_data.decode("utf-8-sig")))
+    times = set()
+    for row in rows:
+        if row["symbol"] != event.base or row["exchange"].lower() != "binance":
+            continue
+        if row["date"] in {str(event.baseline_day), str(event.control_day)}:
+            raise ValueError(f"{event.symbol}: baseline or control day contains a label")
+        if row["date"] == str(event.event_day):
+            times.add(row["hour"])
+    if not times or min(times) != event.hour_utc:
+        raise ValueError(f"{event.symbol}: expected first label at {event.hour_utc} UTC")
+    expected = {event.hour_utc, event.other_label_utc} - {""}
+    if times != expected:
+        raise ValueError(f"{event.symbol}: review changed labels {sorted(times)} before replay")
+    return sorted(times)
+
+
+def load_historical_data(
+    cache: Path, budget: dict, event: ReplayEvent, *, cache_only: bool = False
+) -> dict:
+    check_budget([event], budget)
     label_path = cache / "pump_telegram.csv"
-    if not label_path.is_file():
+    if not label_path.is_file() and not cache_only:
         atomic_write(label_path, _download(LABELS_URL, 256 * 1024))
     label_data = label_path.read_bytes()
-    rows = csv.DictReader(io.StringIO(label_data.decode("utf-8-sig")))
-    matches = [
-        row for row in rows if row["symbol"] == BASE and row["exchange"].lower() == "binance"
-    ]
-    times = sorted({row["hour"] for row in matches if row["date"] == EVENT_DAY.isoformat()})
-    if not times or any(row["date"] in {str(BASELINE_DAY), str(CONTROL_DAY)} for row in matches):
-        raise ValueError(
-            "Historical label or unlabeled calibration/control dates could not be verified"
-        )
+    times = label_times(label_data, event)
     sources = [{"url": LABELS_URL, "sha256": hashlib.sha256(label_data).hexdigest()}]
+    native = f"{event.base}BTC"
     rates = {}
-    trade_rows = {}
-    for day in days:
-        candles, fx_source = _archive(cache, "klines/BTCUSDT/1m", f"BTCUSDT-1m-{day}.zip")
-        rates.update({epoch_to_us(row[0]): float(row[4]) for row in candles})
-        trade_rows[day], trade_source = _archive(
-            cache, f"trades/{NATIVE_SYMBOL}", f"{NATIVE_SYMBOL}-trades-{day}.zip"
+    by_day = {}
+    for day in event.days:
+        candles, fx_source = _archive(
+            cache, "klines/BTCUSDT/1m", f"BTCUSDT-1m-{day}.zip", cache_only=cache_only
         )
-        sources.extend((fx_source, trade_source))
-    by_day = {
-        day: sorted(
-            (convert_trade(row, rates) for row in trade_rows[day]),
+        rates.update({epoch_to_us(row[0]): float(row[4]) for row in candles})
+        rows, trade_source = _archive(
+            cache, f"trades/{native}", f"{native}-trades-{day}.zip", cache_only=cache_only
+        )
+        if not rows or not candles:
+            raise ValueError(f"{event.symbol}: empty trades or BTCUSDT archive on {day}")
+        by_day[day] = sorted(
+            (convert_trade(row, rates, event) for row in rows),
             key=lambda trade: (trade["event_ts_us"], int(trade["trade_id"])),
         )
-        for day in days
-    }
-    if not all(by_day.values()):
-        raise ValueError("A required day has no archive trades")
+        if any(
+            datetime.fromtimestamp(row["event_ts_us"] // US_PER_SECOND, tz=UTC).date() != day
+            for row in (by_day[day][0], by_day[day][-1])
+        ):
+            raise ValueError(f"{event.symbol}: trade outside archive date {day}")
+        sources.extend((fx_source, trade_source))
     return {
-        "trades": [*by_day[CONTROL_DAY], *by_day[EVENT_DAY]],
+        "trades": [*by_day[event.control_day], *by_day[event.event_day]],
         "trade_counts": {day.isoformat(): len(rows) for day, rows in by_day.items()},
-        "snapshots": baseline_snapshots(by_day[BASELINE_DAY]),
-        "label_ts_us": iso_to_us(f"{EVENT_DAY}T{times[0]}:00Z"),
+        "snapshots": baseline_snapshots(by_day[event.baseline_day], event),
+        "label_ts_us": event.center(event.event_day),
         "label_times": times,
         "sources": sources,
     }

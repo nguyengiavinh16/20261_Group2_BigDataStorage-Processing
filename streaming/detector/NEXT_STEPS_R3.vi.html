@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>CryptoGuard · Kế hoạch R3 · DET-01 và tích hợp dashboard R5</title>
+<style>
+:root {
+  --ink:#162f39; --muted:#47616b; --sub:#58717a; --line:#d5e1df; --sea:#036554;
+  --mint:#e5f5ee; --navy:#10343c; --gold:#854205; --sand:#fff3db; --blue:#22518d; --sky:#eaf1ff;
+  --mono:Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:1.1rem}
+body{margin:0;background:#edf2f1;color:var(--ink);font:16px/1.58 "Segoe UI",Arial,sans-serif}
+a{color:var(--sea);text-decoration-thickness:1px;text-underline-offset:3px;overflow-wrap:anywhere}
+a:hover{color:#9f4804}
+a:focus-visible{outline:3px solid #e4882e;outline-offset:4px}
+p,h1,h2,h3,ul,ol,dl,figure{margin:0}
+p+p{margin-top:.6rem}
+code,.mono{font: .92em/1.45 var(--mono);overflow-wrap:anywhere}
+code{color:#124f55;background:#f0f5f4;padding:.08em .18em;border-radius:3px}
+strong{font-weight:650}
+.frame{max-width:1320px;margin:auto;display:grid;grid-template-columns:238px minmax(0,1fr);gap:26px;align-items:start;padding:26px 28px 60px}
+aside{position:sticky;top:24px;max-height:calc(100vh - 48px);overflow-y:auto;padding:12px 4px}
+.brand,.foot,.kicker,.eyebrow,.navtitle,.smallcap{display:flex;align-items:center;gap:12px}
+.brand{font-size:21px;font-weight:750;letter-spacing:-.65px;line-height:1.15}
+.mark{display:inline-flex;align-items:center;justify-content:center;gap:3px;width:36px;height:36px;border-radius:10px;background:var(--navy)}
+.mark i{display:block;width:4px;border-radius:5px;background:#8de9bc;height:11px}
+.mark i:nth-child(2){height:22px}.mark i:last-child{height:16px}
+.navtitle,.eyebrow,.kicker,.smallcap{font-size:12px;font-weight:700;letter-spacing:1.25px;text-transform:uppercase}
+.navtitle{margin:30px 0 10px;color:var(--muted)}
+nav a{display:flex;align-items:baseline;gap:11px;color:#294a51;font-size:14px;font-weight:600;text-decoration:none;padding:10px 6px;border-bottom:1px solid #d4dfdd}
+nav a span{font:12px var(--mono);color:var(--sea)}
+nav a:hover,nav a:focus-visible{background:#fff;border-radius:6px}
+aside .mini{font-size:13px;line-height:1.55;margin-top:22px;color:var(--muted)}
+.mini a{display:inline-block;margin:5px 0}
+main{min-width:0}
+section{background:white;padding:clamp(24px,3.6vw,52px);border:1px solid #d9e3e1;box-shadow:0 4px 12px #0c383807;border-radius:18px;overflow-wrap:anywhere}
+section+section{margin-top:22px}
+section:target{box-shadow:0 0 0 2px #87bcaf}
+.hero{background:var(--navy);color:white;border-radius:13px;padding:clamp(22px,3vw,38px);margin-bottom:1.55rem}
+.eyebrow{color:#95ebc6;flex-wrap:wrap;gap:8px 16px}
+.eyebrow time{color:#cee7e4;font-weight:500;margin-left:auto;letter-spacing:.5px}
+h1,h2,h3{font-weight:720;line-height:1.22;letter-spacing:-.038em;text-wrap:balance}
+h1{font-size:clamp(32px,3.5vw,49px);margin:1.3rem 0 .8rem}
+.hero p{max-width:45em;color:#e0efed;font-size:1.04em}
+.hero p strong{color:#bcf5db}
+.kicker{color:var(--sea);gap:10px;flex-wrap:wrap}
+.kicker b{font:700 13px var(--mono);padding:5px 8px;border:1px solid #9dcfc0;border-radius:5px}
+h2{font-size:clamp(26px,2.45vw,36px);margin:.68rem 0 .55rem}
+h3{font-size:1.13em;letter-spacing:-.015em;margin:1.38rem 0 .55rem}
+.lede{font-size:1.04em;color:var(--muted);max-width:52em;margin-bottom:1.25rem}
+.small,figcaption,.foot{font-size:.86em;color:var(--muted)}
+.calendar{display:grid;grid-template-columns:1.15fr 1fr 1fr 1.15fr 1fr;gap:6px;margin:.85rem 0}
+.calendar a{padding:14px 11px;border-radius:8px;background:var(--mint);color:var(--sea);font-size:.9em;font-weight:650;text-decoration:none}
+.calendar a:nth-child(4),.calendar a:last-child{background:var(--sky);color:var(--blue)}
+.calendar a:hover{box-shadow:inset 0 0 0 2px currentColor}
+.calendar small,.calendar b{display:block}
+.calendar b{font:700 1.04em var(--mono);margin:.7em 0 .25em}
+.calendar small{font-weight:500;font-size:.92em}
+.note{margin-top:1.2rem;border-left:4px solid #16896f;background:#edf8f3;border-radius:0 8px 8px 0;padding:.87rem 1.12rem;font-size:.96em}
+.note strong:first-child{color:var(--sea)}
+.warn{background:var(--sand);border-color:#d48b31}.warn strong:first-child{color:var(--gold)}
+table{width:100%;border-collapse:collapse;font-size:.92em;line-height:1.48;text-align:left}
+th,td{vertical-align:top;padding:11px 12px;border-bottom:1px solid var(--line)}
+thead th{color:#37555d;background:#edf3f2;font-size:.93em;font-weight:650}
+tbody th{color:#174f53;font-weight:650;text-align:left;width:21%}
+td:first-child,th:first-child{padding-left:9px}
+tr:last-child td,tr:last-child th{border-bottom-color:#b7cecb}
+table+table,table+p,.note+p,ul+p,ol+p{margin-top:1em}
+.third td:nth-child(2){width:36%}
+ul,ol{padding-left:1.35rem}
+li+li{margin-top:.36rem}
+li::marker{color:var(--sea);font-weight:650}
+.steps{list-style:none;padding:0;counter-reset:step}
+.steps li{counter-increment:step;position:relative;padding-left:2.55rem;min-height:2em}
+.steps li+li{margin-top:.85rem}
+.steps li:before{content:counter(step,decimal-leading-zero);display:block;position:absolute;top:.12em;left:0;font:700 .85em var(--mono);color:var(--sea);background:var(--mint);padding:.34em .45em;border-radius:5px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.pair>div{min-width:0}
+.pair h3{padding-top:1rem;border-top:2px solid var(--line)}
+.flow{display:flex;align-items:center;gap:8px;padding:12px;background:#eef5f4;border-radius:9px;margin:.9rem 0;color:#175453;font-size:.91em;font-weight:650;text-align:center}
+.flow span{flex:1;min-width:0}
+.flow i{color:#487f78;font-style:normal;font-weight:400}
+.foot{margin-top:1.45rem;padding-top:1rem;border-top:1px solid var(--line);justify-content:space-between;flex-wrap:wrap;gap:6px 18px}
+.foot a{font-weight:600}
+nav a[href="#dashboard-r5"]{color:var(--blue);background:var(--sky);border-radius:6px}
+nav a[href="#r2"]{color:var(--gold);background:var(--sand);border-radius:6px}
+nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
+#r2 .kicker,#r2 .kicker b{color:var(--gold);border-color:#dba353}
+#quyet-dinh .kicker,#quyet-dinh .kicker b{color:var(--blue);border-color:#9cb5d9}
+.coord{background:var(--sky);border-color:#477cc4}
+.coord strong:first-child{color:var(--blue)}
+.checklist{list-style:none;padding:0}
+.checklist li{position:relative;padding-left:1.7rem}
+.checklist li::before{content:"";width:.88em;height:.88em;border:1.5px solid #528078;position:absolute;top:.34em;left:0;border-radius:3px}
+@media screen and (max-width:1040px){
+  .frame{grid-template-columns:1fr;padding:16px;gap:12px}
+  aside{position:static;max-height:none;overflow:visible;padding:4px}
+  aside .mini,.navtitle{display:none}
+  nav{display:grid;grid-template-columns:repeat(3,1fr);margin-top:10px;gap:0 6px}
+  nav a{font-size:13px;gap:6px}
+}
+@media screen and (max-width:700px){
+  body{font-size:15.5px}.frame{padding:10px}section{padding:19px 16px;border-radius:12px}
+  .hero{margin:-8px -5px 18px;padding:22px 18px}
+  .eyebrow time{margin-left:0}.eyebrow{font-size:11px}
+  nav{grid-template-columns:1fr 1fr}.pair,.calendar{grid-template-columns:1fr;gap:6px}
+  .calendar a{display:grid;grid-template-columns:5em 5.8em 1fr;align-items:center;padding:10px}
+  .calendar b{margin:0}.calendar small{font-size:.88em}
+  .flow{flex-direction:column;gap:1px}.flow i{transform:rotate(90deg)}
+  table,tbody,tr,td,tbody th{display:block;width:100%!important}
+  thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  tr{padding:10px 0;border-bottom:1px solid var(--line)}
+  td,tbody th{padding:3px 0!important;border:0}
+  td[data-label]::before{content:attr(data-label) " · ";color:var(--muted);font-weight:650}
+  .steps li{padding-left:2.2rem}
+}
+@page{size:A4;margin:15mm 15mm 16mm}
+@media print{
+  *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  html{font-size:10pt}body{background:white;font-size:10.25pt;line-height:1.38}
+  aside{display:none}.frame,main{display:block;margin:0;padding:0}
+  section,section:target{border:none;border-radius:0;box-shadow:none;padding:0}
+  section+section{break-before:page;margin:0}
+  h1{font-size:27pt}h2{font-size:21pt}h3{margin:1em 0 .43em}
+  .hero{padding:7mm}.calendar a{padding:9px}th,td{padding:7px 8px}
+  .note{padding:9px 11px}.steps li+li{margin-top:.6em}
+  .kicker,.eyebrow{font-size:8.5pt}.foot{margin-top:1em;padding-top:.6em}
+  a{text-decoration:none}.foot>a:last-child{display:none}
+  tr,.note,figure,li,.pair{break-inside:avoid}h2,h3{break-after:avoid}
+}
+</style>
+</head>
+<body>
+<div class="frame">
+<aside aria-label="Mục lục">
+  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>CryptoGuard</div>
+  <div class="navtitle">R3 · Mục lục</div>
+  <nav aria-label="Các phần của kế hoạch">
+    <a href="#tong-quan"><span>01</span>Lịch 7 ngày</a>
+    <a href="#replay"><span>02</span>Replay của R3</a>
+    <a href="#parity"><span>03</span>So khớp feature</a>
+    <a href="#onchain"><span>04</span>Mô phỏng dòng tiền</a>
+    <a href="#kind"><span>05</span>Kiểm tra phục hồi</a>
+    <a href="#evaluation"><span>06</span>Đánh giá local</a>
+    <a href="#dashboard-r5"><span>07</span>Dashboard R5</a>
+    <a href="#test-r5"><span>08</span>Thử tích hợp R3 → R5</a>
+    <a href="#quyet-dinh"><span>09</span>Phối hợp R1, R4, R5</a>
+    <a href="#r2"><span>10</span>Khi R2 bàn giao</a>
+    <a href="#ban-giao"><span>11</span>Checklist và PR</a>
+  </nav>
+  <div class="mini">
+    <strong>Phạm vi tài liệu</strong><br>R3 · Real-time Detection<br>Local · P0 đến P3<br>
+    <a href="IMPLEMENTATION_PLAN.vi.html">Kế hoạch M01–M12 ↗</a><br>
+    <a href="../../team/03-realtime-detection.md">Tiêu chí của vai trò R3 ↗</a>
+    <p>Đọc ngoại tuyến hoặc in A4 bằng Ctrl + P. Các ô vuông dành cho bản in.</p>
+  </div>
+</aside>
+<main>
+<section id="tong-quan" aria-labelledby="title">
+  <header class="hero">
+    <div class="eyebrow">01 / 11 &nbsp;·&nbsp; CryptoGuard &nbsp;/&nbsp; R3 <time datetime="2026-12-12">12.12.2026</time></div>
+    <h1 id="title">Kế hoạch R3 trước khi R2 bàn giao</h1>
+    <p><strong>DET-01 · Cả bốn lượt Flink đều khớp với Python.</strong> GVT có 4 cảnh báo mỗi lượt. GTO bị bỏ sót. Tiếp theo, đối chiếu feature với R4 và thử sink replay khi có dịch vụ R5.</p>
+  </header>
+  <div class="kicker">Tiến độ · Đã kiểm tra đến Kafka · Chưa thử MongoDB</div>
+  <h2>Bảy ngày làm việc không cần chờ R2</h2>
+  <figure>
+    <div class="calendar" aria-label="Kế hoạch theo ngày">
+      <a href="#replay"><small>Ngày 1–2</small><b>DET-01</b>Replay</a>
+      <a href="#parity"><small>Ngày 3</small><b>DET-02</b>Feature</a>
+      <a href="#onchain"><small>Ngày 4</small><b>DET-08</b>Ví giả lập</a>
+      <a href="#kind"><small>Ngày 5–6</small><b>DET-06/07</b>Phục hồi</a>
+      <a href="#evaluation"><small>Ngày 7</small><b>DET-05</b>Đánh giá</a>
+    </div>
+    <figcaption>Lịch dự kiến cho R3. Có thể thử sink R5 ngay khi có Kafka, Redis, Flink và MongoDB local.</figcaption>
+  </figure>
+  <h3>Chọn việc theo những gì đang có</h3>
+  <ul>
+    <li><strong>Chỉ có Python.</strong> Giữ mốc <a href="tests/test_detector_flow.py">26 giao dịch → 8 feature → 4 cảnh báo → 2 case</a>. Đối chiếu GVT và GTO, giữ nguyên ngưỡng.</li>
+    <li><strong>Đã chạy Kafka, Redis và Flink.</strong> Mở <a href="demo/replay-local.html">kết quả GVT và GTO</a> để xem offset, mã lượt và cảnh báo. Nếu R1 có kind, thử phục hồi.</li>
+    <li><strong>Có Gold của R4.</strong> So feature từng phút độc lập với tiến độ dashboard.</li>
+  </ul>
+  <div class="note coord"><strong><a href="#dashboard-r5">Dashboard chính của R5</a> · Tích hợp được từng phần.</strong> Thử REST live bằng mẫu riêng và kiểm tra replay đến MongoDB. Giữ trang Python cho DET-01 đến khi R5 hỗ trợ xem theo lượt. <a href="#test-r5">Xem thứ tự thử →</a></div>
+  <h3>Kết quả cũ dùng để đối chiếu</h3>
+  <table>
+    <thead><tr><th>Hạng mục</th><th>Bằng chứng tại nhánh R3</th><th>Cần chứng minh tiếp</th></tr></thead>
+    <tbody>
+      <tr><th>Replay DET-01</th><td data-label="Bằng chứng tại nhánh R3">GVT có 1.962 feature và 4 cảnh báo. GTO có 662 feature và 0 cảnh báo. Hai ngày đối chứng đều không có pump.</td><td data-label="Cần chứng minh tiếp">Giữ pump-v1 làm mốc. Chọn thêm ca độc lập với R4 và R5 trước khi hiệu chỉnh.</td></tr>
+      <tr><th>Độ trễ</th><td data-label="Bằng chứng tại nhánh R3">p95 từ cuối cửa sổ đến cảnh báo khoảng 8,90 giây trên 16 cảnh báo mô phỏng.</td><td data-label="Cần chứng minh tiếp">Đo lại trên luồng live của R2 trong kind với cấu hình chung.</td></tr>
+      <tr><th>Phục hồi</th><td data-label="Bằng chứng tại nhánh R3">Đã thử khôi phục checkpoint với trình giả lập S3 ở local. Cảnh báo dump giữ đúng mã vụ việc.</td><td data-label="Cần chứng minh tiếp">Thử thay TaskManager trong kind với MinIO và kiểm tra trùng ở MongoDB.</td></tr>
+    </tbody>
+  </table>
+  <p class="small">Tra nhanh <a href="#quyet-dinh">4 quyết định với R4 và R5</a> hoặc <a href="#r2">4 đầu ra cần R2 bàn giao</a>. Chỉ nghiệm thu tích hợp khi có bằng chứng cho từng luồng.</p>
+  <footer class="foot"><span>Bằng chứng R3 · <a href="README.md">README M10–M12</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/pull/2">PR #2</a> · <code>a11d97c</code></span><a href="#replay">Ngày 1–2 →</a></footer>
+</section>
+<section id="replay" aria-labelledby="d3">
+  <div class="kicker"><b>02 / 11</b> Ngày 1–2 · DET-01 và DET-05</div>
+  <h2 id="d3">Dùng trình replay của R3</h2>
+  <p class="lede">Đã so <a href="demo/replay-python.html">Python ngoại tuyến</a> với <a href="demo/replay-local.html">Kafka và Flink</a> trên cùng dữ liệu. Cả lượt nạp 3.600× và lượt không điều tiết đều khớp từng feature và cảnh báo. Hai trang do R3 tạo tại máy.</p>
+  <h3>Ngày 1 · Giữ mốc kiểm thử Python</h3>
+  <p>Thử ba phiên bản của <a href="tests/fixtures/pump_dump_trades.jsonl">26 giao dịch BTC-USDT</a> gồm bản gốc, bản đảo thứ tự và bản có thêm một giao dịch trùng. Cả ba phải khớp <a href="tests/fixtures/pump_dump_features.jsonl">8 feature</a> và <a href="tests/fixtures/pump_dump_alerts.jsonl">4 cảnh báo</a>. Kiểm tra pump và dump chung case trong từng nhánh Binance và ALL.</p>
+  <table>
+    <thead><tr><th>Vai trò của ca</th><th>Thời điểm công bố UTC</th><th>Kết quả Python hoặc mục đích</th></tr></thead>
+    <tbody>
+      <tr><th>GVT-BTC<br>Hồi quy</th><td data-label="Thời điểm công bố UTC">17/09/2020 · 17:59</td><td data-label="Kết quả Python hoặc mục đích">11.340 giao dịch, 1.962 feature, 4 cảnh báo. Binance phát hiện sau 60 giây. Gộp nhãn 17:59 và 18:00 để thử hồi quy.</td></tr>
+      <tr><th>GTO-BTC<br>Bỏ sót</th><td data-label="Thời điểm công bố UTC">03/11/2020 · 16:00</td><td data-label="Kết quả Python hoặc mục đích">2.712 giao dịch, 662 feature, 0 cảnh báo. Giá tăng 5,41% và tỷ lệ mua 73,77% ở phút công bố, dưới ngưỡng 15% và 75%.</td></tr>
+      <tr><th>DNT-BTC<br>Dự phòng</th><td data-label="Thời điểm công bố UTC">27/02/2020 · 16:00</td><td data-label="Kết quả Python hoặc mục đích">Thay GTO nếu thiếu dữ liệu. Giữ ngoài tập chỉnh ngưỡng nếu chọn làm ca đánh giá độc lập.</td></tr>
+    </tbody>
+  </table>
+  <div class="note warn"><strong>Giới hạn của lần thử.</strong> Hai ca × ba ngày = sáu ngày UTC có dữ liệu, dùng ba cặp kể cả BTC-USDT. Chỉ lấy từng đợt ba ngày, tránh tải liên tục từ tháng 9 đến tháng 11. Tính cả giá lùi qua nửa đêm. Nếu vượt 7 ngày hoặc 10 symbol, thu hẹp đợt chạy. Mẫu một ngày lấy nền chỉ dùng thử. Bảy ngày nền cộng ngày pump đã vượt ngân sách.</div>
+  <h3>Ngày 2 · Đã kiểm chứng trên WSL, có thể chạy lại</h3>
+  <ol class="steps">
+    <li><strong>Giữ dữ liệu gốc.</strong> Đối chiếu <a href="demo/events.csv">danh sách ca</a>, tệp nguồn, SHA-256, giờ công bố, ngày nền và ngày đối chứng. Cả hai ngày đối chứng đã thử bằng Python đều có 0 cảnh báo pump.</li>
+    <li><strong>Chuẩn bị cụm riêng.</strong> Dùng profile local, ba topic replay và Redis riêng theo <a href="README.md">README R3</a>. Kiểm tra baseline theo giờ của từng nhãn và dừng nếu khóa Redis xung đột.</li>
+    <li><strong>Chạy <a href="src/detector/demo.py">detector.demo</a> với <code>--engine flink --event GVT --event GTO --cache-only</code>.</strong> Mỗi lượt có <code>replay_run_id</code> riêng và được so tự động với <a href="src/detector/offline_replay.py">Python</a>.</li>
+    <li><strong>So hai tốc độ.</strong> Chạy có điều tiết và nhanh nhất trên cùng đầu vào. Giữ nguyên mã vụ việc, giá trị, lý do và số bản ghi. Bỏ qua UUID cảnh báo, mã lượt và thời điểm xử lý khi so. Kiểm tra riêng Kafka key, schema và phạm vi offset.</li>
+    <li><strong>Giải thích từng kết quả.</strong> Dùng biểu đồ R3 và bảng điều kiện để đối chiếu ±30 phút quanh nhãn. Ghi chỉ số thử theo phần 06. Chờ R4 và R5 chốt cách tính trước khi chọn ngưỡng chung.</li>
+  </ol>
+  <p class="small"><strong>Nếu thiếu dịch vụ local</strong> · Kiểm tra ca thiếu tệp, nhãn trùng và giờ công bố trong <a href="tests/test_demo.py">test_demo.py</a>, sau đó sang phần 03. Để trống số liệu Kafka chưa đo.</p>
+  <footer class="foot"><span>Nguồn · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/58935fae93bd3ba440434cd10f9cf6539046529a/docs/source-notes.md">8 ứng viên R4</a> · <a href="../../config/local.yaml">Ngân sách local</a> · <a href="../../config/base.yaml">Cấu hình gốc</a></span><a href="#parity">So khớp →</a></footer>
+</section>
+<section id="parity" aria-labelledby="d4">
+  <div class="kicker"><b>03 / 11</b> Ngày 3 · DET-02, DET-03, DET-04</div>
+  <h2 id="d4">Kiểm tra feature trước khi có dữ liệu live</h2>
+  <p class="lede">R3 có thể kiểm tra cách chia cửa sổ, loại trùng và tính điểm trên tệp mẫu. Dùng <a href="tests/test_features.py">test feature</a> và <a href="tests/test_baseline.py">test baseline</a> để xác định trường nào lệch trước khi đối chiếu kết quả thật của R4.</p>
+  <div class="flow"><span>Trade mẫu<br>đã loại trùng</span><i>→</i><span>Cửa sổ<br>60 giây</span><i>→</i><span>Binance, OKX<br>và ALL</span><i>→</i><span>So kết quả<br>từng trường</span></div>
+  <h3>R3 tự kiểm tra trên cùng đầu vào</h3>
+  <ol class="steps">
+    <li><strong>Kiểm tra đầu vào.</strong> Đối chiếu danh sách <code>event_id</code> sau loại trùng và <code>quote_qty_usd</code> từng lệnh. Thử khi giá BTC thay đổi mạnh giữa hai phút. Tách lỗi quy đổi khỏi lỗi tổng hợp.</li>
+    <li><strong>So feature thô.</strong> Đối chiếu <a href="src/detector/features.py">features_for_window</a> với kết quả mẫu cố định. Kiểm tra riêng từng sàn và ALL từ trade gốc. Thêm ca mẫu hai sàn, dùng lại <a href="../../libs/common/src/cryptoguard_common/features.py">window_features</a> và kiểm tra đủ OHLC, VWAP, số lệnh, tỷ lệ mua và volume.</li>
+    <li><strong>Kiểm tra điểm.</strong> Đưa bản baseline giả lập đã biết trung bình, độ lệch chuẩn, số mẫu và thời gian vào <code>score_feature</code>. Thử bản hợp lệ, thiếu, hết hạn và EMA chưa đủ mẫu. Nếu không có nguồn nền hợp lệ, cần giữ feature và không phát cảnh báo.</li>
+  </ol>
+  <h3>Ma trận dữ liệu kiểm thử</h3>
+  <table>
+    <thead><tr><th>Tình huống</th><th>Kỳ vọng quan sát được</th></tr></thead>
+    <tbody>
+      <tr><th>Biên phút</th><td>Hai lệnh cách nhau 1 µs ở hai phía của biên rơi vào hai cửa sổ. Đầu vào ms và µs biểu diễn cùng thời điểm phải cho cùng kết quả.</td></tr>
+      <tr><th>Đảo thứ tự</th><td>Giữ đúng OHLC, VWAP, volume, số lệnh và biến động giá. Thử trùng timestamp và trade ID giữa hai sàn để chốt cách sắp thứ tự khi hòa.</td></tr>
+      <tr><th>Thiếu dữ liệu</th><td>Thiếu quy đổi của một trade thì volume USD của cửa sổ là null. Bỏ side không rõ khi tính tỷ lệ mua. Không có side hợp lệ thì tỷ lệ là null. Cửa sổ trống không sinh feature.</td></tr>
+      <tr><th>Trễ và gián đoạn</th><td>Thử bản sửa đến trễ và sự kiện quá hạn với đầu vào giả lập. Kiểm tra <code>is_complete</code> và DLQ. Giữ riêng ca mất dữ liệu do reconnect, cần tín hiệu từ ING-09.</td></tr>
+    </tbody>
+  </table>
+  <h3>Khi R4 có tệp Gold · Không cần R2</h3>
+  <p>So với <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/58935fae93bd3ba440434cd10f9cf6539046529a/batch/src/cg_batch/gold.py">features_for_trades và apply_baseline</a> trên cùng tệp và cùng baseline. Với Spark và Flink thật, chọn bản sửa cuối của từng lượt theo symbol, exchange, window_seconds và window_start_ts_us. Ghi khóa thiếu, thừa, trùng và offset.</p>
+  <div class="note"><strong>Đạt khi</strong> mỗi khóa có đúng một bản cuối, cờ, số nguyên, thời điểm cửa sổ và vị trí null khớp tuyệt đối. Với từng số thực, |R3 − R4| &lt; 10⁻⁹, kể cả <code>volume_z</code> khi cùng baseline. Loại đồng hồ xử lý khỏi phép so. Nếu chỉ thử hàm Python, ghi rõ còn thiếu đối chiếu Spark và Flink thật.</div>
+  <footer class="foot"><span>Test liên quan · <a href="tests/test_features.py">feature</a> · <a href="tests/test_baseline.py">baseline</a> · <a href="tests/test_windows.py">cửa sổ</a> · <a href="../../contracts/schemas/symbol_features_1m.v1.schema.json">schema</a></span><a href="#onchain">Dòng tiền →</a></footer>
+</section>
+<section id="onchain" aria-labelledby="d5">
+  <div class="kicker"><b>04 / 11</b> Ngày 4 · DET-08 · Ngoại tuyến</div>
+  <h2 id="d5">Mô phỏng dòng tiền trước khi có ETH live</h2>
+  <p class="lede">Dùng <a href="../../contracts/samples/onchain_transfer.valid.jsonl">giao dịch mẫu</a> và <a href="../../contracts/samples/wallet_risk.valid.jsonl">điểm ví mẫu</a>. Giả lập hai khóa Redis bằng dữ liệu trong bộ nhớ. R3 có thể thiết kế và kiểm tra logic mà chưa cần Ethereum, Redis thật hay ING-10/11.</p>
+  <div class="flow"><span>Transfer<br>đã xác nhận</span><i>→</i><span>Ví nhận<br>thuộc sàn nào?</span><i>→</i><span>Ví gửi<br>có điểm rủi ro?</span><i>→</i><span>Tổng USD<br>theo sàn</span><i>→</i><span>Lý do trên<br>cảnh báo</span></div>
+  <h3>Tính đóng góp theo từng giao dịch</h3>
+  <ul>
+    <li><strong>Đọc transfer.</strong> Validate <code>onchain_transfer.v1</code>, dùng <code>block_ts_us</code> cho thời gian sự kiện. Khóa Kafka là <code>token_address</code>. Gom theo <code>event_id</code> trước khi chuyển sang khóa sàn để xử lý lặp và thu hồi.</li>
+    <li><strong>Tra ví.</strong> Dùng <code>exchange_wallet:&lt;to_address&gt;</code> để lấy tên sàn, rồi <code>wallet_risk:&lt;from_address&gt;</code> để đọc JSON v1. Kiểm tra địa chỉ, chain, ngày dữ liệu và thời điểm tính điểm. Mức 0,1 là ngưỡng R4 xuất Redis, chưa phải ngưỡng cảnh báo.</li>
+    <li><strong>Cộng và hoàn tác.</strong> Với T là cuối cửa sổ thị trường, đề xuất tính tổng <code>amount_usd</code> của giao dịch đủ điều kiện trong [T − N phút, T). Chỉ dùng thông tin đã biết khi quyết định. Lưu đóng góp ban đầu để trừ đúng một lần nếu bị thu hồi, kể cả khi Redis đã thay đổi.</li>
+  </ul>
+  <h3>Thử trên cảnh báo pump có sẵn</h3>
+  <ul>
+    <li>Đề xuất <code>onchain.py</code> cho logic, <code>wallet_lookup.py</code> cho Redis và <code>onchain_stream.py</code> cho trạng thái Flink. Thử giới hạn lưu tạm thời theo cửa sổ. Thời gian chờ thu hồi cần nhóm duyệt. Tách cập nhật theo sàn khỏi trạng thái case theo symbol.</li>
+    <li>Trong <a href="src/detector/case_stream.py">case_stream.py</a>, bổ sung lý do sau <code>advance_case</code> và trước <code>build_alert</code> khi đã có tín hiệu hợp lệ. Giữ <code>case_id</code>, lý do gốc và nguồn baseline. Giới hạn điểm ở 1, tính lại severity và tăng phiên bản rule khi thay đổi quyết định.</li>
+    <li>Đặt <code>RISKY_INFLOW_TO_EXCHANGE</code> trong <code>reasons</code> với giá trị và ngưỡng USD, mô tả cấp sàn tối đa 300 ký tự. Bỏ qua ALL theo đề xuất ban đầu. Thiếu giá, ví, Redis hoặc thông tin xác nhận thì giữ cảnh báo gốc và đếm lý do bỏ qua.</li>
+  </ul>
+  <div class="note"><strong>Kết quả cần lưu.</strong> Đặt hai cảnh báo cạnh nhau khi tắt và bật tín hiệu mô phỏng. Kiểm tra điểm, severity, lý do và mã case. Tín hiệu chỉ phản ánh dòng tiền vào sàn, không cho biết ví đã mua coin nào.</div>
+  <div class="note warn"><strong>Cần duyệt trước khi bật live.</strong> Thống nhất N, ngưỡng điểm ví, ngưỡng USD, mức cộng tối đa, tuổi dữ liệu và cách xử lý thu hồi muộn với R2, R4, R5. Đề xuất mặc định tắt. Chưa có topic replay cho transfer trong registry, nên kiểm thử lịch sử bằng mẫu ngoại tuyến và giữ replay thị trường tách khỏi Redis live.</div>
+  <footer class="foot"><span>Nguồn · <a href="../../docs/data-contracts.md">Quy ước §3–4</a> · <a href="../../contracts/schemas/onchain_transfer.v1.schema.json">Transfer</a> · <a href="../../contracts/schemas/wallet_risk.v1.schema.json">WalletRisk</a> · <a href="../../contracts/schemas/alert.v1.schema.json">Alert</a></span><a href="#kind">Ngày 5–6 →</a></footer>
+</section>
+<section id="kind" aria-labelledby="d6">
+  <div class="kicker"><b>05 / 11</b> Ngày 5–6 · DET-06, DET-07, DET-08</div>
+  <h2 id="d6">Thử thu hồi, lặp giao dịch và phục hồi</h2>
+  <p class="lede">Ngày 5 kiểm tra trạng thái bằng mẫu cục bộ. Ngày 6 dùng giao dịch tổng hợp để thử phục hồi với R1 nếu có kind. Cả hai bước đều có thể làm trước khi R2 phát dữ liệu.</p>
+  <h3>Ngày 5 · Thử lại cùng một mã giao dịch</h3>
+  <p>Dữ liệu mẫu có giao dịch 25.000 USD và ví gửi có điểm 0,62. Điểm trong tệp được tính sau thời điểm chuyển tiền. Khi mô phỏng quyết định trước thời điểm tính điểm, phải bỏ qua bản đó. Với ca dương, dùng bản sao trong test có thời điểm hợp lệ, ánh xạ ví nhận giả lập và ngưỡng cho phép.</p>
+  <table>
+    <thead><tr><th>Chuỗi cùng ID</th><th>USD còn đóng góp</th><th>Kết quả cần giữ</th></tr></thead>
+    <tbody>
+      <tr><th>pending</th><td data-label="USD còn đóng góp">0</td><td data-label="Kết quả cần giữ">Chưa đủ xác nhận. Không chặn luồng trade.</td></tr>
+      <tr><th>confirmed × 2</th><td data-label="USD còn đóng góp">25.000 → 25.000</td><td data-label="Kết quả cần giữ">Chỉ cộng một lần. Khi có Flink, lặp lại phép thử sau khi khôi phục checkpoint.</td></tr>
+      <tr><th>retracted × 2</th><td data-label="USD còn đóng góp">0 → 0</td><td data-label="Kết quả cần giữ">Trừ đúng đóng góp cũ. Ghi nhận cảnh báo đã phát và xử lý các cửa sổ sau theo chính sách R5.</td></tr>
+      <tr><th>Ca biên độc lập</th><td data-label="USD còn đóng góp">Kiểm tra T − N và T</td><td data-label="Kết quả cần giữ">Chỉ lấy đầu trái. Thử thêm thu hồi đến trước xác nhận, ví khác sàn, điểm quá cũ, USD null, Redis timeout, cờ tắt và replay.</td></tr>
+    </tbody>
+  </table>
+  <h3>Ngày 6 · Tự kiểm tra case, sau đó thử trên kind với R1</h3>
+  <ol class="steps">
+    <li><strong>Kiểm tra vòng đời case ngoại tuyến.</strong> Dùng <a href="tests/test_cases.py">test_cases.py</a> cho hai lượt độc lập. Sau đúng 30 phút từ cuối cửa sổ gần nhất, pump tiếp theo vẫn thuộc case cũ. Sau 31 phút, mở case mới. Không phát dump khi case đã hết hạn.</li>
+    <li><strong>Nếu có cụm test.</strong> Xác nhận kind, Kafka, Redis, Flink Operator và vùng checkpoint MinIO. Đối chiếu cấu hình thực với profile local, gồm parallelism 1, checkpoint 30 giây, watermark 5 giây và thời gian chấp nhận trễ 30 giây. Ghi mọi thay đổi.</li>
+    <li><strong>Cách ly hai chế độ.</strong> Dùng <a href="tests/test_outputs.py">mẫu M09</a> cho hai lượt replay có cùng ID giao dịch nhưng khác mã lượt. Phát hết trước khi khởi động từng job. Trên topic live của cụm test, gửi mẫu không có mã lượt. Kiểm tra cả bốn đầu ra Kafka, chỉ lượt được chọn xuất hiện ở replay.</li>
+    <li><strong>Thử phục hồi.</strong> Trên cụm test riêng cùng R1, phát pump, đợi checkpoint hoàn tất, ghi offset và case. Thử thay TaskManager theo M11, kiểm tra checkpoint khôi phục rồi phát dump. So mã case trong từng sàn, kiểm tra mất bản ghi và phát lại ở ranh giới checkpoint.</li>
+    <li><strong>Đo tải mô phỏng.</strong> Ghi số mẫu, p50/p95/p99, lag và backpressure. So với trường hợp Redis phản hồi chậm hoặc luồng ETH im lặng. Để riêng phép đo live sau ING-06.</li>
+  </ol>
+  <div class="note"><strong>Nếu chưa có kind</strong> · Lưu bảng chuyển trạng thái, kiểm tra tách mã lượt qua <a href="tests/test_validation.py">test_validation.py</a> và chuẩn bị đầu vào pump/dump cho R1. Sang ngày 7, để mở mục xác nhận checkpoint, offset và số bản ghi trùng sau phục hồi.</div>
+  <footer class="foot"><span>Mẫu · <a href="../../contracts/samples/onchain_transfer.valid.jsonl">giao dịch</a> · <a href="../../contracts/samples/wallet_risk.valid.jsonl">điểm ví</a> · <a href="../k8s/detector.flinkdeployment.yaml">live</a> · <a href="../k8s/detector-replay.flinkdeployment.yaml">replay</a></span><a href="#evaluation">Đánh giá →</a></footer>
+</section>
+<section id="evaluation" aria-labelledby="d7">
+  <div class="kicker"><b>06 / 11</b> Ngày 7 · DET-01, DET-05, DET-07 · R3 → R5</div>
+  <h2 id="d7">Tổng hợp kết quả R3 và chuẩn bị demo</h2>
+  <p class="lede">Ngày 7 kết thúc bằng bộ kết quả có thể chuyển cho R5. Với mỗi ca, ghi nguồn, ngày đối chứng, phiên bản rule, cảnh báo và kết quả ghép nhãn. Tách dữ liệu giả lập khỏi dữ liệu lịch sử thật.</p>
+  <table class="third">
+    <thead><tr><th>Phép đo</th><th>Cách tính hoặc điều kiện</th><th>Tiêu chí và bằng chứng</th></tr></thead>
+    <tbody>
+      <tr><th>Chạy thử DET-01</th><td data-label="Cách tính hoặc điều kiện">Ít nhất một <code>PUMP_SUSPECTED</code> có đầu cửa sổ trong ±30 phút quanh nhãn.</td><td data-label="Tiêu chí và bằng chứng">Ghi mã case, thời gian và các lý do. Giữ ca GVT làm phép kiểm tra hồi quy.</td></tr>
+      <tr><th>Recall</th><td data-label="Cách tính hoặc điều kiện">Số sự kiện ghép được chia số sự kiện hợp lệ. So đầu cửa sổ từ −10 đến +30 phút quanh nhãn, cùng cặp và sàn hoặc ALL.</td><td data-label="Tiêu chí và bằng chứng">Mục tiêu ≥ 60%. Mỗi vụ chỉ tính một lần. Báo cả tử số và mẫu số. Một ca tự chọn chưa chứng minh khả năng tổng quát.</td></tr>
+      <tr><th>Precision</th><td data-label="Cách tính hoặc điều kiện">Số cảnh báo pump ghép đúng chia tổng số cảnh báo pump. Dump không được tính là phát hiện.</td><td data-label="Tiêu chí và bằng chứng">Khi thử GVT, chỉ chấm Binance để tránh đếm trùng ALL. Giữ bản thô, ghi cỡ mẫu nếu báo precision@k. R5 duyệt cách chấm chung.</td></tr>
+      <tr><th>Độ trễ phát hiện</th><td data-label="Cách tính hoặc điều kiện">Cuối cửa sổ khớp sớm nhất trừ giờ công bố. Chặn dưới ở 0 theo hàm R5.</td><td data-label="Tiêu chí và bằng chứng">Trung vị ≤ 3 phút. Nếu không có vụ khớp, ghi thiếu kết quả và số vụ bị bỏ sót.</td></tr>
+      <tr><th>Cảnh báo sai</th><td data-label="Cách tính hoặc điều kiện">Đếm pump sai trên ngày đối chứng. Báo số ngày thực quan sát và số cặp. Tách khỏi chỉ số tính trên toàn bộ ngày replay.</td><td data-label="Tiêu chí và bằng chứng">≤ 5 cảnh báo sai/ngày/10 symbol. Khi chưa đủ độ phủ, chỉ ghi số thực đo và đánh dấu chưa kiểm chứng mục tiêu.</td></tr>
+      <tr><th>Độ trễ live</th><td data-label="Cách tính hoặc điều kiện"><code>detected_at_ts_us</code> trừ <code>window_end_ts_us</code>, chia 1.000.000 để ra giây.</td><td data-label="Tiêu chí và bằng chứng">Chờ ING-06. Mục tiêu p95 &lt; 10 giây và không có backpressure kéo dài. Ghi cỡ mẫu và cấu hình.</td></tr>
+    </tbody>
+  </table>
+  <h3>Lập bảng ngưỡng thử, giữ nguyên cấu hình chung</h3>
+  <p>Ghi kết quả gốc của <code>pump-v1</code> với z-score ≥ 5, giá tăng ≥ 15%, tỷ lệ mua chủ động ≥ 0,75 và ≥ 20 lệnh. <code>dump-v1</code> yêu cầu case mở và giá thay đổi ≤ −10%. Chỉ thử đổi một tham số mỗi lần trên tập hiệu chỉnh, lưu lý do và chênh lệch. Khóa phiên bản trước khi chạy tập giữ lại.</p>
+  <div class="note"><strong>R3 tự bàn giao được.</strong> Lưu dữ liệu mẫu, kết quả mong đợi và danh sách phép thử còn thiếu. Nếu đã replay qua Kafka, kèm <code>replay_run_id</code>, offset, biểu đồ, cặp cảnh báo pump/dump, <code>case_id</code> và kết quả chấm sơ bộ. Nếu chỉ thử ngoại tuyến, ghi rõ phạm vi.</div>
+  <div class="note coord"><strong>Bàn giao cho R5.</strong> Kèm số cảnh báo trên Kafka và trong <code>alerts_replay</code> theo từng lượt nếu có sink. Ghi riêng kết quả thử REST live. Chỉ xác nhận dashboard replay sau khi đạt các tiêu chí ở <a href="#test-r5">phần 08</a>.</div>
+  <footer class="foot"><span>Định nghĩa · <a href="../../ml/src/cg_ml/evaluation/metrics.py">evaluate</a> · <a href="src/detector/rules.py">rule hiện tại</a> · <a href="../../team/03-realtime-detection.md">R3 §5, §9</a></span><a href="#dashboard-r5">Dashboard R5 →</a></footer>
+</section>
+<section id="dashboard-r5" aria-labelledby="dashboard-title">
+  <div class="kicker"><b>07 / 11</b> R3 → R5 · Đọc mã trên GitHub · 12.12.2026</div>
+  <h2 id="dashboard-title">Dashboard chính dùng được đến đâu?</h2>
+  <p class="lede">Có thể thử danh sách cảnh báo live qua REST và kiểm tra replay tới MongoDB. Giữ trang R3 để phân tích DET-01. Chưa có đường xem replay trên dashboard chính.</p>
+  <p class="small">Đã đọc nhánh <code>ducanh-R5-(MLS01-08)</code> tại <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/serving/src/cg_serving/api.py">ce67ef7</a>. Trên <code>main · 8c88588</code>, <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/8c885880d48d589f9a1717ca6a8713122ca5eefb/serving/src/cg_serving/api.py">API</a> còn trả 501 và <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/8c885880d48d589f9a1717ca6a8713122ca5eefb/serving/src/cg_serving/sink.py">sink</a> chưa triển khai. Các nhận định dưới đây dựa trên mã nguồn, chưa chạy toàn bộ hệ thống.</p>
+  <h3>Đối chiếu đầu ra R3 với nơi nhận của R5</h3>
+  <table class="third">
+    <thead><tr><th>Luồng</th><th>Đầu ra R3</th><th>R5 đang xử lý</th></tr></thead>
+    <tbody>
+      <tr><th>Live<br>Có thể thử</th><td data-label="Đầu ra R3"><code>alerts.v1</code> theo case và <code>features.symbol_1m.v1</code> theo symbol.</td><td data-label="R5 đang xử lý"><a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/serving/src/cg_serving/sink_logic.py#L99-L119">Sink live</a> ghi alerts, cases và symbol_features_recent. <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/serving/src/cg_serving/api.py#L86-L177">REST</a> đọc được ba loại dữ liệu này.</td></tr>
+      <tr><th>Replay<br>Đến MongoDB</th><td data-label="Đầu ra R3"><code>replay.alerts.v1</code> và <code>replay.features.symbol_1m.v1</code> có mã lượt.</td><td data-label="R5 đang xử lý"><a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/serving/src/cg_serving/sink_logic.py#L21-L28">Sink replay</a> chỉ nhận alert, ghi vào <code>alerts_replay</code>. Chưa lưu feature, chưa tạo case replay. <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/serving/src/cg_serving/repo.py#L15-L48">API chỉ đọc dữ liệu live</a>.</td></tr>
+      <tr><th>Ngoại tuyến<br>R3 tự kiểm tra</th><td data-label="Đầu ra R3"><code>--engine python</code> tạo báo cáo HTML tại máy.</td><td data-label="R5 đang xử lý">Không đi qua sink. Tham số <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/serving/dashboard/api.js#L3-L24">demo</a> trên dashboard R5 bật dữ liệu mô phỏng riêng, kể cả <code>?demo=0</code>.</td></tr>
+    </tbody>
+  </table>
+  <h3>Ba điểm R5 cần đối chiếu với giao diện live</h3>
+  <ol class="steps">
+    <li><strong>Cảnh báo mới.</strong> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/serving/src/cg_serving/api.py#L181-L208">WebSocket</a> gửi trực tiếp bản ghi alert. <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/serving/dashboard/api.js#L51-L63">Giao diện</a> chỉ nhận khi <code>type</code> bằng <code>alert</code> và có <code>data</code>. Kết nối có thể báo live nhưng bỏ qua bản tin.</li>
+    <li><strong>Liên kết hồ sơ.</strong> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/serving/src/cg_serving/sink_logic.py#L58-L110">Sink</a> dùng <code>_id</code> làm khóa case. <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/serving/src/cg_serving/queries.py#L188-L194">API</a> loại khóa này. Với case mới, <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/serving/dashboard/app.js#L358-L378">danh sách</a> có thể tạo đường dẫn <code>#/cases/undefined</code> vì thiếu <code>case_id</code>.</li>
+    <li><strong>Biểu đồ.</strong> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/serving/src/cg_serving/queries.py#L197-L204">Chi tiết case</a> trả case, alerts và features. <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/serving/dashboard/app.js#L467-L477">Hàm vẽ</a> cần thêm <code>context.from_ts_us</code> và <code>context.to_ts_us</code> khi có feature.</li>
+  </ol>
+  <div class="note coord"><strong>Hợp đồng Kafka khớp.</strong> Đã so <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/contracts/kafka-topics.yaml">registry</a>, <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/contracts/schemas/alert.v1.schema.json">alert.v1</a> và <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/contracts/schemas/symbol_features_1m.v1.schema.json">symbol_features_1m.v1</a> với R3 local. Giữ nguyên cả hai schema. Chuyển ba điểm trên cho R5 xác nhận ở tầng API và giao diện.</div>
+  <footer class="foot"><span>Đối chiếu · <a href="src/detector/outputs.py">Đầu ra R3</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/serving/tests/test_sink_logic.py#L70-L100">Test replay R5</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/serving/tests/test_api.py#L107-L115">Test WebSocket</a></span><a href="#test-r5">Thứ tự thử →</a></footer>
+</section>
+<section id="test-r5" aria-labelledby="test-r5-title">
+  <div class="kicker"><b>08 / 11</b> DET-01, DET-07 · Thử với MLS-03, MLS-04, MLS-05</div>
+  <h2 id="test-r5-title">Thử tích hợp trước khi R2 bàn giao</h2>
+  <p class="lede">R3 đã kiểm tra tới đầu ra Kafka trên broker riêng. Để thử sink, chạy lại với R5 trên cùng Kafka local và MongoDB thử nghiệm. Dùng mã lượt mới, lưu phiên bản hai bên, thời gian UTC và offset.</p>
+  <h3>1 · R3 phát replay, R5 kiểm tra lưu trữ</h3>
+  <ol class="steps">
+    <li><strong>R3 đã hoàn tất bước Kafka.</strong> Đọc lại đủ 28.104 giao dịch, 5.248 feature và 8 cảnh báo trên bốn lượt, gồm hai lần phát cùng dữ liệu mỗi cặp. Xem <a href="README.md">mã lượt</a> và <a href="demo/replay-local.html">offset cùng mã cảnh báo</a>. Chỉ tính một lần cho mỗi sự kiện khi đánh giá.</li>
+    <li><strong>Có <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/serving/src/cg_serving/sink.py#L47-L85">sink R5</a> chạy <code>--mode replay</code>.</strong> Lọc <code>alerts_replay</code> theo đúng mã lượt. So từng <code>alert_id</code>, case, cửa sổ, loại và lý do với Kafka. Xác nhận cả ba bộ sưu tập live không đổi. Với GTO, kiểm tra 662 feature trên Kafka vì 0 cảnh báo chưa chứng minh đã xử lý đủ.</li>
+    <li><strong>Thử phục hồi riêng.</strong> So theo mã lượt, <code>case_id</code>, <code>alert_type</code> và <code>window_start_ts_us</code>. <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/serving/src/cg_serving/sink_logic.py#L100-L112">R5 ghi theo alert_id</a> nên phát lại cùng UUID sẽ ghi đè. Khi R3 tạo UUID mới sau khôi phục, cùng một cảnh báo có thể bị đếm hai lần.</li>
+  </ol>
+  <h3>2 · Thử live bằng dữ liệu tổng hợp mới</h3>
+  <ol class="steps">
+    <li><strong>Chuẩn bị riêng cho live.</strong> Trên cụm test, dùng mẫu pump/dump với thời gian hiện tại và baseline đúng giờ. Chạy detector và sink ở chế độ live. Mở <code>/ui/index.html</code> không kèm tham số demo trước khi phát mẫu lên <code>canonical.trades.v1</code>.</li>
+    <li><strong>Đối chiếu REST.</strong> Tải lại trang và so <code>/alerts</code> với Kafka theo ID. Lấy mã case từ alert để kiểm tra <code>/cases/{case_id}</code>. So giá đóng cửa và volume với <code>/symbols/{symbol}/features</code> cùng sàn, cùng khoảng thời gian.</li>
+    <li><strong>Nghiệm thu giao diện sau khi R5 xử lý <a href="#dashboard-r5">ba điểm ở phần 07</a>.</strong> Alert mới xuất hiện đúng một lần mà không tải lại. Từ danh sách mở đúng case, xem được lý do và biểu đồ từ 30 phút trước tới 30 phút sau khoảng cảnh báo.</li>
+  </ol>
+  <div class="note warn"><strong>Điều kiện để demo DET-01 trên dashboard chính.</strong> Đề xuất R5 lưu feature và case replay tách theo mã lượt, cho phép chọn lượt trên API và giao diện. Thử hai lượt cùng case, xác nhận không lẫn dữ liệu. Không xóa mã lượt hoặc chuyển replay sang topic live.</div>
+  <footer class="foot"><span>Bằng chứng cần lưu · Offset Kafka · Kết quả MongoDB · Phản hồi REST · Ảnh giao diện</span><a href="#quyet-dinh">Phối hợp →</a></footer>
+</section>
+<section id="quyet-dinh" aria-labelledby="d2">
+  <div class="kicker"><b>09 / 11</b> Phối hợp song song · Không phụ thuộc R2</div>
+  <h2 id="d2">Bốn quyết định cần chốt với R4 và R5</h2>
+  <p class="lede">Gửi câu hỏi từ ngày đầu và tiếp tục các ca thử ở phần 02–06 trong khi chờ phản hồi. Trước khi chọn ngưỡng dùng chung, ghi quyết định, ví dụ đầu vào và kết quả mong đợi vào PR.</p>
+  <table class="third">
+    <thead><tr><th>Chủ đề</th><th>Khác biệt đã kiểm tra</th><th>Đề xuất để nhóm duyệt</th></tr></thead>
+    <tbody>
+      <tr><th>01 · Giá BTC<br>R3 + R4</th><td data-label="Khác biệt đã kiểm tra">Giao dịch lúc 10:05:20 UTC. Demo R3 dùng giá đóng cửa nến 10:04. R4 tra giá đóng cửa nến 10:05, lúc đó nến vẫn đang chạy.</td><td data-label="Đề xuất để nhóm duyệt">Dùng nến gần nhất đã đóng trước giao dịch theo quy ước phút trước của R3. Nếu thiếu nến, giữ <code>quote_qty_usd=null</code> và báo số cửa sổ bị ảnh hưởng. Thử thêm giao dịch lúc 00:00 UTC.</td></tr>
+      <tr><th>02 · Phút vắng<br>R3 + R4</th><td data-label="Khác biệt đã kiểm tra">Demo R3 chỉ tính phút có lệnh và biết giá trị USD. R4 tính thêm phút trống là 0 trong ngày có dữ liệu. Số mẫu, trung bình và độ lệch chuẩn sẽ khác.</td><td data-label="Đề xuất để nhóm duyệt">So sánh trước bằng cùng một bản baseline. Sau đó duyệt cách tính riêng cho phút vắng, phút thiếu USD và ngày thiếu tệp. Chỉ thêm 0 khi có bằng chứng nguồn hoạt động.</td></tr>
+      <tr><th>03 · Ngày hiệu lực<br>R3 + R4</th><td data-label="Khác biệt đã kiểm tra">R4 gắn <code>as_of_date=D</code> cho dữ liệu trước D. Khi replay ngày D, R3 loại bản cùng ngày vì coi đây là dữ liệu tương lai.</td><td data-label="Đề xuất để nhóm duyệt">Chốt ý nghĩa ngày D và mốc chặn dữ liệu. Giữ kiểm tra hiện hành đến khi có test cho D−1, D, D+1 và bản quá hạn. Khi bản Redis bị loại, kiểm tra có dùng EMA hay không.</td></tr>
+      <tr><th>04 · Nhãn BTC<br>R3 + R4 + R5</th><td data-label="Khác biệt đã kiểm tra">CSV R4 có <code>pump_id</code>, <code>announce_ts_us</code>. Trình đọc đánh giá R5 yêu cầu tên cột khác và đang loại quote BTC.</td><td data-label="Đề xuất để nhóm duyệt">Ánh xạ nhãn sang <code>event_id</code>, <code>start_ts_us</code> của R5. Giữ quote BTC. Đề nghị R5 nhận ca có bằng chứng quy đổi USD hợp lệ và báo lý do cho mọi ca loại.</td></tr>
+    </tbody>
+  </table>
+  <div class="note coord"><strong>Trong lúc chờ.</strong> Giữ kết quả R3 riêng theo từng giả định. Nếu R4 chưa gửi Gold, chỉ báo kết quả trên mẫu. Nếu R5 chưa chốt tập sự kiện, giữ bảng đo ở mức thử nghiệm. Chưa kết luận chất lượng O6 chính thức.</div>
+  <h3>Thông tin nên đề nghị từ ngày 1</h3>
+  <ul>
+    <li><strong>Thái · R4</strong> — Một tệp trade canonical, kết quả Gold 60 giây, bảng giá BTCUSDT và bản baseline cùng giờ UTC cho Binance và ALL. Đề xuất dùng GTO-BTC.</li>
+    <li><strong>Đức Anh · R5</strong> — Chốt ngày đối chứng, cách chấm nhãn và loại ALL trùng. Xác nhận riêng ba điểm lệch API và phạm vi replay ở <a href="#dashboard-r5">phần 07</a>.</li>
+    <li><strong>R1</strong> — Khung giờ thử kind tách biệt, tình trạng Kafka, Redis, Flink Operator và quyền ghi checkpoint vào MinIO. Dùng giao dịch mô phỏng của R3 cho lần thử đầu tiên.</li>
+  </ul>
+  <footer class="foot"><span>Đối chiếu · <a href="src/detector/baseline.py">R3 Redis</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/58935fae93bd3ba440434cd10f9cf6539046529a/batch/src/cg_batch/silver.py">R4 Silver</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/58935fae93bd3ba440434cd10f9cf6539046529a/batch/src/cg_batch/gold.py">R4 Gold</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/ml/src/cg_ml/evaluation/events.py">R5 chọn nhãn</a></span><a href="#r2">Bàn giao R2 →</a></footer>
+</section>
+<section id="r2" aria-labelledby="r2-title">
+  <div class="kicker"><b>10 / 11</b> Sau khi có đầu ra tương ứng · Không ấn định ngày</div>
+  <h2 id="r2-title">Bốn việc cần R2 để nghiệm thu</h2>
+  <p class="lede">Kiểm tra từng luồng ngay khi R2 bàn giao. Có replay thì thử demo lịch sử trước. Có trade live thì đo độ trễ ngay cả khi chưa có ETH. ING-08 lưu Bronze phục vụ R4, không chặn các phép thử trực tiếp của R3.</p>
+  <table class="third">
+    <thead><tr><th>Ưu tiên</th><th>R2 cần bàn giao</th><th>R3 kiểm tra trước khi xác nhận</th></tr></thead>
+    <tbody>
+      <tr><th>1 · ING-07<br>Replay chung</th><td data-label="R2 bàn giao">Lệnh chạy, tệp mô tả lượt phát, một ca đã ánh xạ symbol, bản tin có USD hợp lệ và <code>replay_run_id</code> duy nhất cho cả lượt.</td><td data-label="R3 kiểm tra">Mỗi bản tin trên <code>replay.canonical.trades.v1</code> có key bằng symbol. Phát xong, ghi offset từng partition rồi mở job đúng lượt. So với replay R3 trên cùng dữ liệu, tỷ giá và baseline.</td></tr>
+      <tr><th>2 · ING-05/06<br>Giao dịch live</th><td data-label="R2 bàn giao">Mẫu Binance và OKX trên <code>canonical.trades.v1</code>, tốc độ thực tế, mốc chạy, ví dụ side và thời gian đã chuẩn hóa.</td><td data-label="R3 kiểm tra">Validate <code>canonical_trade.v1</code>, key bằng symbol, mã replay trống theo quy ước null hoặc vắng mặt. Kiểm tra loại trùng, feature từng sàn và ALL. Đo p95 live theo phần 06 với R1.</td></tr>
+      <tr><th>3 · ING-09<br>Gián đoạn</th><td data-label="R2 bàn giao">Cách thông báo khoảng mất dữ liệu theo sàn, cặp và thời gian UTC. Kèm một lần ngắt rồi kết nối lại có thể tái hiện.</td><td data-label="R3 kiểm tra">Cửa sổ bị ảnh hưởng và ALL có <code>is_complete=false</code>. Sàn còn lại giữ nguyên. Phân biệt mất giao dịch với giao dịch đến trễ. Schema trade v1 chưa có cờ gap, cần thống nhất cách truyền.</td></tr>
+      <tr><th>4 · ING-10/11<br>ETH live</th><td data-label="R2 bàn giao">Mẫu từ <code>canonical.onchain_transfers.v1</code> có cùng ID qua pending, confirmed, retracted. Nêu cách xác định <code>amount_usd</code> và thời điểm xác nhận.</td><td data-label="R3 kiểm tra">Đối chiếu khóa ví với R4. Kiểm tra cộng, trừ đúng một lần, xử lý khi USD thiếu và kiểm tra lý do trên cảnh báo. So độ trễ khi tắt và bật DET-08 trên dữ liệu thật.</td></tr>
+    </tbody>
+  </table>
+  <div class="note warn"><strong>Điểm cần xử lý trước khi phát GTO-BTC qua R2.</strong> Tại <code>vinh_final · b711dbd</code>, <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/b711dbd96ae5342520ca80477564109b3baa187a/contracts/reference/symbol_map.csv">bảng symbol</a> chưa có GTOBTC và GVTBTC. <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/b711dbd96ae5342520ca80477564109b3baa187a/libs/common/src/cryptoguard_common/binance_vision.py">Parser replay</a> để USD là null cho cặp định giá bằng BTC. Nhờ R2 và R4 chốt mapping và nơi quy đổi. Chỉ thêm symbol vẫn có thể khiến <code>volume_z</code> là null và detector bỏ qua cảnh báo.</div>
+  <h3>Nghiệm thu luồng R2 riêng với dashboard replay</h3>
+  <p>Khi có ING-07, so Kafka R3 và MongoDB R5 theo mã lượt. Chỉ chốt demo trên dashboard khi chọn được đúng lượt, mở được case và thấy đúng biểu đồ cùng lý do theo <a href="#test-r5">phần 08</a>. Lưu ảnh, mã lượt, mã case và offset.</p>
+  <footer class="foot"><span>Nguồn · <a href="../../team/02-ingestion-normalization.md">Kế hoạch R2</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/b711dbd96ae5342520ca80477564109b3baa187a/ingest/src/replay/replay_binance_vision.py">replay</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/b711dbd96ae5342520ca80477564109b3baa187a/streaming/normalizer/src/normalizer/job.py">normalizer</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/b711dbd96ae5342520ca80477564109b3baa187a/streaming/normalizer/src/normalizer/gaps.py">gap</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/b711dbd96ae5342520ca80477564109b3baa187a/ingest/src/collectors/eth_rpc.py">ETH</a> · <a href="src/detector/validation.py">đầu vào R3</a></span><a href="#ban-giao">Checklist →</a></footer>
+</section>
+<section id="ban-giao" aria-labelledby="d8">
+  <div class="kicker"><b>11 / 11</b> Kết thúc đợt triển khai · R3</div>
+  <h2 id="d8">Tách PR tự kiểm thử khỏi nghiệm thu chung</h2>
+  <p class="lede">Bốn PR đề xuất dưới đây có thể chuẩn bị trước khi R2 bàn giao. Ghi rõ phần đã kiểm tra, phần còn chờ và liên kết tới bằng chứng. Xác nhận nhánh đích của PR #2 để tránh lặp thay đổi.</p>
+  <table class="third">
+    <thead><tr><th>PR dự kiến</th><th>Tệp R3 cần xem hoặc bổ sung</th><th>Bằng chứng để review</th></tr></thead>
+    <tbody>
+      <tr><th>A · DET-01<br>Replay</th><td data-label="Tệp R3 cần xem hoặc bổ sung"><code>historical_data.py</code>, <code>demo.py</code>, <code>offline_replay.py</code>, <code>events.csv</code>, <code>test_demo.py</code></td><td data-label="Bằng chứng để review">Ca GVT giữ nguyên kết quả với cùng nguồn. Ca thứ hai có nguồn, giờ, SHA, mã lượt, kết quả và đối chứng. Tách kết quả Python, Kafka và MongoDB.</td></tr>
+      <tr><th>B · DET-02<br>So khớp</th><td data-label="Tệp R3 cần xem hoặc bổ sung"><code>features.py</code> của detector, <code>baseline.py</code>, test dữ liệu mẫu và test so sánh mới.</td><td data-label="Bằng chứng để review">Bảng sai lệch trên mẫu. Ghi riêng bước so với Gold khi có R4. Chỉ đề xuất thay ngưỡng DET-05 sau khi đối chiếu.</td></tr>
+      <tr><th>C · DET-08<br>Dòng tiền</th><td data-label="Tệp R3 cần xem hoặc bổ sung">Các mô-đun dự kiến ở phần 04, <code>case_stream.py</code>, <code>job.py</code> và test trạng thái.</td><td data-label="Bằng chứng để review">Mẫu giả lập hợp lệ, mẫu bị loại, thu hồi lặp và chế độ tắt. Tách việc bật nguồn ETH thật sang bước sau ING-10/11.</td></tr>
+      <tr><th>D · DET-06/07<br>Phục hồi</th><td data-label="Tệp R3 cần xem hoặc bổ sung">Test tích hợp, hướng dẫn chạy và khôi phục trong <code>streaming/detector/README.md</code>.</td><td data-label="Bằng chứng để review">Mẫu pump/dump, biên 30–31 phút, cách ly hai mã lượt và cách tái hiện. Ghi thêm bằng chứng phục hồi nếu R1 đã có kind.</td></tr>
+    </tbody>
+  </table>
+  <div class="note warn"><strong>Chốt riêng từng mốc.</strong> Đánh dấu các lần thử với R5 ở <a href="#test-r5">phần 08</a> và các đầu ra từ R2 ở <a href="#r2">phần 10</a>. R3 chỉ bàn giao bằng chứng và đề xuất. R5 phụ trách thay đổi trong <code>serving/</code>.</div>
+  <h3>Checklist trước khi đánh dấu hoàn thành</h3>
+  <ul class="checklist">
+    <li>Python 3.11 và profile local. Chạy <code>make lint test</code> ở gốc repo trong Linux hoặc WSL đã thiết lập môi trường. Chạy riêng <code>pytest -q -m integration streaming/detector/tests</code> với dịch vụ cần thiết. Liệt kê test bị bỏ qua.</li>
+    <li>Mọi test tạo message gọi <code>cryptoguard_common.contracts.validate</code> theo schema tương ứng. Xác nhận Kafka key của feature là symbol, của alert là case_id. Bản ghi lỗi live có lý do và thông tin nguồn.</li>
+    <li>Dùng <code>load_config()</code> và registry topic. Các thay đổi cấu hình chung, notebook, feature dùng chung và task board cần phối hợp đúng chủ sở hữu. Không tự sửa contract.</li>
+    <li>Bàn giao mã lượt, phiên bản rule, nguồn dữ liệu, offset, kết quả, hạn chế và bước tái hiện. Cập nhật README và task board theo quy trình nhóm. Kiểm tra CI xanh, có review và đã merge vào main.</li>
+  </ul>
+  <h3>Sau P3</h3>
+  <p>DET-09 cần dữ liệu hai sàn đồng bộ. DET-10 cần mẫu đối chứng cho giao dịch bất thường. DET-11 chờ giao diện mô hình của R5. DET-12 cần dữ liệu sổ lệnh từ ING-13 của R2. DET-13 đo tải cùng R1 ở P4. Các việc này nằm ngoài lịch bảy ngày.</p>
+  <footer class="foot"><span>Phiên bản đã đối chiếu · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/a11d97cb1dc8bb845595debf8d3313ac531a1656/streaming/detector/README.md">R3 a11d97c</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/58935fae93bd3ba440434cd10f9cf6539046529a/batch/README.md">R4 58935fa</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/ce67ef7a3f86b0a831daca860f15c94b328c3e71/ml/README.md">R5 ce67ef7</a> · <a href="../../docs/roadmap.md">Roadmap</a></span><a href="#tong-quan">Về đầu trang ↑</a></footer>
+</section>
+</main>
+</div>
+</body>
+</html>

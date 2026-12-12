@@ -1,0 +1,56 @@
+"""Bounded, ordered replay using the detector's Python functions, with no services."""
+
+import json
+from collections import defaultdict
+from dataclasses import replace
+
+from cryptoguard_common.contracts import validate
+from cryptoguard_common.timeutil import US_PER_SECOND, floor_to_window, now_us
+from detector.baseline import BaselineSettings, RedisBaselineReader, score_feature
+from detector.cases import advance_case, build_alert
+from detector.features import feature_key, features_for_window
+from detector.historical_data import MINUTE_US
+from detector.window_data import TradeWindow
+
+
+def replay_records(data: dict, detector: dict, run_id: str) -> dict:
+    """Use one event per call. Never reuse EMA, cases or snapshots across runs."""
+    settings = BaselineSettings(**detector.get("baseline", {}))
+    snapshots = {key: json.dumps(value) for key, value in data["snapshots"].items()}
+    reader = RedisBaselineReader(snapshots.get, settings, redis_errors=())
+    windows = defaultdict(list)
+    seen = set()
+    for trade in data["trades"]:
+        row = trade | {"replay_run_id": run_id, "ingest_ts_us": now_us()}
+        validate(row, "canonical_trade.v1")
+        if row["event_id"] in seen:
+            continue
+        seen.add(row["event_id"])
+        start = floor_to_window(row["event_ts_us"], 60)
+        windows[start, row["symbol"]].append(row)
+
+    ema, cases = {}, {}
+    records = {"features": [], "alerts": []}
+    for (start, symbol), trades in sorted(windows.items()):
+        window = TradeWindow(symbol, run_id, start, start + MINUTE_US, tuple(trades), (), ())
+        for feature in features_for_window(window, computed_at_ts_us=now_us()):
+            key = feature_key(feature)
+            scored, ema[key] = score_feature(
+                feature, reader.lookup(feature), ema.get(key), settings
+            )
+            if scored.baseline_source == "redis":
+                scored = replace(scored, baseline_source="snapshot")
+            validate(scored.feature, "symbol_features_1m.v1")
+            records["features"].append({"record": scored.feature})
+            cases[key], hit = advance_case(
+                cases.get(key),
+                scored,
+                detector["pump_rule"],
+                detector["dump_rule"],
+                gap_us=detector["case_merge_minutes"] * 60 * US_PER_SECOND,
+            )
+            if hit:
+                alert = build_alert(hit, scored.feature, cases[key].case.case_id)
+                validate(alert, "alert.v1")
+                records["alerts"].append({"record": alert})
+    return records

@@ -38,7 +38,7 @@
   .seg button{border-color:transparent;background:transparent;color:var(--muted);padding:4px 9px}
   .seg button[aria-pressed=true]{color:var(--fg);background:#203746}
   .primary{background:#53d9bf;color:#071918;border:1px solid #53d9bf;font-weight:720}
-  .plot{width:100%;height:345px;display:block;margin-top:8px}
+  .plot{width:100%;height:420px;display:block;margin-top:8px}
   .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:7px 0 14px}
   .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--cyan)}
   .dot.gold{background:var(--gold)}.dot.blue{background:#5596cb}
@@ -65,7 +65,15 @@
   .status{font-size:13px;color:var(--muted);margin-top:12px}
   .empty{margin:24px 0;max-width:650px}
   @media(max-width:830px){.shell{padding:0 16px 32px}.main-grid,.lower{grid-template-columns:1fr}.hero{align-items:start}.summary{grid-template-columns:repeat(2,1fr)}.event strong{font-size:15px}}
-  @media(max-width:475px){.shell{padding-inline:12px}.hero{display:block;padding-top:21px}.event{margin-top:13px}.card{padding:13px}.plot{height:300px}.row{gap:8px}.stat{padding:10px 12px}.stat strong{font-size:24px}.player{gap:6px}.player button,.player select{padding:6px}.subtitle{font-size:13px}}
+  @media(max-width:475px){.shell{padding-inline:12px}.hero{display:block;padding-top:21px}.event{margin-top:13px}.card{padding:13px}.plot{height:360px}.row{gap:8px}.stat{padding:10px 12px}.stat strong{font-size:24px}.player{gap:6px}.player button,.player select{padding:6px}.subtitle{font-size:13px}}
+  .chooser{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:20px}
+  .chooser button[aria-pressed=true]{background:#153d38;border-color:#58e2c6;color:#a7ffeb}
+  .chooser span{font-size:13px;color:var(--muted)}
+  .cyan-line{background:#c29afa}
+  .threshold{color:#ffcb75}
+  .source,.lower .card{overflow-x:auto}
+  .stat{min-width:0}.stat strong,.mono{overflow-wrap:anywhere}
+  @media(max-width:475px){.stat strong{font-size:20px}.player input{min-width:0}}
 </style>
 </head>
 <body>
@@ -76,8 +84,9 @@
   </header>
   <p id="status" class="status" aria-live="polite" hidden></p>
   <main id="main" hidden>
+    <div id="events" class="chooser" role="group" aria-label="Chọn sự kiện"></div>
     <section class="hero" aria-label="Sự kiện được đối chiếu">
-      <div><h1 id="market">GVT / BTC</h1><p id="subtitle" class="subtitle muted"></p></div>
+      <div><h1 id="market"></h1><p id="subtitle" class="subtitle muted"></p></div>
       <div class="event"><strong id="label"></strong><span class="muted">Mốc nhãn nghiên cứu</span></div>
     </section>
     <section aria-labelledby="stream-title">
@@ -87,16 +96,17 @@
     <div class="main-grid">
       <section class="card" aria-labelledby="chart-title">
         <div class="row">
-          <h2 id="chart-title">Giá và khối lượng</h2>
+          <h2 id="chart-title">Giá, khối lượng và z-score</h2>
           <div class="seg" aria-label="Chọn ngày" role="group">
             <button type="button" data-day="event" aria-pressed="true">Ngày pump</button>
             <button type="button" data-day="control" aria-pressed="false">Ngày đối chứng</button>
           </div>
         </div>
-        <canvas class="plot" id="plot" role="img" aria-label="Giá đóng cửa tính bằng BTC và khối lượng quy đổi USD theo phút UTC"></canvas>
+        <canvas class="plot" id="plot" role="img" aria-label="Giá đóng cửa tính bằng BTC và khối lượng USD cùng z-score theo phút UTC"></canvas>
         <div class="legend">
           <span><i class="dot"></i>Giá đóng cửa (BTC)</span>
           <span><i class="dot blue"></i>Khối lượng (USD)</span>
+          <span><i class="dot cyan-line"></i>Volume z-score</span>
           <span><i class="dot gold"></i>Mốc nhãn / cảnh báo</span>
         </div>
         <div class="player">
@@ -109,6 +119,7 @@
       <section class="card" aria-labelledby="alerts-title">
         <div class="row"><h2 id="alerts-title">Cảnh báo trên Kafka</h2><select id="venue" aria-label="Nhóm cảnh báo"><option value="binance">Binance</option><option value="ALL">ALL</option></select></div>
         <div class="alerts" id="alerts"></div>
+        <div id="diagnosis"></div>
       </section>
     </div>
     <div class="lower">
@@ -116,7 +127,7 @@
       <section class="card" aria-labelledby="metrics-title"><h2 id="metrics-title">Kết quả theo nhãn</h2><div id="metrics"></div></section>
     </div>
     <details class="source">
-      <summary>Nguồn dữ liệu và offset Kafka</summary>
+      <summary id="source-title">Nguồn dữ liệu và offset Kafka</summary>
       <div id="sources"></div>
     </details>
   </main>
@@ -126,7 +137,9 @@
 <script>
 "use strict";
 const byId = id => document.getElementById(id);
-const report = JSON.parse(byId("replay-data").textContent.replace("<!--REPLAY_DATA-->", ""));
+const payload = JSON.parse(byId("replay-data").textContent.replace("<!--REPLAY_DATA-->", ""));
+const reports = Array.isArray(payload) ? payload : payload ? [payload] : [];
+let report = reports[0];
 const number = new Intl.NumberFormat("vi-VN", {maximumFractionDigits: 2});
 const utc = new Intl.DateTimeFormat("vi-VN", {timeZone:"UTC",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const timeOf = t => utc.format(new Date(t / 1000));
@@ -153,7 +166,14 @@ function table(headers, rows) {
 }
 
 function renderReport() {
+  const local = report.engine === "python";
+  for(const id of ["summary","runs","metrics","sources","alerts","diagnosis"]) byId(id).replaceChildren();
+  delete byId("alerts").dataset.items;
   byId("main").hidden = false;
+  byId("stream-title").textContent = local ? "Replay Python · Dữ liệu lịch sử, baseline trong bộ nhớ" : "Replay Kafka · Flink · Redis";
+  byId("alerts-title").textContent = local ? "Cảnh báo mô phỏng" : "Cảnh báo trên Kafka";
+  byId("runs-title").textContent = local ? "Dữ liệu theo ngày UTC" : "Đối chiếu hai lần chạy";
+  byId("source-title").textContent = local ? "Nguồn và kiểm tra SHA-256" : "Nguồn dữ liệu và offset Kafka";
   byId("market").textContent = report.symbol.replace("-", " / ");
   byId("subtitle").textContent = "Replay giao dịch lịch sử · Binance Spot · " + report.event_day;
   byId("label").textContent = timeOf(report.label_ts_us) + " UTC";
@@ -161,30 +181,45 @@ function renderReport() {
   const cases = new Set(report.alerts.map(a=>a.record.case_id)).size;
   const topic = suffix => latest.offsets.find(item=>item.topic.endsWith(suffix))?.topic ?? "";
   for (const [label,value,note] of [
-    ["Kafka · Đầu vào", fa(latest.trades)+" trade", topic("canonical.trades.v1")],
-    ["Flink · Tính feature", fa(latest.features)+" feature", "Cửa sổ 1 phút · baseline Redis"],
-    ["Kafka · Cảnh báo", fa(latest.alerts)+" alert", topic("alerts.v1")+" · "+fa(cases)+" case"],
+    [local?"Đầu vào":"Kafka · Đầu vào", fa(latest.trades)+" trade", local?"Ngày đối chứng và ngày pump":topic("canonical.trades.v1")],
+    [local?"Cửa sổ 1 phút":"Flink · Tính feature", fa(latest.features)+" feature", "Binance và ALL"],
+    [local?"Kết quả":"Kafka · Cảnh báo", fa(latest.alerts)+" alert", (local?"Pump và dump":topic("alerts.v1"))+" · "+fa(cases)+" case"],
     ["Độ trễ theo nhãn", evaluation.median_delay_s === null ? "—" : fa(evaluation.median_delay_s)+" s", "Mốc nhãn → cuối cửa sổ phát hiện"]
   ]) {
     const item = node("div","stat");
     item.append(node("span","",label),node("strong","",value),node("small","",note));
     byId("summary").append(item);
   }
-  const rows=report.runs.map(r=>[r.speed ? fa(r.speed)+"×" : "Không chờ", fa(r.send_seconds)+" s",fa(r.flink_seconds)+" s",fa(r.features),fa(r.alerts)]);
-  byId("runs").append(table(["Tốc độ nạp","Nạp","Flink","Feature","Alert"],rows));
-  const same = report.parity.alerts && report.parity.features;
-  byId("runs").append(node("p","result-note "+(same?"accent":"muted"),same ? "Hai run khớp nội dung feature và alert." : "Hai run có chênh lệch nội dung."));
+  if(local){
+    byId("runs").append(table(["Ngày","Vai trò","Giao dịch"],[
+      [report.baseline_day,"Tính baseline",fa(report.trade_counts[report.baseline_day])],
+      [report.control_day,"Đối chứng",fa(report.trade_counts[report.control_day])],
+      [report.event_day,"Có nhãn pump",fa(report.trade_counts[report.event_day])]
+    ]));
+    byId("runs").append(node("p","result-note muted","Chạy logic Python theo thứ tự thời gian. Chưa kiểm chứng Kafka, watermark hoặc độ trễ live."));
+  } else {
+    const rows=report.runs.map(r=>{
+      const diff=Object.keys(r.python_parity ?? {}).filter(k=>!r.python_parity[k]);
+      const comparison=!r.python_parity?"Chưa đo":diff.length?"Lệch "+diff.join(", "):"Khớp";
+      return [r.speed ? fa(r.speed)+"×" : "Không chờ", fa(r.send_seconds)+" s",fa(r.flink_seconds)+" s",fa(r.features),fa(r.alerts),comparison];
+    });
+    byId("runs").append(table(["Tốc độ nạp","Nạp","Flink","Feature","Alert","So với Python"],rows));
+    const same = report.parity.alerts && report.parity.features;
+    byId("runs").append(node("p","result-note "+(same?"accent":"muted"),same ? "Hai lượt Flink khớp nội dung feature và cảnh báo." : "Hai lượt Flink có chênh lệch nội dung."));
+    byId("runs").append(node("p","result-note muted","So toàn bộ cửa sổ với Python, kể cả ngày đối chứng. Tốc độ chỉ áp dụng khi nạp vào Kafka trước khi chạy Flink."));
+  }
   byId("runs").append(node("p","result-note muted","Run đang hiển thị "+latest.run_id));
   byId("metrics").append(table(["Chỉ số","Binance"],[
     ["Recall",pct(evaluation.recall)+" ("+evaluation.detected_events+"/"+evaluation.events+")"],
-    ["Precision@5",pct(evaluation.precision_at_5)+" · "+evaluation.ranked_alerts+" alert"],
+    ["Precision",evaluation.ranked_alerts ? pct(evaluation.precision) : "—"],
+    ["Precision@5",evaluation.ranked_alerts ? pct(evaluation.precision_at_5)+" · "+evaluation.ranked_alerts+" alert" : "— Chưa có cảnh báo pump"],
     ["Alert pump ngày đối chứng",fa(evaluation.control_pump_alerts)],
     ["Alert pump ngoài khung nhãn / ngày",fa(evaluation.false_alerts_per_day)]
   ]));
-  byId("metrics").append(node("p","result-note muted","Một vụ được chọn để chạy smoke. Đối chiếu R5 sử dụng 10 phút trước và 30 phút sau mốc nhãn."));
+  byId("metrics").append(node("p","result-note muted","Kết quả riêng cho ca này, chỉ chấm Binance từ −10 đến +30 phút. Phép thử ±30 phút: "+(report.smoke_pass?"có tín hiệu.":"không có tín hiệu.")));
   const src = byId("sources"), files = node("ul");
   src.append(node("p","result-note","Baseline từ "+report.baseline_day+" UTC. Các ngày kiểm tra là "+report.control_day+" và "+report.event_day+". Khối lượng USD dùng BTCUSDT đóng nến phút trước."));
-  src.append(node("p","result-note","Baseline giờ 17 UTC có "+(report.baseline?.n_windows ?? 0)+" cửa sổ. Rule "+report.rules.pump_rule.version+" / "+report.rules.dump_rule.version+"."));
+  src.append(node("p","result-note","Baseline giờ "+timeOf(report.label_ts_us).slice(0,2)+" UTC có "+(report.baseline?.n_windows ?? 0)+" cửa sổ. Rule "+report.rules.pump_rule.version+" / "+report.rules.dump_rule.version+"."));
   for (const file of report.source_files) {
     const item=node("li"), link=node("a","",file.url.split("/").at(-1));
     link.href=file.url;link.rel="noopener noreferrer";link.target="_blank";
@@ -192,10 +227,18 @@ function renderReport() {
     files.append(item);
   }
   src.append(files);
+  if(local) return;
   for (const run of report.runs) {
     src.append(node("h3","mono",run.run_id));
     src.append(table(["Topic","Partition","Offset đầu","Offset cuối (loại trừ)"],
       run.offsets.filter(r=>r.end_exclusive>r.start).map(r=>[r.topic,r.partition,r.start,r.end_exclusive])));
+    if (!run.alert_rows) continue;
+    if (run.alert_rows.length) {
+      src.append(table(["Case ID","Loại","Alert ID","Partition / offset"],
+        run.alert_rows.map(({record:a,partition,offset})=>[a.case_id,a.alert_type,a.alert_id,partition+" / "+offset])));
+    } else {
+      src.append(node("p","result-note muted","Không có cảnh báo trong lượt này. Đã đọc "+fa(run.features)+" feature từ Kafka."));
+    }
   }
 }
 
@@ -211,7 +254,7 @@ function draw() {
   if (!width) return;
   canvas.width=width*ratio;canvas.height=height*ratio;
   const ctx=canvas.getContext("2d");ctx.scale(ratio,ratio);ctx.font="11px Consolas, monospace";
-  const left=12,right=width-82,top=22,bottom=height-101,volTop=bottom+13,volBottom=height-23;
+  const left=12,right=width-82,top=22,bottom=height-176,volTop=bottom+13,volBottom=height-104,zTop=volBottom+12,zBottom=height-23;
   const values=points.map(p=>p.close);
   const minimum=values.length ? Math.min(...values) : 0;
   const span=values.length ? (Math.max(...values)-minimum)||minimum*.01||1 : 1;
@@ -220,7 +263,7 @@ function draw() {
   for (let i=0;i<5;i++) {
     const value=minimum+span*i/4,y=price(value);
     ctx.strokeStyle="#263747";ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();
-    if (points.length) {ctx.fillStyle="#a6b9cc";ctx.fillText(value.toFixed(7),right+8,y+4);}
+    if (points.length) {ctx.fillStyle="#a6b9cc";ctx.fillText(value.toFixed(minimum<0.00001?9:7),right+8,y+4);}
     const t=start+(end-start)*i/4;
     ctx.fillStyle="#a6b9cc";ctx.fillText(timeOf(t),Math.min(right-24,x(t)-6),height-6);
   }
@@ -229,6 +272,22 @@ function draw() {
   for (const f of visible) {
     const h=(f.volume_usd??0)/vmax*(volBottom-volTop);
     ctx.fillStyle="#4d88b8";ctx.fillRect(x(f.window_start_ts_us)-bar/2,volBottom-h,bar,h);
+  }
+  const cutoff=report.rules.pump_rule.volume_z_min;
+  const scores=points.map(p=>p.volume_z).filter(Number.isFinite);
+  const zMin=Math.min(0,...scores),zMax=Math.max(cutoff,...scores);
+  const zY=v=>zBottom-(v-zMin)/(zMax-zMin)*(zBottom-zTop);
+  ctx.fillStyle="#a6b9cc";
+  ctx.fillText("USD",right+8,volTop+10);
+  ctx.fillText(fa(vmax),right+8,volTop+25);
+  ctx.fillText("z "+fa(zMax),right+8,zTop+9);
+  ctx.fillText("≥ "+fa(cutoff),right+8,zBottom-3);
+  ctx.strokeStyle="#956baf";ctx.setLineDash([3,3]);
+  ctx.beginPath();ctx.moveTo(left,zY(cutoff));ctx.lineTo(right,zY(cutoff));ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="#c29afa";
+  for(const f of visible) if(Number.isFinite(f.volume_z)){
+    const y=zY(f.volume_z),baseline=zY(0);
+    ctx.fillRect(x(f.window_start_ts_us)-bar/2,Math.min(y,baseline),bar,Math.max(1,Math.abs(y-baseline)));
   }
   if (visible.length) {
     const gradient=ctx.createLinearGradient(0,top,0,bottom);
@@ -243,7 +302,7 @@ function draw() {
   }
   if (selectedDay==="event") {
     ctx.strokeStyle="#ffcb75";ctx.setLineDash([4,5]);ctx.beginPath();
-    ctx.moveTo(x(center),top);ctx.lineTo(x(center),volBottom);ctx.stroke();ctx.setLineDash([]);
+    ctx.moveTo(x(center),top);ctx.lineTo(x(center),zBottom);ctx.stroke();ctx.setLineDash([]);
     ctx.fillStyle="#ffcb75";ctx.fillText("Nhãn "+timeOf(center),Math.min(x(center)+5,right-80),top-5);
   }
   for (const alert of alerts.filter(a=>a.record.window_end_ts_us<=cursor+minute)) {
@@ -254,8 +313,35 @@ function draw() {
   }
   const snapshot=visible.at(-1);
   byId("cursor-info").textContent=timeOf(cursor)+" UTC"+(snapshot
-    ? "  ·  "+snapshot.close.toFixed(8)+" BTC  ·  "+fa(snapshot.volume_usd??0)+" USD  ·  "+snapshot.trade_count+" trade"
+    ? "  ·  "+snapshot.close.toFixed(8)+" BTC  ·  "+(snapshot.volume_usd==null?"—":fa(snapshot.volume_usd))+" USD  ·  z "+(snapshot.volume_z==null?"—":fa(snapshot.volume_z))+"  ·  "+snapshot.trade_count+" trade"
     : "  ·  chưa có giao dịch");
+  const detail=byId("diagnosis");
+  detail.replaceChildren();
+  const focus=visible.find(p=>p.window_start_ts_us===center) ?? snapshot;
+  if(focus){
+    const rule=report.rules.pump_rule;
+    detail.append(node("h3","result-note","Điều kiện pump lúc "+timeOf(focus.window_start_ts_us)+" UTC"));
+    const tests=[
+      ["Volume z",focus.volume_z,rule.volume_z_min,1,""],
+      ["Giá tăng",focus.price_change_pct,rule.price_change_pct_min,1,"%"],
+      ["Tỷ lệ mua",focus.taker_buy_ratio,rule.taker_buy_ratio_min,100,"%"],
+      ["Số lệnh",focus.trade_count,rule.min_trades,1,""]
+    ];
+    const checks=table(["Chỉ số","Thực tế","Tối thiểu"], tests.map(([name,v,t,m,u])=>[name,v==null?"—":fa(v*m)+u,fa(t*m)+u]));
+    const failed=[];
+    tests.forEach(([name,v,t],i)=>{if(v==null || v<t){checks.rows[i+1].className="threshold";failed.push(name.toLowerCase());}});
+    detail.append(checks,node("p","result-note muted",failed.length?"Chưa đạt tại phút này · "+failed.join(", "):"Đủ bốn điều kiện tại phút này."));
+    if(selectedDay==="event" && cursor===end){
+      const scored=visible.filter(f=>f.window_start_ts_us>=center-10*minute);
+      if(scored.length){
+        const peak=Math.max(...scored.map(f=>f.price_change_pct));
+        const missing=scored.filter(f=>f.volume_z==null).length;
+        detail.append(node("p","result-note muted","Từ −10 đến +30 phút có "+scored.length+
+          " cửa sổ giao dịch. Mức tăng giá cao nhất trong một phút là "+fa(peak)+"%. "+
+          (missing ? missing+" cửa sổ thiếu z-score." : "")));
+      }
+    }
+  }
   renderAlerts(alerts.filter(a=>a.record.window_end_ts_us<=cursor+minute));
 }
 
@@ -273,7 +359,7 @@ function renderAlerts(alerts) {
     for (const reason of alert.reasons) list.append(node("li","",reason.code+" · "+reason.value+(reason.threshold===null?"":" / "+reason.threshold)));
     item.append(title,node("p","meta","Cửa sổ "+timeOf(alert.window_start_ts_us)+"–"+timeOf(alert.window_end_ts_us)+" UTC"),
       node("p","meta mono",alert.case_id),list,
-      node("p","meta mono",evidence.topic+" / p"+evidence.partition+" / offset "+evidence.offset));
+      node("p","meta mono",evidence.topic ? evidence.topic+" / p"+evidence.partition+" / offset "+evidence.offset : "Baseline · "+alert.evidence.baseline_source));
     root.append(item);
   }
 }
@@ -302,7 +388,25 @@ for (const button of document.querySelectorAll("[data-day]")) button.addEventLis
   draw();
 });
 
-if(report){renderReport();draw();window.addEventListener("resize",draw);}
+if(report){
+  if(reports.length>1){
+    const root=byId("events");
+    root.append(node("span","","Sự kiện"));
+    for(const item of reports){
+      const hits=item.evaluation.detected_events;
+      const button=node("button","",item.symbol+" · "+(hits?"Phát hiện":"Bỏ sót"));
+      button.setAttribute("aria-pressed",String(item===report));
+      button.addEventListener("click",()=>{
+        pause();report=item;selectedDay="event";byId("cursor").value=60;byId("venue").value="binance";
+        for(const b of root.querySelectorAll("button")) b.setAttribute("aria-pressed",String(b===button));
+        for(const b of document.querySelectorAll("[data-day]")) b.setAttribute("aria-pressed",String(b.dataset.day==="event"));
+        renderReport();draw();
+      });
+      root.append(button);
+    }
+  }
+  renderReport();draw();window.addEventListener("resize",draw);
+}
 else byId("empty").hidden=false;
 
 if(location.protocol==="http:" && location.hostname==="127.0.0.1"){
@@ -314,7 +418,7 @@ if(location.protocol==="http:" && location.hostname==="127.0.0.1"){
       const body=await response.json();
       if(body.state==="running"){
         button.disabled=true;status.hidden=false;
-        status.textContent="Đang nạp dữ liệu và chạy hai lượt Kafka–Flink–Redis…";
+        status.textContent="Đang nạp dữ liệu và chạy replay…";
         setTimeout(()=>watch(true),1000);
       }else if(body.state==="done" && waiting) location.reload();
       else {

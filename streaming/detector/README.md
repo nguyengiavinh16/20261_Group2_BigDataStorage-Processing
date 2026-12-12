@@ -410,64 +410,165 @@ replacement check above.
 
 ## M12 · Historical replay demo
 
-The demo replays actual GVT/BTC spot trades from Binance Vision against
-the La Morgia et al. pump labels. The dataset lists 17:59 and 18:00 UTC
-on 2020-09-17 for the same pair. The demo treats them as one event and
-uses the earliest timestamp. The event was selected to exercise the
-existing rules. Its recall and precision describe this smoke run.
+### DET-01 · Start without R2
 
-| UTC date | Use |
-|---|---|
-| 2020-09-15 | Calibrate a Redis baseline for each hour from populated 1-minute windows. |
-| 2020-09-16 | Replay one complete control day without a GVT/BTC label in the source dataset. |
-| 2020-09-17 | Replay the full labeled event day. |
+From the repository root, use Python 3.11 with the dev requirements installed.
+The Python engine needs no broker, Redis, Spark or Flink. It downloads the
+selected Binance Vision daily ZIPs and research labels on the first run.
+For Linux or WSL:
 
-The runner checks the Binance archive SHA-256 files. For each GVT/BTC
-trade it converts BTC quote volume using the previously closed BTCUSDT
-one-minute candle as the USD proxy. Calibration uses only 2020-09-15.
-GVT-BTC mapping is scoped to the demo. The runner leaves existing Redis
-baselines in place and reports a conflict if their values differ.
+```bash
+export PYTHONPATH="streaming/detector/src:ml/src:${PYTHONPATH:-}"
+python -m detector.demo --engine python --event GVT --event GTO
+```
+
+In PowerShell:
+
+```powershell
+$env:PYTHONPATH = "streaming/detector/src;ml/src;libs/common/src"
+python -m detector.demo --engine python --event GVT --event GTO
+```
+
+Open `streaming/detector/demo/replay-python.html`. Switch between events,
+control and pump days, or Binance and ALL. The chart shows price, volume
+and volume z-score. The rule table compares the announcement minute to
+the configured thresholds, falling back to the last visible trade window
+if there is no trade at that minute. The displayed time identifies the window.
+
+Use `--cache-dir PATH` to change the default `~/.cache/cg-historical`.
+After the first run add `--cache-only` to prohibit downloads. A missing
+label file, ZIP or checksum stops that run. For a small synthetic test with
+no historical files, run `pytest -q streaming/detector/tests/test_detector_flow.py`.
+
+[Event catalog](demo/events.csv) · all dates and times UTC, Binance spot.
+
+| Pair | Baseline | Control | Pump | First announcement | Purpose |
+|---|---|---|---|---|---|
+| GVT-BTC | 2020-09-15 | 2020-09-16 | 2020-09-17 | 17:59 | Default regression case, includes the 18:00 label |
+| GTO-BTC | 2020-11-01 | 2020-11-02 | 2020-11-03 | 16:00 | Second candidate |
+| DNT-BTC | 2020-02-25 | 2020-02-26 | 2020-02-27 | 16:00 | Reserve candidate, use instead of GTO |
+
+Selecting GVT and GTO requests six distinct dates and three symbols including
+BTC-USDT. All three events exceed the seven-day local budget and are rejected
+before I/O. Every label time must match the catalog. Exact duplicate labels
+are counted once. Baseline and control days must be free of same-pair labels.
+Each run checks ZIP checksums, uses the previous closed BTCUSDT minute for
+USD and leaves missing rates null. Symbol mappings apply only inside this demo.
+
+Python reuses the detector's window, baseline, rule and case functions.
+It processes ordered, deduplicated trades, using fresh in-memory state per
+event. Each hourly baseline uses populated minutes from one prior day. Alerts
+identify that source as `snapshot` or the existing `ema` fallback. This mode
+cannot measure live latency, watermark handling, Flink recovery or Kafka parity.
+
+### Initial Python results · unchanged pump-v1
+
+| Pair | Replay trades | Features | Alerts including ALL | Binance event delay | Control pumps |
+|---|---:|---:|---:|---:|---:|
+| GVT-BTC | 11,340 | 1,962 | 4 | 60 s | 0 |
+| GTO-BTC | 2,712 | 662 | 0 | Miss | 0 |
+
+| Announcement minute | Volume z ≥ 5 | Price change ≥ 15% | Buy ratio ≥ 75% | Trades ≥ 20 |
+|---|---:|---:|---:|---:|
+| GVT 17:59 | 233.76 | 27.48% | 81.84% | 526 |
+| GTO 16:00 | 261.19 | 5.41% | 73.77% | 119 |
+
+GTO's largest one-minute change across the 27 populated windows in the
+−10/+30 minute evaluation range was 5.41%. Lowering the buy ratio alone
+would still miss it. Retain pump-v1 as the reference until R4 and R5 agree on
+the FX minute, baseline population and independent evaluation days. GVT was
+selected to exercise the rule. These two cases are exploratory and cannot
+establish O6 or a production threshold. A candidate miss remains visible
+in the report. CLI failure covers a regression smoke miss or a Flink
+comparison mismatch.
+
+### Kafka and Flink comparison
 
 Use a disposable local Kafka and Redis with the three replay topics
 from the registry, the Flink connector JAR, and the dev Python
-dependencies. Run from the repository root on Linux or WSL.
+dependencies. Use a replay-only Redis instance. Set `CG_REDIS__REPLAY_URL`
+to its URL if the regular `redis.url` serves live traffic. Without this
+override the original disposable Redis setup is used. A conflicting baseline
+aborts before publishing that event. Run from the repository root on Linux
+or WSL. Populate the cache with the Python command above first, or
+supply `--cache-dir` pointing to the six previously downloaded dates.
+Set `CG_KAFKA__BOOTSTRAP_SERVERS` when the test broker differs from
+the local profile.
 
 ```bash
 export PYTHONPATH="streaming/detector/src:ml/src:${PYTHONPATH:-}"
 export CG_FLINK_JARS=file:///absolute/path/flink-sql-connector-kafka-3.3.0-1.20.jar
-python -m detector.demo
+python -m detector.demo --engine flink --event GVT --event GTO --cache-only
 # For a local page with a button that runs the pipeline
-python -m detector.demo --serve 8746
+python -m detector.demo --engine flink --event GVT --event GTO --cache-only --serve 8746
 ```
 
 Open `streaming/detector/demo/replay-local.html` to inspect the latest
 actual result and play the two timelines offline. With `--serve`,
 open `http://127.0.0.1:8746/` and click **Chạy detector**. The server
-uses the same runner and loads the new report when both jobs finish.
+uses the same runner and loads the new report when all jobs finish.
 The output HTML and archive cache are local artifacts.
 
 Each run records its run ID, Kafka offset ranges, producer duration and
 Flink duration. The first producer is paced at 3600× by default and the
 second publishes without pacing. The bounded detector reads the selected
 run from Kafka after production completes. The runner reads all new
-output from Kafka, checks contract schemas and keys and compares the
-business fields across both runs. The HTML shows the streaming stages
-with the measured input, feature and alert counts, and displays Binance
-and ALL alerts with Kafka coordinates for both timelines.
+output from Kafka, checks contract schemas and keys, then compares both
+runs to each other and to an in-memory replay of the same trades. Checks
+cover every populated minute on both days, including duplicate counts,
+case IDs, rule versions, reasons and evidence. Only run IDs, alert UUIDs
+and processing timestamps are excluded. For comparison, the offline
+`snapshot` source corresponds to the same snapshot seeded into Redis.
+An EMA fallback still fails that comparison. The HTML keeps both sets of
+alert IDs and Kafka coordinates under the source details. The charts
+show the unpaced run. The runner writes the report before failing a
+comparison so the mismatched run can be inspected.
 
 R5 evaluation helpers score the Binance alerts to avoid counting the
 ALL mirror twice. The report records recall, precision@5, the number
 of available ranked alerts, median event-time delay and unmatched pump
 alerts per day across the two replay days. The smoke window is ±30
 minutes. The R5 scoring window uses 10 minutes before and 30 minutes
-after the label. The resulting Kafka evidence is the handoff for the
-R5 serving sink and dashboard.
+after the label.
 
-In the verified local runs, each mode read 11,340 trades and emitted
-1,962 features and four alerts. Binance and ALL each carried one pump
-and one dump in the same case. The selected pump window began at
-17:59 UTC, the event-time detection delay was 60 seconds, and the
-control day produced zero pump alerts. Both runs matched on business
-fields.
+### DET-01 · Verified local replay on 2026-12-12
+
+Kafka 4.1.2 in KRaft mode, three partitions per replay topic, Redis 7.0.15,
+PyFlink 1.20.5 local mini-cluster, Python 3.11 and Java 17 on WSL.
+The two speeds apply to publishing before the bounded Flink job starts.
+The following are per-run counts with the unchanged pump-v1 rule.
+
+| Pair | Producer | Run ID | Trades | Features | Alerts | Matches Python |
+|---|---|---|---:|---:|---:|---|
+| GVT-BTC | 3600× | `det01-gvt-btc-2a7bde5c1f31` | 11,340 | 1,962 | 4 | Yes |
+| GVT-BTC | Unpaced | `det01-gvt-btc-1944481415af` | 11,340 | 1,962 | 4 | Yes |
+| GTO-BTC | 3600× | `det01-gto-btc-243b0eab918c` | 2,712 | 662 | 0 | Yes |
+| GTO-BTC | Unpaced | `det01-gto-btc-ea449b113b2e` | 2,712 | 662 | 0 | Yes |
+
+Each GVT run had one pump followed by one dump in each of two cases,
+`GVT-BTC:binance:1600365540000000` and `GVT-BTC:ALL:1600365540000000`.
+The Binance detection window ended 60 seconds after the label. Both
+control days had zero pump alerts. GTO was missed for the same reasons
+as in the Python table above. The complete input and output offset ranges
+were read back from the isolated broker and checked by run ID.
+
+For a repeatable integration test, point the following variables at
+the isolated test services and the populated cache. Keep the connector
+JAR and Python paths from the example above. Set both service variables
+explicitly in this shell. The test uses a 36,000×
+producer and an unpaced producer to reduce wait time. It requires an
+exclusive writer because it also checks per-topic offset deltas.
+
+```bash
+export CG_DETECTOR_TEST_ARCHIVE="$HOME/.cache/cg-historical"
+export CG_DETECTOR_TEST_KAFKA="$CG_KAFKA__BOOTSTRAP_SERVERS"
+export CG_DETECTOR_TEST_REDIS_URL="$CG_REDIS__REPLAY_URL"
+pytest -q -m integration streaming/detector/tests/test_demo.py
+```
+
+For the R5 handoff, replay against a shared test broker with the replay
+sink enabled and compare the new IDs with `alerts_replay` per run.
+The local run stops at Kafka. It does not establish dashboard delivery,
+live latency, R2 ingestion or the final O6 score.
 
 [Research labels](https://github.com/SystemsLab-Sapienza/pump-and-dump-dataset/blob/master/pump_telegram.csv) · [Binance Vision archives](https://github.com/binance/binance-public-data)
