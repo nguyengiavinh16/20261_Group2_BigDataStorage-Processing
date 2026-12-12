@@ -164,7 +164,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
   <header class="hero">
     <div class="eyebrow">01 / 11 &nbsp;·&nbsp; CryptoGuard &nbsp;/&nbsp; R3 <time datetime="2026-12-12">12.12.2026</time></div>
     <h1 id="title">Kế hoạch R3 trước khi R2 bàn giao</h1>
-    <p><strong>DET-08 · Đã thử bằng Python và PyFlink.</strong> Dòng tiền giả lập 25.000 USD nâng điểm pump từ 0,86 lên 0,91. Giữ tắt trên live và replay. Tiếp theo là thử phục hồi trên kind với R1.</p>
+    <p><strong>DET-06 và DET-07 · Đã thử local.</strong> Hai lượt replay và một lượt live giả lập đều cho 8 feature, 4 cảnh báo và 2 case. Tiếp theo là đánh giá DET-05 trên GVT và GTO. Thử kind khi có cụm của R1.</p>
   </header>
   <div class="kicker">Tiến độ · Đã kiểm tra đến Kafka · Chưa thử MongoDB</div>
   <h2>Bảy ngày làm việc không cần chờ R2</h2>
@@ -273,8 +273,8 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
 </section>
 <section id="kind" aria-labelledby="d6">
   <div class="kicker"><b>05 / 11</b> Ngày 5–6 · DET-06, DET-07, DET-08</div>
-  <h2 id="d6">Thử thu hồi, lặp giao dịch và phục hồi</h2>
-  <p class="lede">Ngày 5 kiểm tra trạng thái bằng mẫu cục bộ. Ngày 6 dùng giao dịch tổng hợp để thử phục hồi với R1 nếu có kind. Cả hai bước đều có thể làm trước khi R2 phát dữ liệu.</p>
+  <h2 id="d6">Đã kiểm tra case, replay và phục hồi local</h2>
+  <p class="lede">Đã thử trên Kafka, Redis và PyFlink với dữ liệu giả lập. <a href="report/DET-06-07.vi.md">Kết quả DET-06 và DET-07</a> · <a href="README.md">Cách chạy lại</a>. Còn bước thay TaskManager trên kind cùng R1.</p>
   <h3>Ngày 5 · Thử lại cùng một mã giao dịch</h3>
   <p><a href="tests/test_wallet_lookup.py">Kiểm tra ví</a> đã loại điểm 0,62 của bản gốc vì tính sau quyết định. <a href="tests/test_onchain.py">Thử trạng thái</a> dùng bản sao có thời điểm hợp lệ. Thu hồi đến sau cảnh báo chỉ làm thay đổi tổng cho lần quyết định tiếp theo.</p>
   <table>
@@ -286,15 +286,14 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
       <tr><th>Ca biên độc lập</th><td data-label="USD còn đóng góp">Kiểm tra T − N và T</td><td data-label="Kết quả cần giữ">Chỉ lấy đầu trái. Thử thêm thu hồi đến trước xác nhận, ví khác sàn, điểm quá cũ, USD null, Redis timeout, cờ tắt và replay.</td></tr>
     </tbody>
   </table>
-  <h3>Ngày 6 · Tự kiểm tra case, sau đó thử trên kind với R1</h3>
+  <h3>Ngày 6 · Kết quả trên máy R3</h3>
   <ol class="steps">
-    <li><strong>Kiểm tra vòng đời case ngoại tuyến.</strong> Dùng <a href="tests/test_cases.py">test_cases.py</a> cho hai lượt độc lập. Sau đúng 30 phút từ cuối cửa sổ gần nhất, pump tiếp theo vẫn thuộc case cũ. Sau 31 phút, mở case mới. Không phát dump khi case đã hết hạn.</li>
-    <li><strong>Nếu có cụm test.</strong> Xác nhận kind, Kafka, Redis, Flink Operator và vùng checkpoint MinIO. Đối chiếu cấu hình thực với profile local, gồm parallelism 1, checkpoint 30 giây, watermark 5 giây và thời gian chấp nhận trễ 30 giây. Ghi mọi thay đổi.</li>
-    <li><strong>Cách ly hai chế độ.</strong> Dùng <a href="tests/test_outputs.py">mẫu M09</a> cho hai lượt replay có cùng ID giao dịch nhưng khác mã lượt. Phát hết trước khi khởi động từng job. Trên topic live của cụm test, gửi mẫu không có mã lượt. Kiểm tra cả bốn đầu ra Kafka, chỉ lượt được chọn xuất hiện ở replay.</li>
-    <li><strong>Thử phục hồi.</strong> Trên cụm test riêng cùng R1, phát pump, đợi checkpoint hoàn tất, ghi offset và case. Thử thay TaskManager theo M11, kiểm tra checkpoint khôi phục rồi phát dump. So mã case trong từng sàn, kiểm tra mất bản ghi và phát lại ở ranh giới checkpoint.</li>
-    <li><strong>Đo tải mô phỏng.</strong> Ghi số mẫu, p50/p95/p99, lag và backpressure. So với trường hợp Redis phản hồi chậm hoặc luồng ETH im lặng. Để riêng phép đo live sau ING-06.</li>
+    <li><strong><a href="tests/test_cases.py">Vòng đời case.</a></strong> Python và Flink khớp với nhau. Sau đúng 30 phút tính từ cuối cửa sổ có cảnh báo, pump tiếp theo giữ case cũ. Sau 31 phút, mở case mới. Dump quá hạn không phát cảnh báo.</li>
+    <li><strong><a href="tests/test_mode_isolation.py">Cách ly hai chế độ.</a></strong> Phát hai lượt replay cùng 26 ID rồi chạy riêng từng lượt. Luồng live giả lập dùng Redis riêng. Cả bốn đầu ra Kafka đều đúng khóa và schema. Bản trùng live vào DLQ.</li>
+    <li><strong><a href="tests/test_case_recovery.py">Khôi phục trạng thái.</a></strong> Thử lỗi sau hai pump. Flink tiếp tục từ bản thứ 9 sau checkpoint 8. Hai dump khớp mã case Binance và ALL. Kafka vẫn có thể gửi lại bản ghi khi phục hồi.</li>
+    <li><strong>Đo tải mô phỏng.</strong> Lượt 2 có p95 là 9,385 giây ở nhóm thường và 10,356 giây khi tăng thời gian đọc Redis. Mỗi nhóm chỉ có 8 cảnh báo. <a href="report/DET-06-07.results.json">Số đo và offset</a>. Đo lại live sau ING-06.</li>
   </ol>
-  <div class="note"><strong>Nếu chưa có kind</strong> · Lưu bảng chuyển trạng thái, kiểm tra tách mã lượt qua <a href="tests/test_validation.py">test_validation.py</a> và chuẩn bị đầu vào pump/dump cho R1. Sang ngày 7, để mở mục xác nhận checkpoint, offset và số bản ghi trùng sau phục hồi.</div>
+  <div class="note coord"><strong>Còn chờ R1.</strong> Trên kind riêng có Kafka, Redis, Flink Operator và MinIO, kiểm tra parallelism 1, checkpoint 30 giây, watermark 5 giây, độ trễ cho phép 30 giây. Phát pump, ghi checkpoint và offset, thay TaskManager rồi phát dump. Đối chiếu case, bản mất và bản lặp theo M11.</div>
   <footer class="foot"><span>Mẫu · <a href="../../contracts/samples/onchain_transfer.valid.jsonl">giao dịch</a> · <a href="../../contracts/samples/wallet_risk.valid.jsonl">điểm ví</a> · <a href="../k8s/detector.flinkdeployment.yaml">live</a> · <a href="../k8s/detector-replay.flinkdeployment.yaml">replay</a></span><a href="#evaluation">Đánh giá →</a></footer>
 </section>
 <section id="evaluation" aria-labelledby="d7">
@@ -410,7 +409,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
       <tr><th>A · DET-01<br>Replay</th><td data-label="Tệp R3 cần xem hoặc bổ sung"><code>historical_data.py</code>, <code>demo.py</code>, <code>offline_replay.py</code>, <code>events.csv</code>, <code>test_demo.py</code></td><td data-label="Bằng chứng để review">Ca GVT giữ nguyên kết quả với cùng nguồn. Ca thứ hai có nguồn, giờ, SHA, mã lượt, kết quả và đối chứng. Tách kết quả Python, Kafka và MongoDB.</td></tr>
       <tr><th>B · DET-02<br>So khớp</th><td data-label="Tệp R3 cần xem hoặc bổ sung"><code>parity.py</code>, <code>test_parity.py</code>, <code>test_batch_parity.py</code>.</td><td data-label="Bằng chứng để review">Đã so Spark và Flink trên cùng đầu vào. Giữ mở khác biệt Silver, baseline và thứ tự khi hòa trước khi chỉnh ngưỡng.</td></tr>
       <tr><th>C · DET-08<br>Dòng tiền</th><td data-label="Tệp R3 cần xem hoặc bổ sung"><a href="#onchain">Các mô-đun phần 04</a>, <code>case_stream.py</code> và test trạng thái. Chưa nối nguồn ETH vào <code>job.py</code>.</td><td data-label="Bằng chứng để review"><a href="report/DET-08.vi.md">Mô phỏng Python và Flink</a>, mẫu bị loại, thu hồi lặp và chế độ tắt. Đối chiếu dữ liệu thật sau ING-10/11.</td></tr>
-      <tr><th>D · DET-06/07<br>Phục hồi</th><td data-label="Tệp R3 cần xem hoặc bổ sung">Test tích hợp, hướng dẫn chạy và khôi phục trong <code>streaming/detector/README.md</code>.</td><td data-label="Bằng chứng để review">Mẫu pump/dump, biên 30–31 phút, cách ly hai mã lượt và cách tái hiện. Ghi thêm bằng chứng phục hồi nếu R1 đã có kind.</td></tr>
+      <tr><th>D · DET-06/07<br>Phục hồi</th><td data-label="Tệp R3 cần xem hoặc bổ sung"><a href="#kind">Test tích hợp</a>, chọn Redis theo chế độ, kiểm tra ID và <a href="README.md">hướng dẫn chạy</a>.</td><td data-label="Bằng chứng để review"><a href="report/DET-06-07.vi.md">Kết quả local</a> gồm biên 30–31 phút, hai lượt replay, live giả lập và phục hồi. Còn thử trên kind với R1.</td></tr>
     </tbody>
   </table>
   <div class="note warn"><strong>Chốt riêng từng mốc.</strong> Đánh dấu các lần thử với R5 ở <a href="#test-r5">phần 08</a> và các đầu ra từ R2 ở <a href="#r2">phần 10</a>. R3 chỉ bàn giao bằng chứng và đề xuất. R5 phụ trách thay đổi trong <code>serving/</code>.</div>

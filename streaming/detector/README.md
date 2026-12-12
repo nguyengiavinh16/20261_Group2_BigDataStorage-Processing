@@ -174,8 +174,10 @@ of the window start. It scores volume with the shared `volume_zscore()` helper.
 Redis snapshots must contain a finite positive mean, a finite non-negative
 standard deviation, at least two windows and a date no more than three days
 before the feature window. Replay requires a snapshot from a prior UTC date
-because `as_of_date` has day precision. Set `CG_REDIS__URL` to a Redis instance
-containing the historical snapshot when replaying old data.
+because `as_of_date` has day precision. Use `CG_REDIS__REPLAY_URL` for historical
+snapshots. Both the replay CLI and the demo honor it. When that key is absent,
+replay uses `CG_REDIS__URL` for compatibility with a single disposable Redis.
+A blank override fails before the job starts. Live always uses `CG_REDIS__URL`.
 
 Each worker caches up to 512 keys for 60 seconds, separated by replay run.
 Redis connection and read timeouts default to 0.25 seconds. If Redis has no
@@ -302,6 +304,50 @@ CG_DETECTOR_TEST_KAFKA=localhost:32100 \
 CG_DETECTOR_TEST_REDIS_URL=redis://localhost:30379/0 \
 pytest -q -m integration streaming/detector/tests/test_outputs.py
 ```
+
+### DET-06/07 · Case lifetime, restart and mode isolation
+
+Use the [local recovery report](report/DET-06-07.vi.md) for the observed
+case IDs, offsets, timing and pending kind checks. From the repository root
+with Python 3.11, the common library and detector sources on the Python path,
+run the boundary checks first. The second command requires PyFlink and Java.
+
+```bash
+export PYTHONPATH=libs/common/src:streaming/detector/src
+pytest -q streaming/detector/tests/{test_cases,test_validation,test_source,test_outputs}.py
+pytest -q -s -m integration streaming/detector/tests/{test_cases,test_case_recovery,test_validation}.py
+```
+
+The recovery test uses a temporary filesystem checkpoint and injects a
+single failure into a bounded local job. A traceback containing
+`DET-06/07 synthetic failure` is expected. Only the Binance pump is retried.
+The ALL dump therefore requires the original case to survive recovery.
+
+For the Kafka isolation test, use a disposable broker with an empty live
+trade topic, both trade inputs and all five outputs in the M09 table.
+Provide two separate test Redis databases and the Kafka SQL connector JAR.
+The test publishes **synthetic records on the live topic** of that broker.
+Use a fresh broker for each run. It leaves the group's existing services
+out of the test when pointed at the dedicated local endpoints below.
+
+```bash
+export CG_FLINK_JARS="file:///absolute/path/to/flink-sql-connector-kafka.jar"
+export CG_DETECTOR_TEST_KAFKA=127.0.0.1:32128
+export CG_DETECTOR_TEST_LIVE_REDIS_URL=redis://127.0.0.1:30388/0
+export CG_DETECTOR_TEST_REDIS_URL=redis://127.0.0.1:30388/1
+pytest -q -s -m integration streaming/detector/tests/test_mode_isolation.py
+```
+
+Both replay batches are published before the first job. Select one run
+with `--replay-run-id` or `CG_REPLAY_RUN_ID` when a topic holds multiple
+histories, so unrelated timestamps cannot advance its watermark.
+The test checks all partition deltas, schema, key, run ID and baseline
+values. It stops its unbounded live job after the checkpoint commits
+the input offsets. The live test clock trade leaves its own window open.
+
+For a cluster run, coordinate Redis configuration with R1. The checked-in
+manifests use separate state prefixes but currently point to the same
+Redis DB. Set a dedicated replay URL before loading historical baselines.
 
 ## M10 · Metrics and diagnostics
 
