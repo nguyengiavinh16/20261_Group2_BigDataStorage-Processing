@@ -27,6 +27,7 @@ for rel in (
     "streaming/normalizer/src",
     "streaming/detector/src",
     "batch/src",
+    "serving/src",
 ):
     p = str(ROOT / rel)
     if p not in sys.path:
@@ -41,6 +42,14 @@ from cg_batch.bronze_store import (  # noqa: E402
     bronze_key_ofac,
     bronze_key_pump_dataset,
 )
+from cg_batch.exports import (  # noqa: E402
+    export_baselines_to_redis,
+    export_exchange_wallets_to_redis,
+    export_wallet_risk_to_mongo,
+    export_wallet_risk_to_redis,
+    load_exchange_wallets,
+    redis_baseline_key,
+)
 from cg_batch.graph.taint import propagate_taint  # noqa: E402
 from cg_batch.ingest.binance_vision import parse_binance_trades_zip, verify_sha256  # noqa: E402
 from cg_batch.ingest.darklist import parse_darklist_json  # noqa: E402
@@ -48,8 +57,16 @@ from cg_batch.ingest.gdelt import filter_gdelt_gkg_rows  # noqa: E402
 from cg_batch.ingest.ofac import parse_ofac_addresses  # noqa: E402
 from cg_batch.ingest.pump_dataset import parse_pump_csv  # noqa: E402
 from cg_batch.jobs.bronze_to_silver_trades import parse_kafka_canonical_jsonl  # noqa: E402
+from cg_batch.jobs.data_quality import aggregate_data_quality_daily  # noqa: E402
+from cg_batch.jobs.gold_pump_cases import build_pump_cases  # noqa: E402
+from cg_batch.jobs.gold_symbol_features import (  # noqa: E402
+    compute_symbol_baselines,
+    compute_symbol_features_1m,
+)
 from cg_batch.jobs.silver_labels import reconcile_label_snapshots  # noqa: E402
 from cg_batch.jobs.silver_minute_price import parse_binance_klines_zip  # noqa: E402
+from cg_batch.jobs.wallet_graph import aggregate_wallet_edges, compute_wallet_risk  # noqa: E402
+from cg_serving.sink import MongoSinkProcessor  # noqa: E402
 from collectors.binance import BinanceCollector  # noqa: E402
 from collectors.coinbase import CoinbaseCollector  # noqa: E402
 from collectors.eth_rpc import EthRpcCollector  # noqa: E402
@@ -59,10 +76,60 @@ from cryptoguard_common.config import load_config  # noqa: E402
 from cryptoguard_common.contracts import validate  # noqa: E402
 from cryptoguard_common.features import window_features  # noqa: E402
 from cryptoguard_common.timeutil import US_PER_SECOND, floor_to_window  # noqa: E402
-from detector.baseline import BaselineLookup, BaselineSettings, RedisBaseline, score_feature  # noqa: E402
+from detector.baseline import (  # noqa: E402
+    BaselineLookup,
+    BaselineSettings,
+    RedisBaseline,
+    RedisBaselineReader,
+    score_feature,
+)
 from detector.cases import CaseTracker, advance_case, build_alert  # noqa: E402
 from detector.validation import SourceRecord, validate_trade  # noqa: E402
+from detector.wallet_lookup import lookup_wallets  # noqa: E402
 from normalizer.normalize import NormalizerPipeline  # noqa: E402
+
+
+class _InMemoryRedis:
+    def __init__(self) -> None:
+        self.data: dict[str, str] = {}
+
+    def set(self, key: str, value: str, ex: int | None = None) -> bool:
+        _ = ex
+        self.data[key] = value
+        return True
+
+    def get(self, key: str) -> str | None:
+        return self.data.get(key)
+
+
+class _UpdateRes:
+    def __init__(self, upserted_id=None, matched_count: int = 0) -> None:
+        self.upserted_id = upserted_id
+        self.matched_count = matched_count
+
+
+class _InMemoryCollection:
+    def __init__(self) -> None:
+        self.docs: dict[str, dict] = {}
+
+    def find_one(self, query: dict) -> dict | None:
+        return self.docs.get(query["_id"])
+
+    def replace_one(self, query: dict, doc: dict, upsert: bool = False) -> _UpdateRes:
+        key = doc.get("_id") or query.get("_id") or (
+            f"{query['symbol']}:{query['exchange']}:{query['window_start_ts_us']}"
+        )
+        existed = key in self.docs
+        if existed or upsert:
+            self.docs[key] = dict(doc)
+        return _UpdateRes(upserted_id=None if existed else key, matched_count=1 if existed else 0)
+
+
+class _InMemoryMongoDB(dict):
+    def __getitem__(self, name: str) -> _InMemoryCollection:
+        if name not in self:
+            self[name] = _InMemoryCollection()
+        return super().__getitem__(name)
 
 
 def _banner(title: str) -> None:
@@ -393,6 +460,83 @@ def run_demo(keep_dir: str | None = None) -> dict:
             f"reasons={[r['code'] for r in alert['reasons']]}"
         )
 
+        # ------------------------------------------------------------------
+        # STAGE 6: Gold Lakehouse, Redis/Mongo Exports & Serving Sink (R4+R5)
+        # ------------------------------------------------------------------
+        _banner("STAGE 6: GOLD LAKEHOUSE, REDIS/MONGO EXPORTS & SERVING SINK (R4 + R5)")
+        gold_computed_us = win_start + 120 * US_PER_SECOND
+        gold_features = compute_symbol_features_1m(
+            canonical_trades + burst_trades,
+            computed_at_ts_us=gold_computed_us,
+        )
+        gold_baselines = compute_symbol_baselines(
+            gold_features, as_of_date="2026-11-16", baseline_days=7
+        )
+        gold_pumps = build_pump_cases(labels, {"PEPE-USDT": {"2026-11-16"}})
+
+        confirmed_transfer = {
+            "from_address": "0xbad0000000000000000000000000000000000002",
+            "to_address": "0x28c6c06298d514db089934071355e5743bf21d60",
+            "token_symbol": "USDT",
+            "amount_usd": 25000.0,
+            "block_ts_us": win_start - 10 * US_PER_SECOND,
+            "status": "confirmed",
+        }
+        wallet_edges = aggregate_wallet_edges([confirmed_transfer], as_of_date="2026-11-16")
+        ex_map = load_exchange_wallets("eth")
+        gold_wallet_risks = compute_wallet_risk(
+            wallet_edges,
+            labels,
+            as_of_date="2026-11-16",
+            computed_at_ts_us=gold_computed_us,
+            exchange_wallets_set=frozenset(ex_map.keys()),
+        )
+        dq_daily = aggregate_data_quality_daily(
+            "2026-11-16",
+            dlq_records=dlq_records,
+            trade_records=canonical_trades,
+            onchain_records=canonical_transfers,
+            computed_at_ts_us=gold_computed_us,
+        )
+
+        fake_redis = _InMemoryRedis()
+        fake_mongo = _InMemoryMongoDB()
+        r_base = export_baselines_to_redis(gold_baselines, fake_redis)
+        r_ex = export_exchange_wallets_to_redis(ex_map, fake_redis)
+        r_risk = export_wallet_risk_to_redis(gold_wallet_risks, fake_redis)
+        m_risk = export_wallet_risk_to_mongo(gold_wallet_risks, fake_mongo["wallet_risk"])
+
+        # Roundtrip verification: R3 RedisBaselineReader + lookup_wallets
+        reader = RedisBaselineReader(fake_redis.get, BaselineSettings(min_windows=1), redis_errors=())
+        assert redis_baseline_key("PEPE-USDT", "binance", 7) in fake_redis.data
+        assert reader.lookup(
+            {"symbol": "PEPE-USDT", "exchange": "binance", "window_start_ts_us": win_start + 86400 * US_PER_SECOND}
+        ).status in ("hit", "insufficient_samples")
+        inflow_ex, inflow_status = lookup_wallets(
+            confirmed_transfer | {"chain": "eth"},
+            fake_redis.get,
+            decision_ts_us=gold_computed_us,
+            max_age_days=3,
+            min_risk=0.7,
+        )
+        assert inflow_ex == "binance" and inflow_status == "eligible"
+
+        live_sink = MongoSinkProcessor(fake_mongo, mode="live")
+        assert live_sink.process_message("alerts.v1", json.dumps(alert)) == "ok"
+        assert live_sink.process_message("alerts.v1", json.dumps(alert)) == "duplicate"
+        assert live_sink.process_message("features.symbol_1m.v1", json.dumps(feat)) == "ok"
+        replay_sink = MongoSinkProcessor(fake_mongo, mode="replay")
+        replay_alert = alert | {"replay_run_id": "demo-replay-1"}
+        assert replay_sink.process_message("replay.alerts.v1", json.dumps(replay_alert)) == "ok"
+
+        print(
+            f"GoldFeatures={len(gold_features)}, GoldBaselines={len(gold_baselines)}, "
+            f"GoldPumps={len(gold_pumps)}, WalletRisks={len(gold_wallet_risks)}, "
+            f"DataQualityRows={len(dq_daily)}, RedisKeys={r_base + r_ex + r_risk}, "
+            f"MongoWalletRisk={m_risk}, MongoAlerts={len(fake_mongo['alerts'].docs)}, "
+            f"MongoCases={len(fake_mongo['cases'].docs)}, ReplayAlerts={len(fake_mongo['alerts_replay'].docs)}"
+        )
+
         return {
             "canonical_trades": len(canonical_trades),
             "canonical_transfers": len(canonical_transfers),
@@ -400,6 +544,14 @@ def run_demo(keep_dir: str | None = None) -> dict:
             "archived_objects": len(archived_files),
             "labels": len(labels),
             "alert": alert,
+            "gold_features": len(gold_features),
+            "gold_baselines": len(gold_baselines),
+            "gold_pumps": len(gold_pumps),
+            "gold_wallet_risks": len(gold_wallet_risks),
+            "data_quality_rows": len(dq_daily),
+            "mongo_alerts": len(fake_mongo["alerts"].docs),
+            "mongo_cases": len(fake_mongo["cases"].docs),
+            "mongo_replay_alerts": len(fake_mongo["alerts_replay"].docs),
         }
     finally:
         if tmp_ctx is not None:

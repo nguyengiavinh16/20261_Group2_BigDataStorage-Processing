@@ -119,3 +119,39 @@ def test_onchain_transfer_decimals_unknown_token_and_reorg():
     out2, _ = pipe.process_onchain_raw(json.dumps(env_reorg))
     assert out1[0]["status"] == "pending"
     assert out2[0]["status"] == "retracted"
+
+
+def test_job_process_onchain_record():
+    from normalizer.job import process_onchain_record
+
+    raw_env = json.dumps(
+        {
+            "schema_version": "1.0",
+            "source": "eth_rpc",
+            "channel": "transfer_log",
+            "native_symbol": None,
+            "ingest_ts_us": 1794812400000000,
+            "collector_id": "test",
+            "conn_id": "c1",
+            "seq": 1,
+            "replay_run_id": None,
+            "payload": {
+                "address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+                "transactionHash": "0x" + "b" * 64,
+                "blockNumber": "0x1464b5b",
+                "logIndex": "0x1",
+                "topics": [
+                    "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+                    "0x000000000000000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "0x000000000000000000000000bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                ],
+                "data": "0x00000000000000000000000000000000000000000000000000000000000f4240",
+                "removed": False,
+            },
+        }
+    )
+    transfers, dlqs = process_onchain_record(raw_env)
+    assert len(transfers) == 1 and not dlqs
+    assert transfers[0]["token_symbol"] == "USDT"
+    assert transfers[0]["amount"] == 1.0
+    validate(transfers[0], "onchain_transfer.v1")

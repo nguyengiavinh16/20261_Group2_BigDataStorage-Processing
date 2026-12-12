@@ -20,7 +20,7 @@ except ImportError:  # pragma: no cover
         return _wrap
 
 
-from _spark_app import build_spark_application_spec
+from _spark_app import build_spark_application_spec, submit_spark_application
 
 from cg_batch.ingest.darklist import ingest_darklist
 from cg_batch.ingest.ofac import ingest_ofac
@@ -54,11 +54,12 @@ def labels_refresh_daily():
     @task
     def build_silver_labels(_ofac: dict, _dark: dict, _pump: dict, ds: str | None = None) -> dict:
         date_str = ds or datetime.utcnow().strftime("%Y-%m-%d")
-        return build_spark_application_spec(
+        spec = build_spark_application_spec(
             name=f"cg-silver-labels-{date_str}",
             main_module_path="local:///app/batch/src/cg_batch/jobs/silver_labels.py",
             arguments=["--date", date_str],
         )
+        return submit_spark_application(spec)
 
     build_silver_labels(fetch_ofac(), fetch_darklist(), fetch_pump_dataset())
 

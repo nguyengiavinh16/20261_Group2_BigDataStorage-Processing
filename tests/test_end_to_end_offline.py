@@ -15,3 +15,11 @@ def test_unified_demo_offline_pipeline(tmp_path: Path):
     assert res["labels"] == 3
     assert res["alert"]["alert_type"] == "PUMP_SUSPECTED"
     assert res["alert"]["symbol"] == "PEPE-USDT"
+    assert res["gold_features"] >= 2
+    assert res["gold_baselines"] >= 2
+    assert res["gold_pumps"] == 1
+    assert res["gold_wallet_risks"] >= 2
+    assert res["data_quality_rows"] >= 1
+    assert res["mongo_alerts"] == 1
+    assert res["mongo_cases"] == 1
+    assert res["mongo_replay_alerts"] == 1

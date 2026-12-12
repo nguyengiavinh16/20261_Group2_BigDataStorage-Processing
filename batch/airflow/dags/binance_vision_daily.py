@@ -35,7 +35,7 @@ except ImportError:  # pragma: no cover - fallback when testing outside Airflow 
         return _wrap
 
 
-from _spark_app import build_spark_application_spec
+from _spark_app import build_spark_application_spec, submit_spark_application
 
 from cg_batch.ingest.binance_vision import (
     build_binance_vision_url,
@@ -81,20 +81,20 @@ def binance_vision_daily():
     @task
     def bronze_to_silver(results: list[dict], ds: str | None = None) -> dict:
         date_str = ds or (results[0]["date"] if results else datetime.utcnow().strftime("%Y-%m-%d"))
-        manifest = build_spark_application_spec(
+        trades_spec = build_spark_application_spec(
             name=f"cg-silver-trades-{date_str}",
             main_module_path="local:///app/batch/src/cg_batch/jobs/bronze_to_silver_trades.py",
             arguments=["--date", date_str],
         )
-        try:
-            from airflow.providers.cncf.kubernetes.operators.spark_kubernetes import (
-                SparkKubernetesOperator,
-            )
-
-            _ = SparkKubernetesOperator
-        except ImportError:
-            pass
-        return manifest
+        price_spec = build_spark_application_spec(
+            name=f"cg-silver-price-{date_str}",
+            main_module_path="local:///app/batch/src/cg_batch/jobs/silver_minute_price.py",
+            arguments=["--date", date_str],
+        )
+        return {
+            "trades": submit_spark_application(trades_spec),
+            "minute_price": submit_spark_application(price_spec),
+        }
 
     bronze_to_silver(download_to_bronze.expand(item=plan()))
 

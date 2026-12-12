@@ -6,7 +6,8 @@ batch/
 ├── airflow/                       # DAGs (+ Dockerfile baking them into cg-airflow image)
 ├── src/cg_batch/
 │   ├── spark_session.py           # Iceberg JDBC catalog + S3 config from config/*.yaml   ✅
-│   ├── jobs/                      # one module per Spark job (see jobs/__init__.py table)  ⏳
+│   ├── exports.py                 # Redis & MongoDB Gold/reference export helpers          ✅
+│   ├── jobs/                      # Silver/Gold Spark jobs (apply_ddl, silver_*, gold_*, wallet_graph, data_quality) ✅
 │   └── graph/taint.py             # reference taint/hops implementation = spec for Spark   ✅
 ├── k8s/sparkapplication.template.yaml
 ├── Dockerfile                     # cg-batch (Spark 3.5)

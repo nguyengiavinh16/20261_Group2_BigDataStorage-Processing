@@ -20,7 +20,7 @@ except ImportError:  # pragma: no cover
         return _wrap
 
 
-from _spark_app import build_spark_application_spec
+from _spark_app import build_spark_application_spec, submit_spark_application
 
 from cg_batch.ingest.aws_eth import ingest_aws_eth_day
 
@@ -43,11 +43,12 @@ def aws_eth_transfers_daily():
     @task
     def build_silver_onchain(_ingest_res: dict, ds: str | None = None) -> dict:
         date_str = ds or datetime.utcnow().strftime("%Y-%m-%d")
-        return build_spark_application_spec(
+        spec = build_spark_application_spec(
             name=f"cg-silver-onchain-{date_str}",
             main_module_path="local:///app/batch/src/cg_batch/jobs/silver_onchain_transfers.py",
             arguments=["--date", date_str],
         )
+        return submit_spark_application(spec)
 
     build_silver_onchain(fetch_aws_eth())
 
