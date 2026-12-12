@@ -66,7 +66,7 @@ def test_replay_job_publishes_features_and_ordered_case_alerts(monkeypatch, run_
     redis = pytest.importorskip("redis")
     pytest.importorskip("pyflink")
     monkeypatch.setenv("CG_KAFKA__BOOTSTRAP_SERVERS", bootstrap)
-    monkeypatch.setenv("CG_REDIS__URL", redis_url)
+    monkeypatch.setenv("CG_REDIS__REPLAY_URL", redis_url)
     run_id = f"{{run: {run_label}-{uuid4().hex}}}"
     monkeypatch.setenv("CG_REPLAY_RUN_ID", run_id)
     feature_topic, alert_topic = "replay.features.symbol_1m.v1", "replay.alerts.v1"

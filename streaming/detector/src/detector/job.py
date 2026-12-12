@@ -7,7 +7,7 @@ import os
 from cryptoguard_common.config import load_config
 from detector.baseline import BaselineSettings, ScoredFeature
 from detector.outputs import attach_kafka_outputs, kafka_outputs
-from detector.source import MODES, kafka_source_options, kafka_trade_source
+from detector.source import MODES, baseline_redis_url, kafka_source_options, kafka_trade_source
 
 DEFAULT_DEDUP_TTL_SECONDS = 600
 DEFAULT_WATERMARK_IDLE_TIMEOUT_SECONDS = 10
@@ -112,9 +112,7 @@ def main(argv: list[str] | None = None) -> None:
         case_merge_minutes = detector["case_merge_minutes"]
         if type(case_merge_minutes) is not int or case_merge_minutes < 0:
             raise ValueError("detector.case_merge_minutes must be a non-negative integer")
-        redis_url = config["redis"]["url"]
-        if not isinstance(redis_url, str) or not redis_url.strip():
-            raise ValueError("redis.url must be a non-empty string")
+        redis_url = baseline_redis_url(config, args.mode)
         metrics_port = detector.get("metrics_port")
         if metrics_port is not None and (
             type(metrics_port) is not int or not 1 <= metrics_port < 65535

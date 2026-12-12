@@ -94,6 +94,16 @@ def test_dedup_key_scopes_replay_runs_and_preserves_trade(replay_record):
     assert trade_dedup_key(first) != trade_dedup_key(second)
 
 
+@pytest.mark.parametrize("field", ["exchange", "native_symbol", "trade_id"])
+def test_inconsistent_identity_is_rejected_before_dedup(replay_record, field):
+    changed = {"exchange": "okx", "native_symbol": "ETHUSDT", "trade_id": "999"}
+    record = _update_payload(replay_record, **{field: changed[field]})
+    validate(json.loads(record.record_value), "canonical_trade.v1")
+    with pytest.raises(TradeInputError, match="event_id") as exc:
+        validate_trade(record, "replay")
+    assert exc.value.error_type == "INVALID_VALUE"
+
+
 def test_dlq_preview_respects_utf8_size_limits(replay_record):
     record = replace(replay_record, record_value=b"\xff" * 65536)
     error = TradeInputError("PARSE_ERROR", "X" * 3000)

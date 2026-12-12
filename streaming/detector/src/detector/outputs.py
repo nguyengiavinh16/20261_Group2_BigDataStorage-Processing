@@ -3,8 +3,8 @@
 import json
 from dataclasses import dataclass
 
-from cryptoguard_common.contracts import replay_topic, topic
-from detector.source import MODES
+from cryptoguard_common.contracts import topic
+from detector.source import MODES, replay_topic_name
 
 
 @dataclass(frozen=True)
@@ -20,8 +20,7 @@ def kafka_outputs(config: dict, mode: str) -> dict[str, KafkaOutput]:
     if mode == "live":
         names["dlq"] = "dlq.detector.v1"
     else:
-        prefix = config["replay"]["topic_prefix"]
-        names = {kind: replay_topic(name, prefix=prefix) for kind, name in names.items()}
+        names = {kind: replay_topic_name(config, name) for kind, name in names.items()}
     outputs = {}
     for kind, name in names.items():
         entry = topic(name)

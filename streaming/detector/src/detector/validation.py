@@ -66,6 +66,11 @@ def validate_trade(record: SourceRecord, mode: str) -> ValidatedTrade:
         raise TradeInputError("PARSE_ERROR", "Kafka key is not UTF-8") from exc
     if key != trade["symbol"]:
         raise TradeInputError("INVALID_VALUE", "Kafka key must match the canonical trade symbol")
+    expected_id = f"{trade['exchange']}:{trade['native_symbol']}:{trade['trade_id']}"
+    if trade["event_id"] != expected_id:
+        raise TradeInputError(
+            "INVALID_VALUE", "event_id must match exchange:native_symbol:trade_id"
+        )
 
     run_id = trade.get("replay_run_id")
     if mode == "replay" and (run_id is None or not run_id.strip()):

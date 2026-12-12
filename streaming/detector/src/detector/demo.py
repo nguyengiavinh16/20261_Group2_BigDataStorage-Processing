@@ -25,7 +25,7 @@ from detector.historical_data import (
 )
 from detector.offline_replay import replay_records
 from detector.outputs import kafka_outputs
-from detector.source import kafka_source_options
+from detector.source import baseline_redis_url, kafka_source_options
 
 DEMO_DIR = Path(__file__).resolve().parents[2] / "demo"
 TEMPLATE = DEMO_DIR / "index.html"
@@ -177,7 +177,7 @@ def _run_once(config: dict, data: dict, speed: float) -> tuple[dict, dict]:
         }
     )
     try:
-        redis_url = config["redis"].get("replay_url", config["redis"]["url"])
+        redis_url = baseline_redis_url(config, "replay")
         _seed_baselines(redis_url, data["snapshots"])
         before = topic_offsets(consumer, (input_topic, *contracts))
         print(f"{run_id} publishing {len(trades)} trades at speed {speed:g}", flush=True)
@@ -185,7 +185,7 @@ def _run_once(config: dict, data: dict, speed: float) -> tuple[dict, dict]:
         started = time.monotonic()
         subprocess.run(
             [sys.executable, "-m", "detector.job", "--mode", "replay", "--replay-run-id", run_id],
-            env=os.environ | {"CG_PROFILE": "local", "CG_REDIS__URL": redis_url},
+            env=os.environ | {"CG_PROFILE": "local", "CG_REDIS__REPLAY_URL": redis_url},
             check=True,
             timeout=240,
         )

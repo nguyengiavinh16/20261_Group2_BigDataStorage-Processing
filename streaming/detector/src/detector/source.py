@@ -6,6 +6,26 @@ LIVE_TRADE_TOPIC = "canonical.trades.v1"
 MODES = ("live", "replay")
 
 
+def baseline_redis_url(config: dict, mode: str) -> str:
+    """Keep a configured replay store separate even for direct detector.job runs."""
+    if mode not in MODES:
+        raise ValueError(f"Unsupported detector mode: {mode!r}")
+    redis = config["redis"]
+    key = "replay_url" if mode == "replay" and "replay_url" in redis else "url"
+    url = redis[key]
+    if not isinstance(url, str) or not url.strip():
+        raise ValueError(f"redis.{key} must be a non-empty string")
+    return url
+
+
+def replay_topic_name(config: dict, name: str) -> str:
+    """An empty prefix would silently resolve to a registered live topic."""
+    prefix = config["replay"]["topic_prefix"]
+    if not isinstance(prefix, str) or not prefix.strip():
+        raise ValueError("replay.topic_prefix must be a non-empty string")
+    return replay_topic(name, prefix=prefix)
+
+
 def kafka_source_options(config: dict, mode: str) -> dict[str, str]:
     """Resolve the Kafka topic, consumer group and startup policy."""
     if mode not in MODES:
@@ -16,10 +36,7 @@ def kafka_source_options(config: dict, mode: str) -> dict[str, str]:
         raise ValueError("kafka.bootstrap_servers must be a non-empty string")
 
     if mode == "replay":
-        prefix = config["replay"]["topic_prefix"]
-        if not isinstance(prefix, str) or not prefix.strip():
-            raise ValueError("replay.topic_prefix must be a non-empty string")
-        input_topic = replay_topic(LIVE_TRADE_TOPIC, prefix=prefix)
+        input_topic = replay_topic_name(config, LIVE_TRADE_TOPIC)
     else:
         input_topic = topic(LIVE_TRADE_TOPIC)["name"]
 

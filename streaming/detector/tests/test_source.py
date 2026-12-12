@@ -4,11 +4,13 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
+import yaml
 
 from cryptoguard_common.config import load_config
 from cryptoguard_common.contracts import validate
 from detector.job import main
-from detector.source import kafka_source_options, kafka_trade_source
+from detector.outputs import kafka_outputs
+from detector.source import baseline_redis_url, kafka_source_options, kafka_trade_source
 
 
 def test_modes_use_separate_topics_groups_and_offsets():
@@ -32,10 +34,69 @@ def test_modes_use_separate_topics_groups_and_offsets():
         assert options["value.fields-include"] == "EXCEPT_KEY"
 
 
+def test_local_deployments_keep_separate_state_and_replay_selector():
+    directory = Path(__file__).resolve().parents[2] / "k8s"
+    flink = load_config("local", env={})["flink"]
+    storage = {}
+    for mode, suffix in (("live", ""), ("replay", "-replay")):
+        path = directory / f"detector{suffix}.flinkdeployment.yaml"
+        deployment = yaml.safe_load(path.read_text(encoding="utf-8"))
+        assert deployment["metadata"]["name"] == f"cg-detector{suffix}"
+        spec = deployment["spec"]
+        args = spec["job"]["args"]
+        assert args[args.index("--mode") + 1] == mode
+        assert spec["job"]["parallelism"] == flink["parallelism"]
+        settings = spec["flinkConfiguration"]
+        assert (
+            settings["execution.checkpointing.interval"]
+            == f"{flink['checkpoint_interval_seconds']}s"
+        )
+        assert settings["metrics.reporter.prom.factory.class"]
+        storage[mode] = {
+            settings[name].rstrip("/")
+            for name in (
+                "state.checkpoints.dir",
+                "state.savepoints.dir",
+                "high-availability.storageDir",
+            )
+        }
+        container = spec["podTemplate"]["spec"]["containers"][0]
+        env = {item["name"]: item for item in container["env"]}
+        if mode == "replay":
+            assert env["CG_REPLAY_RUN_ID"]["valueFrom"]["configMapKeyRef"]["key"] == "run-id"
+        else:
+            assert "CG_REPLAY_RUN_ID" not in env
+    assert storage["live"].isdisjoint(storage["replay"])
+
+
 def test_unknown_replay_topic_fails_before_connecting():
     config = load_config("local", env={"CG_REPLAY__TOPIC_PREFIX": "unknown."})
     with pytest.raises(KeyError, match=r"unknown\.canonical\.trades\.v1"):
         kafka_source_options(config, "replay")
+
+
+@pytest.mark.parametrize("prefix", ["", "  ", None])
+def test_empty_replay_prefix_cannot_route_to_live(prefix):
+    cfg = load_config("local", env={})
+    cfg["replay"]["topic_prefix"] = prefix
+    for resolver in (kafka_source_options, kafka_outputs):
+        with pytest.raises(ValueError, match="replay.topic_prefix"):
+            resolver(cfg, "replay")
+
+
+def test_baseline_store_selection_is_mode_specific():
+    cfg = {"redis": {"url": "redis://local/0", "replay_url": "redis://local/1"}}
+    assert baseline_redis_url(cfg, "live") == "redis://local/0"
+    assert baseline_redis_url(cfg, "replay") == "redis://local/1"
+    del cfg["redis"]["replay_url"]
+    assert baseline_redis_url(cfg, "replay") == "redis://local/0"
+
+
+def test_blank_replay_store_never_falls_back_to_live(monkeypatch, capsys):
+    monkeypatch.setenv("CG_REDIS__REPLAY_URL", "")
+    with pytest.raises(SystemExit, match="2"):
+        main(["--mode", "replay"])
+    assert "redis.replay_url" in capsys.readouterr().err
 
 
 def test_invalid_mode_rejected_at_cli(capsys):
