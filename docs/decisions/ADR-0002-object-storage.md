@@ -1,6 +1,6 @@
 # ADR-0002: S3-compatible object storage, MinIO locally, GCS in cloud
 
-- Status: Accepted (cloud access method to be confirmed in INF-23)
+- Status: Accepted (cloud part superseded by ADR-0007: no cloud, everything on WSL2 + kind)
 - Date: 2026-11-16
 
 ## Context
@@ -16,5 +16,5 @@ Persistent disks on VMs cost ~5× object storage per GB (and more with replicate
 
 ## Consequences
 - + VMs become disposable; data survives cluster rebuilds.
-- − MinIO community distribution changed in 2025: the manifest pins an existing image tag; fallback = another
+- − MinIO community distribution ended in 2025 (images removed from Docker Hub): we use the `pgsty/minio` fork, see ADR-0006; fallback = another
   S3-compatible server (SeaweedFS, Garage). Code is unaffected.

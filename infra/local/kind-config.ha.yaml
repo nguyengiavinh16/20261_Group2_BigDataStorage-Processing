@@ -1,0 +1,33 @@
+# HA layout (INF-21): 1 control plane + 3 workers on ONE machine (the demo laptop, >= 24 GB for WSL2).
+#   make up LAYOUT=ha
+# Purpose: real multi-node scheduling and a meaningful fault-tolerance demo (Kafka 3 brokers spread over
+# 3 nodes, RF=3, min ISR=2) without any cloud. Each kind node is a container inside the WSL2 VM.
+# NodePorts are mapped on the control-plane container; kube-proxy forwards to pods on any worker.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: cryptoguard
+nodes:
+  - role: control-plane
+    labels:
+      cg/pool: general
+    extraPortMappings:
+      - {containerPort: 32100, hostPort: 32100}   # Kafka bootstrap (external listener)
+      - {containerPort: 32000, hostPort: 32000}   # Kafka broker 0
+      - {containerPort: 32001, hostPort: 32001}   # Kafka broker 1
+      - {containerPort: 32002, hostPort: 32002}   # Kafka broker 2
+      - {containerPort: 30900, hostPort: 30900}   # MinIO S3 API
+      - {containerPort: 30901, hostPort: 30901}   # MinIO console
+      - {containerPort: 30432, hostPort: 30432}   # Postgres
+      - {containerPort: 30017, hostPort: 30017}   # MongoDB
+      - {containerPort: 30379, hostPort: 30379}   # Redis
+      - {containerPort: 30500, hostPort: 30500}   # MLflow
+      - {containerPort: 30300, hostPort: 30300}   # Grafana
+      - {containerPort: 30808, hostPort: 30808}   # Airflow web
+      - {containerPort: 30800, hostPort: 30800}   # CryptoGuard API
+      - {containerPort: 30880, hostPort: 30880}   # Trino (optional)
+  - role: worker
+    labels: {cg/pool: general, cg/zone: a}
+  - role: worker
+    labels: {cg/pool: general, cg/zone: b}
+  - role: worker
+    labels: {cg/pool: general, cg/zone: c}

@@ -1,0 +1,29 @@
+# INF-06 smoke test: proves the Spark operator, webhook and driver service account work (no R4 code involved).
+#   kubectl apply -f infra/k8s/smoke/spark-pi.sparkapplication.yaml
+#   kubectl -n cg-batch get sparkapplication cg-spark-pi -w      # → COMPLETED
+#   kubectl -n cg-batch logs cg-spark-pi-driver | grep "Pi is roughly"
+#   kubectl -n cg-batch delete sparkapplication cg-spark-pi
+apiVersion: sparkoperator.k8s.io/v1beta2
+kind: SparkApplication
+metadata:
+  name: cg-spark-pi
+  namespace: cg-batch
+  labels: {app.kubernetes.io/part-of: cryptoguard, cg/task: INF-06}
+spec:
+  type: Scala
+  mode: cluster
+  image: spark:3.5.3-scala2.12-java17-python3-ubuntu
+  imagePullPolicy: IfNotPresent
+  mainClass: org.apache.spark.examples.SparkPi
+  mainApplicationFile: local:///opt/spark/examples/jars/spark-examples_2.12-3.5.3.jar
+  arguments: ["200"]
+  sparkVersion: "3.5.3"
+  restartPolicy: {type: Never}
+  driver:
+    cores: 1
+    memory: 512m
+    serviceAccount: spark-operator-spark
+  executor:
+    instances: 1
+    cores: 1
+    memory: 512m

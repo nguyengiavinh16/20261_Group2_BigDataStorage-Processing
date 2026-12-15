@@ -5,7 +5,12 @@ on:
   push:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # Python code of every role: lint + unit tests + contract checks
   checks:
     runs-on: ubuntu-latest
     steps:
@@ -13,6 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: pip
       - name: Install
         run: |
           pip install -r requirements-dev.txt
@@ -23,8 +29,29 @@ jobs:
           ruff format --check .
       - name: Tests (unit + contracts)
         run: pytest -q
-      - name: Generated topic manifests are up to date
+
+  # Platform (R1): manifests, generated files, scripts
+  infra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: pip install pyyaml jsonschema
+      - name: Generated files are up to date (topics from contracts, Grafana dashboards)
         run: |
-          python infra/scripts/gen_topics.py --profile local --out infra/k8s/generated/topics.local.yaml
-          python infra/scripts/gen_topics.py --profile cloud --out infra/k8s/generated/topics.cloud.yaml
-          git diff --exit-code infra/k8s/generated/
+          python infra/scripts/gen_topics.py --layout single --out infra/k8s/generated/topics.local.yaml
+          python infra/scripts/gen_topics.py --layout ha --out infra/k8s/generated/topics.ha.yaml
+          python infra/grafana/build_dashboards.py
+          git diff --exit-code infra/k8s/generated/ infra/grafana/dashboards/
+      - name: Cache CRD schemas of the pinned operators
+        uses: actions/cache@v4
+        with:
+          path: .cache/crds
+          key: crds-${{ hashFiles('infra/versions.env') }}
+      - name: Validate manifests (labels, images, resources, no Secrets, CRD schemas)
+        run: python infra/scripts/validate_manifests.py
+      - name: ShellCheck
+        run: shellcheck -x -S warning infra/scripts/*.sh

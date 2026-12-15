@@ -1,0 +1,59 @@
+# Prometheus scraping for Strimzi components (INF-08). Requires `make up-monitoring` (PodMonitor CRD).
+# Ports: Kafka nodes expose tcp-prometheus (9404) from metricsConfig; Kafka Exporter and the operators expose http/metrics.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: cg-kafka-resources
+  namespace: cg-monitoring
+  labels: {app.kubernetes.io/part-of: cryptoguard}
+spec:
+  namespaceSelector: {matchNames: [cg-kafka]}
+  selector:
+    matchExpressions:
+      - {key: strimzi.io/kind, operator: In, values: [Kafka]}
+      - {key: strimzi.io/name, operator: NotIn, values: [cg-kafka-kafka-exporter, cg-kafka-entity-operator]}
+  podMetricsEndpoints:
+    - port: tcp-prometheus
+      path: /metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: cg-kafka-exporter
+  namespace: cg-monitoring
+  labels: {app.kubernetes.io/part-of: cryptoguard}
+spec:
+  namespaceSelector: {matchNames: [cg-kafka]}
+  selector:
+    matchLabels: {strimzi.io/name: cg-kafka-kafka-exporter}
+  podMetricsEndpoints:
+    - port: tcp-prometheus
+      path: /metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: cg-strimzi-cluster-operator
+  namespace: cg-monitoring
+  labels: {app.kubernetes.io/part-of: cryptoguard}
+spec:
+  namespaceSelector: {matchNames: [cg-kafka]}
+  selector:
+    matchLabels: {strimzi.io/kind: cluster-operator}
+  podMetricsEndpoints:
+    - port: http
+      path: /metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: cg-strimzi-entity-operator
+  namespace: cg-monitoring
+  labels: {app.kubernetes.io/part-of: cryptoguard}
+spec:
+  namespaceSelector: {matchNames: [cg-kafka]}
+  selector:
+    matchLabels: {app.kubernetes.io/name: entity-operator}
+  podMetricsEndpoints:
+    - port: healthcheck
+      path: /metrics

@@ -1,13 +1,15 @@
-# Strimzi Kafka, KRaft, 1 dual-role node (local only). Cloud overlay (INF-22): 3 nodes, RF=3, min ISR=2.
-# `version` is omitted on purpose → the installed Strimzi operator uses its default Kafka version.
-# Host access (WSL2/laptop): bootstrap localhost:32100. In-cluster: cg-kafka-kafka-bootstrap.cg-kafka:9092
-apiVersion: kafka.strimzi.io/v1beta2
+# Strimzi 1.x (kafka.strimzi.io/v1), KRaft, 1 dual-role node: LOCAL ONLY. Cloud: kafka.cloud.yaml.
+# `version` omitted → the operator's default Kafka (Strimzi 1.3.1 → Kafka 4.3.2).
+# Host access (WSL2/laptop): bootstrap localhost:32100 (broker advertises localhost:32000 via kind port mapping).
+# In-cluster: cg-kafka-kafka-bootstrap.cg-kafka:9092 (plain, no TLS/auth: local cluster only).
+apiVersion: kafka.strimzi.io/v1
 kind: KafkaNodePool
 metadata:
   name: dual
   namespace: cg-kafka
   labels:
     strimzi.io/cluster: cg-kafka
+    app.kubernetes.io/part-of: cryptoguard
 spec:
   replicas: 1
   roles: [controller, broker]
@@ -22,12 +24,16 @@ spec:
   resources:
     requests: {memory: 1Gi, cpu: 250m}
     limits: {memory: 2Gi}
+  jvmOptions:
+    -Xms: 512m
+    -Xmx: 1g
 ---
-apiVersion: kafka.strimzi.io/v1beta2
+apiVersion: kafka.strimzi.io/v1
 kind: Kafka
 metadata:
   name: cg-kafka
   namespace: cg-kafka
+  labels: {app.kubernetes.io/part-of: cryptoguard}
 spec:
   kafka:
     listeners:
@@ -55,7 +61,30 @@ spec:
       default.replication.factor: 1
       min.insync.replicas: 1
       log.retention.hours: 72
-    # INF-08: add metricsConfig (JMX Prometheus exporter) once monitoring is up.
+    # Built-in Strimzi Metrics Reporter: Prometheus endpoint on port 9404 (port name tcp-prometheus),
+    # scraped by infra/k8s/kafka/podmonitors.yaml. allowList keeps the series count small on laptops.
+    metricsConfig:
+      type: strimziMetricsReporter
+      values:
+        allowList:
+          - "kafka_server_brokertopicmetrics_.*"
+          - "kafka_server_replicamanager_.*"
+          - "kafka_network_requestmetrics_requests_total.*"
+          - "kafka_log_log_size.*"
+          - "kafka_controller_kafkacontroller_.*"
+  # Kafka Exporter: consumer-group lag + per-topic offsets (stable metric names used by Grafana dashboards)
+  kafkaExporter:
+    topicRegex: ".*"
+    groupRegex: ".*"
+    resources:
+      requests: {cpu: 20m, memory: 64Mi}
+      limits: {memory: 128Mi}
   entityOperator:
-    topicOperator: {}
-    userOperator: {}
+    topicOperator:
+      resources:
+        requests: {cpu: 50m, memory: 256Mi}
+        limits: {memory: 512Mi}
+    userOperator:
+      resources:
+        requests: {cpu: 50m, memory: 256Mi}
+        limits: {memory: 512Mi}

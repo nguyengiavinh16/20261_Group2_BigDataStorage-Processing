@@ -1,53 +1,110 @@
-# Local setup (every team member)
+# Setup on your own machine (WSL2 + kind), for every team member
 
-Target: any laptop with **16 GB RAM** (32 GB comfortable), 60 GB free disk. Windows users work **inside WSL2 Ubuntu**
-(clone the repo inside the WSL filesystem, e.g. `~/code/cryptoguard`, not under `/mnt/c`: much faster I/O).
+The whole platform runs on the team members' Windows machines inside **WSL2 Ubuntu**. There is no cloud (ADR-0007).
+WSL2 is a lightweight Hyper-V virtual machine; Docker and the kind Kubernetes nodes run inside it.
 
-## 1. Install
+Target: 16 GB RAM laptop (daily work, `LAYOUT=single`); one demo machine with 32 GB (`LAYOUT=ha`); 60 GB free on C:.
 
-| Tool | Why | Check |
+## 1. WSL2 (Windows side, PowerShell as admin, once)
+
+```powershell
+wsl --install -d Ubuntu-24.04        # reboot if asked, create your Linux user
+wsl --set-default-version 2
+wsl -l -v                            # Ubuntu-24.04 must show VERSION 2
+```
+
+Give the VM enough memory: copy [infra/local/wslconfig.example](../infra/local/wslconfig.example) to
+`C:\Users\<you>\.wslconfig`, adjust `memory=` (16 GB laptop: `10GB`-`12GB`; demo machine for `LAYOUT=ha`: `24GB`+), then:
+
+```powershell
+wsl --shutdown                       # the new limits apply at the next start
+```
+
+Without `.wslconfig` WSL2 only gets about half of the RAM, which is too little for Kafka + Flink + Spark together.
+
+## 2. Docker (pick ONE)
+
+| Option | When | Setup |
 |---|---|---|
-| WSL2 + Ubuntu 22.04/24.04 (Windows only) | Linux shell, Makefile, bash scripts | `wsl -l -v` |
-| Docker Desktop (WSL2 backend) or Docker Engine | runtime for kind nodes and image builds (we do NOT run services with docker-compose) | `docker info` |
-| kind | local Kubernetes | `kind version` |
-| kubectl | talk to the cluster | `kubectl version --client` |
-| helm 3 | install operators/charts | `helm version` |
-| Python 3.11 + venv | code, tests | `python3.11 --version` |
-| make, git | entry points | |
-| k9s (optional) | terminal UI for the cluster | |
-| Java 17 (R2, R3, R4 only) | PyFlink / PySpark local runs | `java -version` |
+| **A. Docker Desktop** (WSL2 backend) | simplest, GUI | Install Docker Desktop → Settings → Resources → WSL integration → enable for Ubuntu-24.04. Its memory is the WSL2 VM memory (`.wslconfig`) |
+| **B. Docker Engine inside Ubuntu** | no Docker Desktop licence / lighter | enable systemd ([infra/local/wsl.conf.example](../infra/local/wsl.conf.example) → `/etc/wsl.conf`, `wsl --shutdown`), then in Ubuntu: `curl -fsSL https://get.docker.com \| sh && sudo usermod -aG docker $USER` and re-open the shell |
 
-Docker Desktop: Settings → Resources → give it **≥ 8 GB RAM** (12 GB if you run stream + batch together).
+## 3. Tools (inside Ubuntu)
 
-## 2. First run
+| Tool | Version | Check |
+|---|---|---|
+| kind | pinned in `infra/versions.env` (v0.33.0) | `kind version` |
+| kubectl | ≥ 1.35 | `kubectl version --client` |
+| helm | 3.x | `helm version` |
+| Python 3.11 + venv | 3.11 | `python3.11 --version` (`sudo apt install python3.11 python3.11-venv`, or deadsnakes PPA / uv) |
+| make, git, curl | any | |
+| Java 17 (R2, R3, R4) | 17 | `java -version` (`sudo apt install openjdk-17-jdk`) |
 
-```bash
-git clone <repo-url> cryptoguard && cd cryptoguard
-cp .env.example .env
-make dev-install          # .venv + libs/common + dev tools
-make test                 # must be green before anything else
-make gen-topics           # only if you changed contracts/kafka-topics.yaml
-make up                   # kind + Kafka + MinIO + Postgres (~5–10 min first time)
-make status
-```
+kind binary: `curl -Lo kind https://kind.sigs.k8s.io/dl/v0.33.0/kind-linux-amd64 && chmod +x kind && sudo mv kind /usr/local/bin/`.
 
-Then only the profiles you need: `make up-stream` (R2, R3), `make up-batch` (R4, R5), `make up-serving` (R3, R5),
-`make up-monitoring` (R1).
-
-## 3. Smoke tests
+Kernel limit used by kind (Ubuntu, once):
 
 ```bash
-make seed-samples                                        # sample messages into Kafka
-kubectl -n cg-kafka get kafkatopics                      # 14 topics Ready
-curl -s http://localhost:30900/minio/health/ready -o /dev/null -w '%{http_code}\n'   # 200
+echo 'fs.inotify.max_user_instances=1024' | sudo tee /etc/sysctl.d/99-kind.conf && sudo sysctl --system
 ```
 
-## 4. Troubleshooting
+## 4. First run
+
+**Clone inside the Linux filesystem** (`~/code/...`), not under `/mnt/c/...` (5-10x slower, and file watching breaks).
+
+```bash
+mkdir -p ~/code && cd ~/code && git clone <repo-url> cryptoguard && cd cryptoguard
+make doctor               # WSL memory, .wslconfig, systemd, Docker, tools, ports, inotify: fix every FAIL
+make dev-install && make test
+make up                   # kind + secrets (.env created and filled) + Kafka + 14 topics + Postgres + MinIO
+make smoke                # all checks must PASS
+```
+
+Open dashboards from the **Windows browser**: `http://localhost:30300` (Grafana), `:30500` (MLflow), `:30808`
+(Airflow), `:30901` (MinIO console). WSL2 forwards localhost ports to Windows.
+
+Then only the profiles your role needs:
+
+| Role | Profiles |
+|---|---|
+| R1 | everything, one at a time on 16 GB; `make up-monitoring` |
+| R2 | `make up-stream` (+ `up-serving` only for end-to-end tests) |
+| R3 | `make up-stream up-serving` |
+| R4 | `make up-batch` (Airflow: `make image-airflow` first) |
+| R5 | `make up-serving`, `make image-mlflow up-mlflow` |
+
+Each profile has its own check: `make smoke PROFILE=stream|batch|serving|mlflow|monitoring`.
+
+## 5. Demo machine: `LAYOUT=ha`
+
+```bash
+make down                                  # a single-node cluster cannot be converted
+make up LAYOUT=ha && make smoke LAYOUT=ha  # 1 control plane + 3 workers, Kafka 3 brokers (RF 3, min ISR 2)
+make up-stream up-serving up-monitoring LAYOUT=ha
+make chaos-kafka-broker                    # writes continue while one broker is down
+```
+
+All kind nodes share the same physical machine: this demonstrates pod/node/process failures, not hardware loss.
+
+## 6. Keep your data
+
+Everything is inside the WSL2 virtual disk. Before `make down`, `wsl --unregister` or experiments:
+`make backup` → `backups/<timestamp>/` (Postgres dump + MinIO data). Copy it to Windows, for example
+`cp -r backups/<ts> /mnt/c/Users/<you>/cryptoguard-backups/`. Restore into a fresh cluster with
+`make up && make restore BACKUP=backups/<ts>`.
+
+## 7. Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| Kafka client hangs from host | use `localhost:32100` (NodePort mapped by kind); the broker advertises `localhost:32000` |
-| Pods `Pending` | not enough RAM in Docker Desktop; stop other profiles (`kubectl scale ... --replicas=0`) |
-| `ImagePullBackOff` for `cg-*` images | build + load: `make image-<component>` (`imagePullPolicy: IfNotPresent/Never`) |
-| Binance returns HTTP 451 / connection refused | geo-restriction (US IPs). Locally in Vietnam it works; on cloud pick an Asian region |
-| Everything broken | `make down && make up` (local data in PVCs is lost; Bronze can be re-downloaded) |
+| `make doctor`: WSL memory FAIL/WARN | create/raise `memory=` in `C:\Users\<you>\.wslconfig`, then `wsl --shutdown` |
+| Port already in use | another program uses it (often an old docker-compose Kafka/Mongo): stop it |
+| Kafka client hangs | use `localhost:32100`; the broker advertises `localhost:32000` (`ha`: 32000-32002), all mapped by kind |
+| Pods `Pending` | not enough memory: stop other profiles or raise `.wslconfig` memory |
+| `CreateContainerConfigError` | a Secret is missing: `make secrets` |
+| `ImagePullBackOff` on `cg-*` images | build + load: `make image-<component>` |
+| `too many open files` / pods restarting | inotify limit (§3) |
+| Everything stopped after Windows sleep/reboot | `docker start $(docker ps -aq --filter name=cryptoguard)`; pods recover by themselves |
+| Windows C: filling up | the WSL disk grows: `docker system prune -a`, delete old images; `sparseVhd=true` in `.wslconfig` |
+| Changed `CG_POSTGRES__PASSWORD` after the first start | Postgres keeps the old one: `make backup`, `make down up`, `make restore` (or `ALTER USER`) |
+| Cluster created with the old skeleton (Strimzi `v1beta2`) | `make down && make up` once (Strimzi is now installed with Helm) |

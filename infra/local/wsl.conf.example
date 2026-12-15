@@ -1,0 +1,9 @@
+# Inside the Ubuntu distro: sudo cp infra/local/wsl.conf.example /etc/wsl.conf, then in PowerShell: wsl --shutdown
+# systemd is required to run Docker Engine as a service inside WSL (not needed with Docker Desktop, harmless anyway).
+[boot]
+systemd=true
+
+[interop]
+# keep Windows executables callable (make doctor reads %USERPROFILE%\.wslconfig through cmd.exe)
+enabled=true
+appendWindowsPath=true

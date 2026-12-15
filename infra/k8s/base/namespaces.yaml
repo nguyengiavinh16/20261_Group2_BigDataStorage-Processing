@@ -1,4 +1,4 @@
-# One namespace per layer (same layout locally and on GCP).
+# One namespace per layer (same layout on every machine and in both kind layouts: single, ha).
 apiVersion: v1
 kind: Namespace
 metadata: {name: cg-ingest, labels: {app.kubernetes.io/part-of: cryptoguard}}

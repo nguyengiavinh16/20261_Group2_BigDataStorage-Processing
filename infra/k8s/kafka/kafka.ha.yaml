@@ -1,0 +1,94 @@
+# Strimzi Kafka for the HA layout (kind 3 workers, make up LAYOUT=ha): 3 dual-role nodes, RF=3, min ISR=2.
+# Losing one broker keeps reads AND writes working (producers use acks=all) → fault-tolerance demo (INF-25).
+# Honest limit: all nodes share one physical machine, so this proves process/pod/node failure, not hardware loss.
+# Host access: bootstrap localhost:32100, brokers advertise localhost:32000-32002 (mapped in kind-config.ha.yaml).
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: dual
+  namespace: cg-kafka
+  labels:
+    strimzi.io/cluster: cg-kafka
+    app.kubernetes.io/part-of: cryptoguard
+spec:
+  replicas: 3
+  roles: [controller, broker]
+  storage:
+    type: jbod
+    volumes:
+      - id: 0
+        type: persistent-claim
+        size: 20Gi
+        deleteClaim: true
+        kraftMetadata: shared
+  resources:
+    requests: {memory: 1Gi, cpu: 250m}
+    limits: {memory: 2Gi}
+  jvmOptions:
+    -Xms: 512m
+    -Xmx: 1g
+  template:
+    pod:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels: {strimzi.io/pool-name: dual}
+---
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: cg-kafka
+  namespace: cg-kafka
+  labels: {app.kubernetes.io/part-of: cryptoguard}
+spec:
+  kafka:
+    listeners:
+      - name: plain
+        port: 9092
+        type: internal
+        tls: false
+      - name: external
+        port: 9094
+        type: nodeport
+        tls: false
+        configuration:
+          bootstrap:
+            nodePort: 32100
+          brokers:
+            - {broker: 0, nodePort: 32000, advertisedHost: localhost, advertisedPort: 32000}
+            - {broker: 1, nodePort: 32001, advertisedHost: localhost, advertisedPort: 32001}
+            - {broker: 2, nodePort: 32002, advertisedHost: localhost, advertisedPort: 32002}
+    config:
+      auto.create.topics.enable: false
+      offsets.topic.replication.factor: 3
+      transaction.state.log.replication.factor: 3
+      transaction.state.log.min.isr: 2
+      default.replication.factor: 3
+      min.insync.replicas: 2
+      log.retention.hours: 72
+    metricsConfig:
+      type: strimziMetricsReporter
+      values:
+        allowList:
+          - "kafka_server_brokertopicmetrics_.*"
+          - "kafka_server_replicamanager_.*"
+          - "kafka_network_requestmetrics_requests_total.*"
+          - "kafka_log_log_size.*"
+          - "kafka_controller_kafkacontroller_.*"
+  kafkaExporter:
+    topicRegex: ".*"
+    groupRegex: ".*"
+    resources:
+      requests: {cpu: 20m, memory: 64Mi}
+      limits: {memory: 128Mi}
+  entityOperator:
+    topicOperator:
+      resources:
+        requests: {cpu: 50m, memory: 256Mi}
+        limits: {memory: 512Mi}
+    userOperator:
+      resources:
+        requests: {cpu: 50m, memory: 256Mi}
+        limits: {memory: 512Mi}
