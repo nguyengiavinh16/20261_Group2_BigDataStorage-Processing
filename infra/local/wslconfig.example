@@ -1,0 +1,18 @@
+# WSL2 VM resources (INF-02). Copy to C:\Users\<you>\.wslconfig (Windows side), then in PowerShell: wsl --shutdown
+# By default WSL2 only gets ~50 % of the host RAM: on a 16 GB laptop that is ~8 GB for Docker + kind + everything.
+# Docker Desktop (WSL2 backend) and Docker Engine inside the distro both live in this VM, so this file sets the
+# real limit of the CryptoGuard cluster. `make doctor` prints the memory WSL actually sees.
+
+[wsl2]
+# 16 GB laptop: 10GB-12GB (leave 4 GB to Windows). Demo machine for LAYOUT=ha (3 kind workers): 24GB or more.
+memory=12GB
+# Cores given to the VM (leave 2 to Windows)
+processors=6
+# Swap absorbs short peaks (image builds, Spark), avoids the OOM killer
+swap=8GB
+
+[experimental]
+# Give unused memory back to Windows when the cluster is idle
+autoMemoryReclaim=gradual
+# Shrink the virtual disk (ext4.vhdx) automatically after deleting images/PVCs
+sparseVhd=true

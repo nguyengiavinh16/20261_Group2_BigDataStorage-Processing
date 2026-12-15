@@ -1,0 +1,20 @@
+# Flink Kubernetes Operator (chart FLINK_OPERATOR_VERSION). Watches cg-stream only.
+# The chart creates ServiceAccount `flink` (+ Role for configmaps/pods) in every watched namespace:
+# R3's FlinkDeployments use `serviceAccount: flink` and Kubernetes HA, which needs those configmap rights.
+watchNamespaces: ["cg-stream"]
+webhook:
+  create: false            # admission webhook needs cert-manager; validation happens in CI instead
+jobServiceAccount:
+  create: true
+  name: flink
+operatorPod:
+  resources:
+    requests: {cpu: 100m, memory: 384Mi}
+    limits: {memory: 768Mi}
+defaultConfiguration:
+  create: true
+  append: true
+  flink-conf.yaml: |+
+    kubernetes.operator.reconcile.interval: 30 s
+    kubernetes.operator.metrics.reporter.prom.factory.class: org.apache.flink.metrics.prometheus.PrometheusReporterFactory
+    kubernetes.operator.metrics.reporter.prom.port: 9999

@@ -1,7 +1,10 @@
-# Apache Airflow (official chart) for local use. Owner of DAG code: R4; owner of this deployment: R1 (INF-10).
-# - Uses the shared cg-postgres (database "airflow") instead of the chart's bundled Postgres.
-# - DAGs are baked into the image `cg-airflow:dev` (built from batch/airflow/Dockerfile by `make image-airflow`),
-#   so the same image works on GCP later. Rebuild + `helm upgrade` after DAG changes.
+# Apache Airflow (official chart AIRFLOW_CHART_VERSION = 1.16.0 → Airflow 2.10.5). Owner: R1 (INF-10).
+# DAG code + runtime env are R4's: up-local.sh layers batch/airflow/airflow.cg-env.local.yaml on top when present.
+# - Metadata DB = shared cg-postgres (database "airflow"); connection string lives in Secret cg-batch/airflow-metadata
+#   (created by `make secrets`), never in this file.
+# - DAGs are baked into image cg-airflow:dev (`make image-airflow`), loaded into kind.
+airflowVersion: "2.10.5"
+defaultAirflowTag: "2.10.5"
 executor: LocalExecutor
 images:
   airflow:
@@ -11,25 +14,26 @@ images:
 postgresql:
   enabled: false
 data:
-  metadataConnection:
-    user: cg
-    pass: cg-change-me        # local only
-    protocol: postgresql
-    host: cg-postgres.cg-storage
-    port: 5432
-    db: airflow
+  metadataSecretName: airflow-metadata
+webserverSecretKeySecretName: airflow-webserver-secret
+# With --wait, migration/user jobs must not be helm hooks (otherwise helm waits forever: seen by R4 in BAT-03)
+migrateDatabaseJob: {useHelmHooks: false}
+createUserJob: {useHelmHooks: false}
 webserver:
   service:
     type: NodePort
     ports:
-      - name: airflow-ui
-        port: 8080
-        nodePort: 30808
+      - {name: airflow-ui, port: 8080, nodePort: 30808}
+  resources:
+    requests: {cpu: 100m, memory: 512Mi}
+    limits: {memory: 1Gi}
+scheduler:
+  resources:
+    requests: {cpu: 200m, memory: 512Mi}
+    limits: {memory: 2Gi}      # LocalExecutor runs tasks inside the scheduler pod
 redis:
   enabled: false
 statsd:
   enabled: false
 triggerer:
   enabled: false
-# Airflow 3 replaces the webserver with an api-server; if the chart default is Airflow 3, map apiServer the
-# same way (VERIFY at INF-10 time).

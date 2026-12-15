@@ -109,3 +109,9 @@ reports/experiments/*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Tool caches (validate_manifests CRD schemas, ...)
+.cache/
+
+# make backup output (Postgres dumps, MinIO tarballs)
+backups/

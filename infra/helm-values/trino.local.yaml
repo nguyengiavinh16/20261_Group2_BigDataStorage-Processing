@@ -1,0 +1,40 @@
+# OPTIONAL (INF-11): Trino reading R4's Iceberg tables for Superset/ad-hoc SQL. `make up-trino`.
+# Chart TRINO_CHART_VERSION. Single coordinator that also executes queries (laptop-sized).
+# Credentials from Secret cg-serving/cg-trino-env (read-only MinIO user cg-trino + Postgres for the JDBC catalog).
+# Keys checked against the chart's values.yaml (1.45.0). VERIFY at first install: catalog property names
+# (fs.native-s3.enabled, s3.*) against the Trino version shipped by the chart.
+server:
+  workers: 0
+  config:
+    query:
+      maxMemory: "1GB"
+coordinator:
+  jvm:
+    maxHeapSize: "1536M"
+  resources:
+    requests: {cpu: 200m, memory: 2Gi}
+    limits: {memory: 2Gi}
+additionalConfigProperties:
+  - node-scheduler.include-coordinator=true
+envFrom:
+  - secretRef:
+      name: cg-trino-env
+service:
+  type: NodePort
+  nodePort: 30880
+catalogs:
+  cg: |
+    connector.name=iceberg
+    iceberg.catalog.type=jdbc
+    iceberg.jdbc-catalog.catalog-name=cg
+    iceberg.jdbc-catalog.driver-class=org.postgresql.Driver
+    iceberg.jdbc-catalog.connection-url=jdbc:postgresql://cg-postgres.cg-storage:5432/iceberg_catalog
+    iceberg.jdbc-catalog.connection-user=${ENV:CG_POSTGRES__USER}
+    iceberg.jdbc-catalog.connection-password=${ENV:CG_POSTGRES__PASSWORD}
+    iceberg.jdbc-catalog.default-warehouse-dir=s3://cg-lake/warehouse
+    fs.native-s3.enabled=true
+    s3.endpoint=http://cg-minio.cg-storage:9000
+    s3.path-style-access=true
+    s3.region=us-east-1
+    s3.aws-access-key=${ENV:AWS_ACCESS_KEY_ID}
+    s3.aws-secret-key=${ENV:AWS_SECRET_ACCESS_KEY}

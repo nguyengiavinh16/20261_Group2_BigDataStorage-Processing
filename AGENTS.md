@@ -18,7 +18,7 @@ You are helping one member of a 5-person student team build **CryptoGuard**, a B
 
 - **Stay in scope.** Only edit files in the directories owned by the role (listed in the role file). Touching other areas: propose the change in your answer instead of editing, unless the human explicitly asks.
 - **Never change `contracts/`** (schemas, topic registry, reference data structure) unless the human explicitly asks. If a contract seems wrong, explain why and suggest an additive change. Breaking changes need an ADR.
-- **Local first.** Current phase targets the local kind cluster and the `local` config profile. Do not create cloud resources, do not add cloud-only dependencies, do not hard-code GCP/AWS endpoints. Storage access goes through the S3-compatible abstraction configured in `config/` (MinIO locally, GCS later).
+- **Local only (ADR-0007).** Everything runs on the team's machines: kind inside WSL2, `local` config profile, layouts `single` and `ha`. Do not create cloud resources, do not add cloud-only dependencies, do not hard-code cloud endpoints. Storage access goes through the S3-compatible abstraction configured in `config/` (MinIO).
 - **Respect the local data budget**: small symbol lists and short date ranges from `config/local.yaml`. Never write code that downloads full history by default.
 - **Pure logic, thin engines.** Put parsing/feature/rule/metric logic in pure Python functions with unit tests; Flink/Spark/Airflow code only wires I/O.
 - **Contracts are validated in tests.** Every producer test must validate output against the JSON Schema (`cryptoguard_common.contracts.validate`).

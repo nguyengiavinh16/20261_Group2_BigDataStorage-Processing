@@ -1,0 +1,47 @@
+# Default requests/limits for containers that forget to set them (INF-05/INF-08 hygiene).
+# Without this, one pod without limits can starve a 16 GB laptop. Explicit resources in a manifest always win.
+# Operator-managed pods (Strimzi, Flink, Spark) set their own resources; these defaults only fill gaps.
+apiVersion: v1
+kind: LimitRange
+metadata: {name: cg-defaults, namespace: cg-ingest, labels: {app.kubernetes.io/part-of: cryptoguard}}
+spec:
+  limits:
+    - type: Container
+      defaultRequest: {cpu: 50m, memory: 128Mi}
+      default: {memory: 512Mi}
+---
+apiVersion: v1
+kind: LimitRange
+metadata: {name: cg-defaults, namespace: cg-stream, labels: {app.kubernetes.io/part-of: cryptoguard}}
+spec:
+  limits:
+    - type: Container
+      defaultRequest: {cpu: 100m, memory: 256Mi}
+      default: {memory: 2Gi}
+---
+apiVersion: v1
+kind: LimitRange
+metadata: {name: cg-defaults, namespace: cg-batch, labels: {app.kubernetes.io/part-of: cryptoguard}}
+spec:
+  limits:
+    - type: Container
+      defaultRequest: {cpu: 100m, memory: 256Mi}
+      default: {memory: 3Gi}
+---
+apiVersion: v1
+kind: LimitRange
+metadata: {name: cg-defaults, namespace: cg-serving, labels: {app.kubernetes.io/part-of: cryptoguard}}
+spec:
+  limits:
+    - type: Container
+      defaultRequest: {cpu: 50m, memory: 128Mi}
+      default: {memory: 1Gi}
+---
+apiVersion: v1
+kind: LimitRange
+metadata: {name: cg-defaults, namespace: cg-storage, labels: {app.kubernetes.io/part-of: cryptoguard}}
+spec:
+  limits:
+    - type: Container
+      defaultRequest: {cpu: 50m, memory: 128Mi}
+      default: {memory: 1Gi}

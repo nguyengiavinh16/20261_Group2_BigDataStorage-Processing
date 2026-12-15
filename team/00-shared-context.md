@@ -23,7 +23,7 @@ Bối cảnh đầy đủ, giải thích nguồn dữ liệu và output nằm tr
 | # | Ràng buộc | Hệ quả cho code |
 |---|---|---|
 | C1 | **Chạy trên Kubernetes**, không chạy service bằng docker-compose | Mọi service có manifest/Helm trong repo. Docker chỉ dùng để build image và làm runtime cho kind |
-| C2 | **Local trước, cloud sau.** P0–P3 chạy trên **kind** ở laptop. P4 mới chuyển lên **GCP VM (kubeadm)** | Không hard-code endpoint. Mọi thứ đi qua `config/*.yaml` (`CG_PROFILE=local\|cloud`). Không tạo tài nguyên cloud trước P4 |
+| C2 | **Chạy trên máy cá nhân, không dùng cloud** (ADR-0007). Mọi giai đoạn chạy trên **kind trong WSL2 Ubuntu**. Máy demo dùng `LAYOUT=ha` (3 worker, Kafka 3 broker) | Không hard-code endpoint, mọi thứ đi qua `config/*.yaml` (`CG_PROFILE=local`). Không tạo tài nguyên cloud. Manifest phải chạy được trên cả layout `single` và `ha` |
 | C3 | **Tiết kiệm tài nguyên local** | Tuân `data_budget` trong `config/local.yaml` (≤ 7 ngày lịch sử, ≤ 10 symbol, 1 ngày ETH). Chỉ bật profile cần dùng |
 | C4 | **Dữ liệu công khai, lấy được ngay**, không dùng dữ liệu cá nhân | Không scrape trang cần đăng nhập. Không lưu secret trong repo |
 | C5 | **Dữ liệu lớn, bẩn, nhiều nguồn**: phải *chứng minh* được đã xử lý | Mọi lỗi đi vào DLQ hoặc quarantine kèm lý do. Có metric và báo cáo data quality (O7) |
@@ -38,14 +38,14 @@ HOT PATH (giây)
       ─▶ features.symbol_1m.v1 + alerts.v1 ─▶ sink (R5) ─▶ MongoDB ─▶ API + dashboard (R5)
 
 COLD PATH (giờ/ngày)
-  Airflow (R4) ─▶ Bronze (MinIO/GCS) ─▶ Spark (R4) ─▶ Silver/Gold Iceberg ─▶ graph & wallet_risk (R4)
+  Airflow (R4) ─▶ Bronze (MinIO) ─▶ Spark (R4) ─▶ Silver/Gold Iceberg ─▶ graph & wallet_risk (R4)
       ─▶ Redis / MongoDB exports ─▶ training & evaluation (R5, MLflow)
 
 REPLAY (đánh giá)
   binance.vision ─▶ replay tool (R2) ─▶ replay.canonical.trades.v1 ─▶ detector replay mode (R3)
       ─▶ replay.alerts.v1 ─▶ evaluation (R5) so với gold.pump_cases (R4)
 
-PLATFORM (R1): kind/kubeadm, Strimzi Kafka, Flink Operator, Spark Operator, Airflow, MinIO/GCS, Postgres,
+PLATFORM (R1): WSL2 + kind (single | ha), Strimzi Kafka, Flink Operator, Spark Operator, Airflow, MinIO, Postgres,
                MongoDB, Redis, MLflow, Prometheus/Grafana
 ```
 
@@ -55,7 +55,7 @@ Chi tiết: [docs/architecture.md](../docs/architecture.md).
 
 | Role | Tên | Sở hữu thư mục | Output chính |
 |---|---|---|---|
-| **R1** | Platform & Infra | `infra/`, `.github/`, `Makefile` | Cluster local và cloud, operator, monitoring (O8), chi phí |
+| **R1** | Platform & Infra | `infra/`, `.github/`, `Makefile` | Cluster kind trên WSL2 (single/ha), operator, monitoring (O8), backup |
 | **R2** | Ingestion & Stream Normalization | `ingest/`, `streaming/normalizer/` | `raw.*`, `canonical.*`, replay tool, Bronze archive, DLQ |
 | **R3** | Real-time Detection | `streaming/detector/`, `libs/common/.../features.py` (đồng sở hữu với R4) | `features.symbol_1m.v1`, `alerts.v1` có lý do, case |
 | **R4** | Batch, Lakehouse & Graph | `batch/`, `contracts/reference/` | Silver/Gold Iceberg, labels, baselines, `wallet_risk`, data quality |
@@ -101,8 +101,8 @@ Quy ước bất biến:
 | P1 | kind | Nền tảng và dữ liệu đầu tiên | `make up` chạy được; Binance + OKX vào Kafka; Bronze có dữ liệu |
 | P2 | kind | **MVP end-to-end** | Replay 1 vụ pump thật thì alert hiện trên dashboard |
 | P3 | kind | On-chain và graph | API trả về đường đi từ ví tới ví OFAC/darklist |
-| P4 | **GCP** | Cloud, scale, nâng cao, đánh giá | Chạy trên GCP với 3–6 tháng dữ liệu; báo cáo O6; demo chịu lỗi |
-| P5 | GCP | Hoàn thiện | Báo cáo, slide, video demo dự phòng |
+| P4 | máy demo (WSL2, `LAYOUT=ha`) | Scale trong giới hạn máy, nâng cao, đánh giá | Chạy trên kind 3 worker với dữ liệu lớn nhất máy chịu được; báo cáo O6; demo chịu lỗi |
+| P5 | máy demo | Hoàn thiện | Báo cáo, slide, video demo dự phòng |
 
 Chi tiết: [docs/roadmap.md](../docs/roadmap.md).
 

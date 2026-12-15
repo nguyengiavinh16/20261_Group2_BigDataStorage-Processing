@@ -1,0 +1,15 @@
+# Kubeflow Spark Operator (chart SPARK_OPERATOR_VERSION = 2.6.0, the version R4 validated in BAT-02).
+# Creates ServiceAccount `spark-operator-spark` in cg-batch for drivers (R4 SparkApplications use it).
+spark:
+  jobNamespaces: ["cg-batch"]
+controller:
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 512Mi}
+webhook:
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 256Mi}
+prometheus:
+  metrics:
+    enable: true
