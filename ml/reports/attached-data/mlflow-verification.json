@@ -1,0 +1,22 @@
+{
+  "backend": "SQLite local (not R1 tracking server)",
+  "experiment": "cryptoguard-pump",
+  "run_id": "8969ade9279146579c91d273cbda0564",
+  "status": "FINISHED",
+  "replay_run_id": "r5-attached-gold-v1",
+  "metrics": {
+    "pump-v1/recall": 0.0,
+    "pump-v1/precision": 0.0,
+    "pump-v1/precision_at_10": 0.0,
+    "pump-v1/false_alerts_per_day": 0.0,
+    "pump-v2-candidate/recall": 1.0,
+    "pump-v2-candidate/precision": 1.0,
+    "pump-v2-candidate/precision_at_10": 1.0,
+    "pump-v2-candidate/false_alerts_per_day": 0.0,
+    "pump-v2-candidate/median_delay_s": 60.0
+  },
+  "artifacts": [
+    "O6.json",
+    "O6.md"
+  ]
+}

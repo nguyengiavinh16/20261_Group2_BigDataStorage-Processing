@@ -1,0 +1,14 @@
+{
+  "registered_model_name": "cg-pump-model-demo",
+  "model_version": "4",
+  "run_id": "f48e4aa68bdb44f1b2262c16ac6d0b4c",
+  "status": "FINISHED",
+  "data_scope": "event_utc_day_only",
+  "event_date_utc": "2020-11-03",
+  "evaluation_mode": "single_day_demo",
+  "conclusive": "false",
+  "xgb_evaluation_scope": "in_sample_diagnostic",
+  "score_rows": 122,
+  "max_abs_offline_online_difference": 0.0,
+  "threshold": 0.5
+}

@@ -1,0 +1,72 @@
+{
+  "python": {
+    "command": "make test",
+    "passed": 402,
+    "skipped": 1,
+    "deselected": 21
+  },
+  "javascript": {
+    "command": "node --test serving/dashboard/test",
+    "passed": 26
+  },
+  "r5_lint": "ruff check ml serving and ruff format --check ml serving passed",
+  "repository_lint": {
+    "command": "make lint test",
+    "status": "blocked_by_existing_formatting_outside_R5",
+    "files": [
+      "batch/airflow/dags/_spark_app.py",
+      "batch/airflow/dags/aws_eth_transfers_daily.py",
+      "batch/airflow/dags/binance_vision_daily.py",
+      "batch/airflow/dags/gdelt_15m_ingest.py",
+      "batch/airflow/dags/gold_daily_pipeline.py",
+      "batch/airflow/dags/labels_refresh_daily.py",
+      "batch/src/cg_batch/bronze_store.py",
+      "batch/src/cg_batch/ingest/darklist.py",
+      "batch/src/cg_batch/ingest/gdelt.py",
+      "batch/src/cg_batch/ingest/ofac.py",
+      "batch/src/cg_batch/ingest/pump_dataset.py",
+      "batch/src/cg_batch/jobs/apply_ddl.py",
+      "batch/src/cg_batch/jobs/data_quality.py",
+      "batch/src/cg_batch/jobs/gold_alerts_history.py",
+      "batch/src/cg_batch/jobs/gold_symbol_features.py",
+      "batch/src/cg_batch/jobs/silver_labels.py",
+      "batch/src/cg_batch/jobs/silver_onchain_transfers.py",
+      "batch/src/cg_batch/jobs/wallet_graph.py",
+      "batch/tests/test_batch.py",
+      "batch/tests/test_gold_and_exports.py",
+      "data/README.md",
+      "demo_offline.py",
+      "infra/scripts/create_topics_local.py",
+      "ingest/src/archiver/bronze_archiver.py",
+      "ingest/src/collectors/base.py",
+      "ingest/src/collectors/binance.py",
+      "ingest/src/collectors/binance_depth.py",
+      "ingest/src/collectors/coinbase.py",
+      "ingest/src/collectors/kraken.py",
+      "ingest/src/collectors/main.py",
+      "ingest/src/collectors/okx.py",
+      "ingest/src/replay/binance_vision.py",
+      "ingest/tests/test_collectors.py",
+      "streaming/normalizer/src/normalizer/adapters.py",
+      "streaming/normalizer/src/normalizer/job.py",
+      "streaming/normalizer/src/normalizer/local_runner.py",
+      "streaming/normalizer/src/normalizer/normalize.py",
+      "streaming/normalizer/src/normalizer/onchain.py",
+      "streaming/normalizer/tests/test_normalize.py"
+    ],
+    "count": 39
+  },
+  "cluster": "Chưa nghiệm thu kind/Kafka/Mongo SLA; trạng thái runtime cluster không được kiểm tra lại trong lần lập báo cáo.",
+  "contracts": "unchanged; producer/API schema checks passed",
+  "kubernetes": "YAML parsed locally; not applied",
+  "model": "Final dataset restricted to event UTC day only; cg-pump-model-demo/4 trained. 105 normal, 227 supervised fit, 122 diagnostic rows. XGBoost in-sample, conclusive=false; offline/online parity passed.",
+  "generated_at_utc": "2026-12-15T09:33:56.226572Z",
+  "browser": {
+    "desktop_width": 1440,
+    "mobile_width": 390,
+    "mobile_document_width": 390,
+    "javascript_exceptions": 0,
+    "model_panels": 14,
+    "overview_svg_count_including_sparklines": 12
+  }
+}
