@@ -227,6 +227,60 @@ kubectl apply -f batch/k8s/stream-trades.sparkapplication.yaml
 | Từ giao dịch tới Silver/Gold | ≤ khoảng 70 s (trigger 60 s + 7–8 s xử lý) |
 | RAM cụm | 6,4/7,6 GB khi Kafka, Mongo, Redis, Airflow và stream cùng chạy |
 
+## 8c. Thêm 3 luồng live: đa sàn, on-chain, order book (2026-12-15)
+
+Phía collector và normalizer là việc của R2 (ING-10/11/12/13), đã viết trên nhánh `vinh_final` nhưng chưa merge. R4
+**không chép** code đó vào nhánh mình. Để chạy thử, R4 chạy nguyên code R2 từ một worktree riêng; phía R4 chỉ thêm phần
+lakehouse. Ba luồng dùng chung một driver Spark (`--with onchain --with orderbook`), vì RAM Docker không đủ cho ba app.
+
+```
+Binance / OKX / Coinbase / Kraken WS ─▶ raw.trades.<sàn>.v1 ─┐
+Ethereum RPC (logs + newHeads) ────────▶ raw.eth.transfers.v1 ┼─▶ normalizer R2 ─▶ canonical.trades.v1 ──────────▶ query trades   ─▶ silver.trades, gold.*
+                                                             │                  └▶ canonical.onchain_transfers.v1 ▶ query onchain  ─▶ silver.onchain_transfers
+Binance depth20@1000ms ────────────────▶ raw.depth.binance.v1 ┴────────────────────────────────────────────────▶ query orderbook ─▶ silver.orderbook_snapshots
+```
+
+| Luồng | Phần R4 thêm | Ghi chú |
+|---|---|---|
+| 1. Trade đa sàn | Không cần code: query `trades` vốn nhận mọi sàn trong `canonical.trades.v1` | Coinbase, Kraken niêm yết theo USD nên symbol là `BTC-USD`, `ETH-USD` (khác `BTC-USDT` của Binance, OKX); so sánh chéo theo `base` |
+| 2. On-chain gần real-time | [`jobs/stream_onchain.py`](src/cg_batch/jobs/stream_onchain.py), `stream.onchain_record` | Chỉ token tracked; `amount_usd` của WETH lấy giá ETH của phút block từ `silver.minute_price`, nếu chưa có thì lấy `close` ETH-USDT trong `gold.symbol_features_1m` (trade live của cùng job). Trạng thái: luồng live ghi `pending` hoặc `retracted` (reorg); job AWS ngày sau ghi `confirmed` và luồng live không hạ được dòng `confirmed` (`onchain.STREAM_WHEN_MATCHED` / `BATCH_WHEN_MATCHED`) |
+| 3. Order book | [`orderbook.py`](src/cg_batch/orderbook.py), [`jobs/stream_orderbook.py`](src/cg_batch/jobs/stream_orderbook.py), bảng `silver.orderbook_snapshots` | Mỗi snapshot một dòng: giá tốt nhất, spread (bps), khối lượng và độ lệch (imbalance) của 5 / 20 mức, kèm mảng 20 mức `bids` / `asks` cho luật spoofing của R3. Payload không có giờ sự kiện nên dùng giờ collector nhận |
+
+Tin lỗi của cả ba topic vào chung `silver.trades_quarantine` (cột `topic` phân biệt). Chạy thử:
+
+```bash
+git worktree add --detach ../cg-r2-vinh_final origin/vinh_final      # code R2, không đụng nhánh thai
+# topic order book chỉ có trong registry của R2: tạo KafkaTopic từ infra/scripts/gen_topics.py của worktree đó
+cd ../cg-r2-vinh_final && export PYTHONPATH="ingest/src;libs/common/src;streaming/normalizer/src"
+CG_EXCHANGES__ENABLED="[binance, okx, coinbase, kraken]" python -m normalizer.local_runner --with-eth --group-id cg-r4-live
+python -m collectors.main --source coinbase --symbols BTC-USD,ETH-USD --metrics-port 9112 --duration-seconds 600
+python -m collectors.main --source binance_depth --metrics-port 9114 --duration-seconds 600   # tương tự: binance, okx, kraken, eth_rpc
+kubectl apply -f batch/k8s/stream-trades.sparkapplication.yaml        # đã có --with onchain --with orderbook
+```
+
+Kết quả chạy thật 10 phút (12:33–12:43 UTC), 6 collector + normalizer R2 trên host, một driver Spark 1 GB trên cụm (Mongo
+và Airflow web tạm tắt cho đủ RAM):
+
+| Luồng | Silver | Ghi chú |
+|---|---|---|
+| Trade 4 sàn | 192.728 trade: Binance 137.972, Coinbase 34.956, OKX 17.063, Kraken 2.737 | 0 vào quarantine |
+| On-chain | 12.791 transfer (USDT 5.295, USDC 4.919, WETH 2.577), tất cả `pending`, ≈ 158 triệu USD | 0 bị loại; 597 dòng WETH đầu tiên thiếu USD (2 micro-batch lúc khởi động), từ batch thứ 3 trở đi 0 thiếu |
+| Order book | 1.198 snapshot (BTC-USDT 599, ETH-USDT 599 ≈ 1/giây), đủ 20 mức mỗi bên | Spread trung bình BTC 0,015 bps, ETH 0,079 bps |
+
+Gold cho thấy ngay giá trị của luồng đa sàn. VWAP 1 phút trung bình của BTC trong 11 phút: Binance 45.820,21, OKX 45.821,05
+(cặp USDT), Coinbase 45.776,34, Kraken 45.773,51 (cặp USD). Hai nhóm lệch nhau khoảng 0,1 %, đúng bằng độ lệch USDT/USD,
+còn các sàn cùng loại quote thì lệch dưới 0,01 %. Mỗi micro-batch mất khoảng 3–48 s; batch lâu nhất rơi vào lúc khởi động,
+lúc job còn xử lý backlog.
+
+Quan sát về code R2 (chuyển cho R2, R4 không sửa): bộ dò lỗ hổng sequence cảnh báo 1.196 lần với depth (`lastUpdateId`
+của snapshot vốn nhảy cách), 3.328 lần với OKX và 453 lần với Kraken. Khi hết `--duration-seconds`, collector dừng mà
+không flush producer (Binance còn 60 tin trong hàng đợi lúc tắt). `dlq.normalizer.v1` nhận 29 tin `PARSE_ERROR`, đều là
+chữ `pong` mà sàn OKX trả lời heartbeat và collector lỡ đẩy vào Kafka như dữ liệu.
+
+Giải thích khái niệm (thế nào là kết quả đúng, cần xây những gì): [`LIVE_FLOWS_EXPLAINED.md`](LIVE_FLOWS_EXPLAINED.md).
+Cách đọc từng luồng, phát hiện bất thường và kiểm tra chương trình đọc đúng: [`FLOW_CHECKS.md`](FLOW_CHECKS.md)
+(`python -m cg_batch.tools.flow_checks`).
+
 ## 9. Hạn chế
 
 - **Cầu nối live là tạm thời:** chạy trên host, một tiến trình, không khử trùng (Silver MERGE lo việc đó) và không có
@@ -235,6 +289,10 @@ kubectl apply -f batch/k8s/stream-trades.sparkapplication.yaml
   dừng stream trước khi chạy DAG.
 - **Cặp không phải USD** trong luồng live có `quote_qty_usd = null` cho tới khi có klines của ngày đó.
 - **Cổng audit** mới áp dụng cho `silver.trades`; `silver.onchain_transfers` vẫn MERGE thẳng.
+- **Code R2 chưa merge:** ba luồng mới cần collector và normalizer trên nhánh `vinh_final`. Topic `raw.depth.binance.v1`
+  chưa có trong registry của `main`, nên `stream_orderbook.TOPIC` đang ghi cứng tên topic.
+- **Giá WETH lúc khởi động:** vài micro-batch đầu tiên chạy trước khi query `trades` ghi được giá phút, nên một số dòng WETH có
+  `amount_usd = null` cho tới khi job AWS ngày hôm sau điền vào.
 - **Gộp file trên cụm:** các bảng hiện còn ít file nên lần chạy thật chưa có gì để gộp; việc gộp mới được chứng minh
   trong test. Xóa snapshot cũ cũng chưa chạy trên cụm (giữ lại lịch sử tháng 11).
 - **`missing_ids`** chỉ thấy lỗ hổng bên trong một phút, không thấy ở ranh giới hai phút.

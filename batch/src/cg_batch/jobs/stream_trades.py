@@ -1,7 +1,7 @@
 """Kafka canonical.trades.v1 → Silver/Gold within a minute, Spark Structured Streaming (BAT-15).
 
     # host: process what is in Kafka now, then stop
-    PYTHONPATH=batch/src python -m cg_batch.jobs.stream_trades --available-now
+    PYTHONPATH=batch/src python -m cg_batch.jobs.stream_trades --available-now [--with onchain --with orderbook]
     # cluster, always on: kubectl apply -f batch/k8s/stream-trades.sparkapplication.yaml
 
 Two queries on the same topic, each with its own offsets and checkpoint:
@@ -20,7 +20,11 @@ duplicates, missing Binance trade ids and how much lag → append to gold.stream
 (detector.allowed_lateness_seconds) closes the minute. Later events are dropped here and only here; every
 progress line logs how many (minute, exchange, symbol) groups that hit (`late_groups_dropped`).
 
-Both write to tables the batch jobs also write: Iceberg serializes the commits, the loser fails and is retried
+Opt-in (`--with`), same driver so that one JVM serves every live flow: `onchain` (cg_batch.jobs.stream_onchain,
+canonical.onchain_transfers.v1 → silver.onchain_transfers) and `orderbook` (cg_batch.jobs.stream_orderbook,
+raw.depth.binance.v1 → silver.orderbook_snapshots).
+
+All write to tables the batch jobs also write: Iceberg serializes the commits, the loser fails and is retried
 (checkpoint here, Airflow there).
 """
 
@@ -44,6 +48,24 @@ WINDOW_US = WINDOW_SECONDS * US_PER_SECOND
 ROCKSDB = "org.apache.spark.sql.execution.streaming.state.RocksDBStateStoreProvider"
 
 
+def _onchain():
+    from cg_batch.jobs import stream_onchain
+
+    return stream_onchain
+
+
+def _orderbook():
+    from cg_batch.jobs import stream_orderbook
+
+    return stream_orderbook
+
+
+EXTRA_QUERIES = {
+    "onchain": _onchain,
+    "orderbook": _orderbook,
+}  # lazy: those modules import this one
+
+
 def parse(messages, max_future_seconds: int):
     """Kafka rows (batch or streaming) → STREAM_FIELDS."""
 
@@ -52,13 +74,38 @@ def parse(messages, max_future_seconds: int):
             recs = stream.stream_records(pandas_records(pdf), max_future_seconds=max_future_seconds)
             yield from to_frames(recs, stream.STREAM_FIELDS)
 
+    return kafka_rows(messages).mapInPandas(fn, spark_schema(stream.STREAM_FIELDS, extra=()))
+
+
+def kafka_rows(messages):
+    """Kafka source rows → {value, *stream.KAFKA_FIELDS}, the input of every stream.*_record."""
     return messages.selectExpr(
         "CAST(value AS STRING) AS value",
         "topic",
         "partition AS kafka_partition",
         "offset AS kafka_offset",
         "unix_micros(timestamp) AS kafka_ts_us",
-    ).mapInPandas(fn, spark_schema(stream.STREAM_FIELDS, extra=()))
+    )
+
+
+def reject_counts(records) -> dict:
+    """{reject_reason: rows} of parsed records; valid rows are counted under None."""
+    return {r[0]: r[1] for r in records.groupBy("reject_reason").count().collect()}
+
+
+def quarantine(spark, catalog: str, records) -> None:
+    """Rejected records (any topic) → silver.trades_quarantine, idempotent on (topic, partition, offset)."""
+    from pyspark.sql import functions as sf
+
+    bad = records.where("reject_reason IS NOT NULL").select(
+        *stream.QUARANTINE_FIELDS, sf.expr("timestamp_micros(kafka_ts_us)").alias("kafka_ts")
+    )
+    merge_into(
+        spark,
+        f"{catalog}.silver.trades_quarantine",
+        bad,
+        " AND ".join(f"t.{k} = s.{k}" for k in stream.KAFKA_FIELDS),
+    )
 
 
 def load_batch(messages, batch_id: int, cfg: dict) -> dict:
@@ -90,15 +137,7 @@ def load_batch(messages, batch_id: int, cfg: dict) -> dict:
         "windows": 0,
     }
     if out["rejected"]:
-        bad = records.where("reject_reason IS NOT NULL").select(
-            *stream.QUARANTINE_FIELDS, sf.expr("timestamp_micros(kafka_ts_us)").alias("kafka_ts")
-        )
-        merge_into(
-            spark,
-            f"{catalog}.silver.trades_quarantine",
-            bad,
-            " AND ".join(f"t.{k} = s.{k}" for k in stream.KAFKA_FIELDS),
-        )
+        quarantine(spark, catalog, records)
     if n_valid:
         trades = (
             records.where("reject_reason IS NULL")
@@ -241,6 +280,14 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--available-now", action="store_true", help="drain the topic, then stop (default: run on)"
     )
+    parser.add_argument(
+        "--with",
+        dest="extra",
+        action="append",
+        choices=sorted(EXTRA_QUERIES),
+        default=[],
+        help="also run this live flow (repeatable)",
+    )
     args = parser.parse_args(argv)
 
     from pyspark.sql import functions as sf
@@ -252,11 +299,11 @@ def main(argv: list[str] | None = None) -> None:
     spark.conf.set("spark.sql.shuffle.partitions", str(conf["shuffle_partitions"]))
     spark.conf.set("spark.sql.streaming.stateStore.providerClass", ROCKSDB)
 
-    def source():
+    def source(name: str = topic(TOPIC)["name"]):  # fail fast if not in the registry
         return (
             spark.readStream.format("kafka")
             .option("kafka.bootstrap.servers", cfg["kafka"]["bootstrap_servers"])
-            .option("subscribe", topic(TOPIC)["name"])
+            .option("subscribe", name)
             .option("startingOffsets", "earliest")  # first run only; then the checkpoint decides
             .option("maxOffsetsPerTrigger", int(conf["max_offsets_per_trigger"]))
             .load()
@@ -290,6 +337,13 @@ def main(argv: list[str] | None = None) -> None:
     )
 
     running = [trades, quality]
+    for name in dict.fromkeys(args.extra):
+        module = EXTRA_QUERIES[name]()
+        running.append(
+            writer(source(module.TOPIC), name)
+            .foreachBatch(lambda df, i, m=module: m.load_batch(df, i, cfg))
+            .start()
+        )
     try:
         while running:
             for q in list(running):

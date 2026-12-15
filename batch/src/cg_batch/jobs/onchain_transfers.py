@@ -135,10 +135,7 @@ def main(argv: list[str] | None = None) -> None:
         f"{catalog}.silver.onchain_transfers",
         src,
         "t.event_id = s.event_id AND " + day_predicate("t.block_ts", days),
-        when_matched=(
-            "WHEN MATCHED AND t.amount_usd IS NULL AND s.amount_usd IS NOT NULL "
-            "THEN UPDATE SET t.amount_usd = s.amount_usd"
-        ),
+        when_matched=onchain.BATCH_WHEN_MATCHED,
     )
     records.unpersist()
     rows_in = sum(r["n"] for r in report)

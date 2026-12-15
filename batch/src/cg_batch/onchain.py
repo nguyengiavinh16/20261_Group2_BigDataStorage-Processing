@@ -56,6 +56,24 @@ SILVER_FIELDS = (
 OUT_FIELDS = (*SILVER_FIELDS, "ingest_ts_us", "reject_reason")
 _TX = re.compile(r"^0x[0-9a-f]{64}$")
 
+# MERGE clauses for silver.onchain_transfers (t = table, s = new rows). The AWS files hold finalized blocks, so
+# they overwrite status and block; the live stream (status pending, or retracted after a reorg) changes every row
+# but a confirmed one. Both only fill amount_usd, never null it.
+_SET_BLOCK = (
+    "t.block_number = s.block_number, t.block_ts_us = s.block_ts_us, t.block_ts = s.block_ts"
+)
+_FILL_USD = "t.amount_usd = coalesce(t.amount_usd, s.amount_usd)"
+BATCH_WHEN_MATCHED = (
+    "WHEN MATCHED AND (t.status <> s.status OR t.block_number <> s.block_number"
+    " OR (t.amount_usd IS NULL AND s.amount_usd IS NOT NULL))"
+    f" THEN UPDATE SET t.status = s.status, {_SET_BLOCK}, {_FILL_USD}"
+)
+STREAM_WHEN_MATCHED = (
+    "WHEN MATCHED AND t.status <> 'confirmed' AND (t.status <> s.status OR t.block_number <> s.block_number"
+    " OR (t.amount_usd IS NULL AND s.amount_usd IS NOT NULL))"
+    f" THEN UPDATE SET t.status = s.status, {_SET_BLOCK}, {_FILL_USD}"
+)
+
 Prices = Mapping[tuple[str, int], float]  # (asset, minute_ts_us) → USD
 
 

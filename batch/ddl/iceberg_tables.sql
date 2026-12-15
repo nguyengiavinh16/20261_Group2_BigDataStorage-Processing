@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS cg.silver.trades_quarantine (
   kafka_offset    BIGINT    NOT NULL,
   kafka_ts_us     BIGINT    NOT NULL,   -- broker time; with topic/partition/offset = merge key
   kafka_ts        TIMESTAMP NOT NULL,
-  reject_reason   STRING    NOT NULL,   -- PARSE_ERROR | SCHEMA_ERROR | FUTURE_EVENT
+  reject_reason   STRING    NOT NULL,   -- PARSE_ERROR | SCHEMA_ERROR | FUTURE_EVENT | UNTRACKED_TOKEN | UNKNOWN_SYMBOL
   raw_value       STRING
 ) USING iceberg
 PARTITIONED BY (days(kafka_ts));
@@ -60,6 +60,31 @@ CREATE TABLE IF NOT EXISTS cg.silver.onchain_transfers (
   status          STRING
 ) USING iceberg
 PARTITIONED BY (days(block_ts), token_symbol);
+
+-- Order book: one row per Binance top-20 snapshot (raw.depth.binance.v1, cg_batch.orderbook). Quantities in base
+-- asset; imbalance = (bid - ask) / (bid + ask) over the top 5 / 20 levels; bids/asks best level first.
+CREATE TABLE IF NOT EXISTS cg.silver.orderbook_snapshots (
+  event_id        STRING    NOT NULL,   -- binance:<native_symbol>:<lastUpdateId>
+  exchange        STRING    NOT NULL,
+  symbol          STRING    NOT NULL,
+  native_symbol   STRING,
+  snapshot_ts_us  BIGINT    NOT NULL,   -- collector ingest time (the stream payload has no event time)
+  snapshot_ts     TIMESTAMP NOT NULL,
+  last_update_id  BIGINT,
+  best_bid        DOUBLE,
+  best_ask        DOUBLE,
+  mid_price       DOUBLE,
+  spread_bps      DOUBLE,
+  bid_qty_5       DOUBLE,
+  ask_qty_5       DOUBLE,
+  bid_qty_20      DOUBLE,
+  ask_qty_20      DOUBLE,
+  imbalance_5     DOUBLE,
+  imbalance_20    DOUBLE,
+  bids            ARRAY<STRUCT<price: DOUBLE, qty: DOUBLE>>,
+  asks            ARRAY<STRUCT<price: DOUBLE, qty: DOUBLE>>
+) USING iceberg
+PARTITIONED BY (days(snapshot_ts), symbol);
 
 -- 1-minute USD price per asset (from binance.vision klines or trades). Used for as-of USD joins.
 CREATE TABLE IF NOT EXISTS cg.silver.minute_price (
