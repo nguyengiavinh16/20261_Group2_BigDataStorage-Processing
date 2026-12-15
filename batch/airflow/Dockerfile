@@ -6,7 +6,8 @@ FROM apache/airflow:2.10.5-python3.11
 COPY --chown=airflow:0 libs/common /opt/cg/libs/common
 # The official image already ships the cncf.kubernetes and amazon providers (boto3). Installing providers
 # without Airflow's constraints file can upgrade Airflow core itself, so only libs/common, with core pinned.
-RUN pip install --no-cache-dir "apache-airflow==2.10.5" /opt/cg/libs/common
+# confluent-kafka: the flow exporter (batch/k8s/monitoring/) reads topic offsets from this image.
+RUN pip install --no-cache-dir "apache-airflow==2.10.5" /opt/cg/libs/common "confluent-kafka>=2.4"
 COPY config /opt/cg/config
 COPY contracts /opt/cg/contracts
 COPY batch/src /opt/cg/batch/src

@@ -20,6 +20,11 @@ spec:
   mainApplicationFile: local:///app/batch/src/cg_batch/jobs/stream_trades.py
   arguments: []
   sparkVersion: "3.5.3"
+  sparkConf:                           # metrics for Prometheus: batch/k8s/monitoring/flow-exporter.yaml (PodMonitor)
+    spark.sql.streaming.metricsEnabled: "true"
+    spark.metrics.namespace: cg_stream_trades       # fixed metric names instead of the per-run app id
+    spark.metrics.conf.*.sink.prometheusServlet.class: org.apache.spark.metrics.sink.PrometheusServlet
+    spark.metrics.conf.*.sink.prometheusServlet.path: /metrics/prometheus
   restartPolicy:                       # a failed query ends the app; it resumes from its checkpoint
     type: OnFailure
     onFailureRetries: 20

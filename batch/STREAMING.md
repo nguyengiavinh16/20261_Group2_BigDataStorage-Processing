@@ -125,6 +125,45 @@ kubectl -n cg-batch delete sparkapplication cg-stream-trades          # dừng; 
 
 Dữ liệu demo dùng symbol không có thật `CGDEMO-USDT` nên không lẫn với giao dịch thật.
 
+### Xem luồng nào đang chạy: Prometheus + Grafana
+
+```bash
+make up-monitoring                                   # kube-prometheus-stack (values của R1), Grafana :30300
+make image-airflow                                   # cg-airflow:dev có thêm confluent-kafka cho exporter
+kubectl apply -f batch/k8s/monitoring/flow-exporter.yaml
+kubectl -n cg-monitoring create configmap cg-flows-dashboard \
+  --from-file=batch/k8s/monitoring/cg-flows.dashboard.json --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n cg-monitoring label configmap cg-flows-dashboard grafana_dashboard=1 --overwrite
+```
+
+Mở http://localhost:30300, dashboard **CryptoGuard · Luồng dữ liệu (R4)** (tài khoản admin nằm trong
+`infra/helm-values/kube-prometheus-stack.local.yaml`). Dashboard tự làm mới mỗi 10 giây và có:
+
+- 6 ô số: tin/giây vào topic raw và canonical, tin/giây vào DLQ (đỏ khi khác 0), số dòng `silver.trades`, số job Spark
+  đang chạy, số nguồn exporter đọc được (đủ là 4).
+- **Luồng nào đang chạy**: mỗi topic, job Spark và bảng là một hàng; xanh khi topic có tin mới trong 1 phút, job ở
+  trạng thái RUNNING, hoặc bảng có commit trong 3 phút.
+- Biểu đồ tin/giây theo topic, dòng/phút vào từng bảng, tốc độ vào và xử lý của Spark Structured Streaming, thời gian
+  một micro-batch.
+- Bảng chi tiết: các bảng Iceberg (số dòng, ghi lần cuối cách đây, dòng thêm, snapshot), lần chạy gần nhất của từng DAG,
+  các SparkApplication.
+
+Nguồn số liệu:
+
+| Metric | Đến từ |
+|---|---|
+| `cg_kafka_topic_messages_total{topic}` | [`tools/flow_exporter.py`](src/cg_batch/tools/flow_exporter.py): high watermark của topic |
+| `cg_spark_application_info{app,spark_job,state}` | exporter: SparkApplication trong `cg-batch` (Kubernetes API) |
+| `cg_airflow_dag_last_run{dag_id,state}`, `..._end_timestamp_seconds`, `cg_airflow_dag_paused` | exporter: Postgres `airflow` |
+| `cg_iceberg_table_rows`, `..._last_commit_timestamp_seconds`, `..._last_commit_added_rows`, `..._snapshots` | exporter: catalog JDBC + metadata JSON trên MinIO |
+| `cg_flow_source_up{source}` | exporter: 0 khi không đọc được nguồn đó, các nguồn khác vẫn xuất |
+| `metrics_cg_stream_trades_driver_spark_streaming_*` | PrometheusServlet của driver `cg-stream-trades` (sparkConf trong manifest), PodMonitor |
+
+Exporter chạy trong cụm (Deployment `cg-flow-exporter`, image `cg-airflow:dev`, quyền chỉ đọc SparkApplication) và
+Prometheus lấy số liệu qua ServiceMonitor mỗi 15 giây. Collector và `live_bridge` chạy trên host nên dashboard thấy chúng
+qua topic mà chúng ghi vào. Prometheus + Grafana tốn thêm khoảng 1 GB RAM; trên máy 7,6 GB nên tạm scale `cg-mongo` và
+`airflow-webserver` về 0 khi xem.
+
 ## 8. Kết quả kiểm chứng (2026-12-04, cụm kind, Kafka 4.x qua Strimzi 0.51.0, 1 executor 1 GB)
 
 | Kịch bản | Kỳ vọng | Đo được |
