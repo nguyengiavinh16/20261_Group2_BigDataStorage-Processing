@@ -1,0 +1,4 @@
+-r requirements.txt
+pandas>=2.0
+pyarrow>=14
+mongomock>=4.1
