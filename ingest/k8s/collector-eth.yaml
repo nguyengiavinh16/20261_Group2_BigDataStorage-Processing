@@ -1,0 +1,26 @@
+# Ethereum ERC-20 Transfer + newHeads collector (ING-10, phase P3).
+# Replicas MUST stay 1 to avoid duplicate RPC subscriptions.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: collector-eth-rpc
+  namespace: cg-ingest
+  labels: {app: collector, source: eth_rpc, app.kubernetes.io/part-of: cryptoguard}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: collector, source: eth_rpc}}
+  template:
+    metadata:
+      labels: {app: collector, source: eth_rpc, app.kubernetes.io/part-of: cryptoguard}
+    spec:
+      containers:
+        - name: collector
+          image: cg-ingest:dev
+          imagePullPolicy: IfNotPresent
+          args: ["collectors.main", "--source", "eth_rpc"]
+          env:
+            - {name: CG_PROFILE, value: local}
+            - {name: CG_KAFKA__BOOTSTRAP_SERVERS, value: cg-kafka-kafka-bootstrap.cg-kafka:9092}
+          ports: [{name: metrics, containerPort: 9108}]
+          resources: {requests: {memory: 128Mi, cpu: 50m}, limits: {memory: 256Mi}}

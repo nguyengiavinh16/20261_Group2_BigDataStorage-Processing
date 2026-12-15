@@ -2,23 +2,31 @@
 
 | Module | Task | Status | Output |
 |---|---|---|---|
-| `src/collectors/base.py` | ING-02 | skeleton implemented, needs live test | RawEnvelope v1 → `raw.trades.<source>.v1` |
-| `src/collectors/binance.py` | ING-03 | implemented (unit-tested), needs 1h live run | same |
-| `src/collectors/okx.py` | ING-04 | implemented, VERIFY channel + ping | same |
-| `src/collectors/coinbase.py`, `kraken.py` | ING-12 (P4) | stub | same |
-| `src/collectors/eth_rpc.py` | ING-10 (P3) | stub | `raw.eth.transfers.v1` |
-| `src/replay/binance_vision.py` | ING-07 | parser done, loop TODO | `replay.canonical.trades.v1` |
-| `src/archiver/` | ING-08 | design note | Bronze `bronze/kafka/<topic>/dt=.../` |
+| `src/collectors/base.py` | ING-02 | implemented + unit-tested | RawEnvelope v1 -> `raw.trades.<source>.v1` |
+| `src/collectors/binance.py` | ING-03 | implemented + real-sample tested | same |
+| `src/collectors/okx.py` | ING-04 | implemented + real-sample tested (`pong`, `count`-aware gaps) | same |
+| `src/collectors/coinbase.py`, `kraken.py` | ING-12 (P4) | implemented + unit-tested (`BTC/USD`) | same |
+| `src/collectors/eth_rpc.py` | ING-10 (P3) | implemented (`logs` + `newHeads` keyed `"new_head"`) | `raw.eth.transfers.v1` |
+| `src/replay/binance_vision.py` | ING-07 | implemented (S3/`--local-dir`, `heapq.merge`, pacing, manifest, `BufferError` backpressure) | `replay.canonical.trades.v1` |
+| `src/archiver/bronze_archiver.py` | ING-08 | implemented (hourly `.jsonl.gz`, earliest default, commit-after-write, metrics `:9108`) | Bronze `bronze/kafka/<topic>/dt=.../` |
 
 ## Run on the host (fast dev loop)
 
 ```bash
 make up                                   # Kafka reachable at localhost:32100
 source .venv/bin/activate && pip install -r ingest/requirements.txt
-PYTHONPATH=ingest/src python -m collectors.main --source binance
-# watch messages:
-kubectl -n cg-kafka exec -it cg-kafka-dual-0 -- bin/kafka-console-consumer.sh \
-  --bootstrap-server localhost:9092 --topic raw.trades.binance.v1 --max-messages 5
+
+# Live collectors (--stdout skips Kafka/HTTP server for quick checks)
+PYTHONPATH=libs/common/src:ingest/src python -m collectors.main --source binance
+PYTHONPATH=libs/common/src:ingest/src python -m collectors.main --source okx
+PYTHONPATH=libs/common/src:ingest/src python -m collectors.main --source eth_rpc
+
+# Bronze archiver
+PYTHONPATH=libs/common/src:ingest/src python -m archiver.bronze_archiver --metrics-port 9108
+
+# Replay binance.vision daily zips strictly to replay.canonical.trades.v1
+PYTHONPATH=libs/common/src:ingest/src python -m replay.binance_vision \
+  --symbol BTCUSDT --date 2026-11-16 --speed 50 --run-id r20261116a
 ```
 
 ## Run in the cluster
@@ -26,9 +34,11 @@ kubectl -n cg-kafka exec -it cg-kafka-dual-0 -- bin/kafka-console-consumer.sh \
 ```bash
 make image-ingest
 kubectl apply -f ingest/k8s/collector.yaml
+kubectl apply -f ingest/k8s/collector-eth.yaml
+kubectl apply -f ingest/k8s/archiver.yaml
 kubectl -n cg-ingest logs deploy/collector-binance -f
 ```
 
 ## Metrics (port 9108)
 
-`cg_collector_messages_total{source}`, `cg_collector_control_messages_total{source}`, `cg_collector_reconnects_total{source,reason}`, `cg_collector_last_message_ts_seconds{source}`.
+`cg_collector_messages_total{source}`, `cg_collector_control_messages_total{source}`, `cg_collector_reconnects_total{source,reason}`, `cg_collector_gaps_total{source}`, `cg_collector_connected{source}`, `cg_collector_last_message_ts_seconds{source}`, `cg_archiver_objects_written_total{topic}`, `cg_archiver_records_written_total{topic}`, `cg_archiver_flush_errors_total{topic}`.
