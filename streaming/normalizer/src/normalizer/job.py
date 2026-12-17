@@ -12,15 +12,23 @@ import json
 from cryptoguard_common.config import load_config
 from cryptoguard_common.contracts import topic
 from cryptoguard_common.log import get_logger
-from normalizer.gaps import EnvelopeSeqGapTracker
+from normalizer.gaps import EnvelopeSeqGapTracker, TradeGapTracker
 from normalizer.metrics import FlinkNormalizerMetrics
 from normalizer.normalize import (
     MAX_BLOCK_TS_CACHE,
     NormalizerPipeline,
+    _extract_trade_steps,
+    dlq_record,
+    is_late_event,
     normalize_envelope,
     normalize_onchain_envelope,
+    normalize_parsed_envelope,
 )
-from normalizer.onchain import onchain_dedup_key, promote_confirmed_transfers
+from normalizer.onchain import (
+    onchain_dedup_key,
+    onchain_pending_dedup_key,
+    promote_confirmed_transfers,
+)
 
 RAW_TRADES_TOPIC_PATTERN = r"^raw\.trades\..*\.v1$"
 RAW_ETH_TOPIC = "raw.eth.transfers.v1"
@@ -29,6 +37,12 @@ CANONICAL_ONCHAIN_TOPIC = "canonical.onchain_transfers.v1"
 DLQ_TOPIC = "dlq.normalizer.v1"
 DEDUP_TTL_MINUTES = 10
 ONCHAIN_DEDUP_TTL_MINUTES = 30
+ONCHAIN_PENDING_TTL_MINUTES = 60
+
+
+def trade_stream_key(exchange: str, native_symbol: str) -> str:
+    """Flink key preserving per-symbol order and scoping dedup + trade_id gap state."""
+    return f"{exchange}:{native_symbol}"
 
 
 def process_raw_record(
@@ -216,7 +230,29 @@ def build_and_execute_flink_job(
 
     table_env = StreamTableEnvironment.create(env)
     watermark_s = int(cfg.get("detector", {}).get("watermark_seconds", 5))
+    allowed_lateness_s = int(cfg.get("detector", {}).get("allowed_lateness_seconds", 30))
+    allowed_lateness_us = allowed_lateness_s * 1_000_000
     dlq_tag = OutputTag("dlq-normalizer", Types.STRING())
+
+    trade_row_type = Types.ROW(
+        [
+            Types.STRING(),  # 0: stream_key (exchange:native_symbol)
+            Types.STRING(),  # 1: event_id
+            Types.STRING(),  # 2: exchange
+            Types.STRING(),  # 3: native_symbol
+            Types.STRING(),  # 4: trade_id
+            Types.INT(),  # 5: trade_step
+            Types.LONG(),  # 6: event_ts_us
+            Types.LONG(),  # 7: ingest_ts_us
+            Types.STRING(),  # 8: canonical symbol (Kafka key)
+            Types.STRING(),  # 9: serialized CanonicalTrade JSON
+            Types.STRING(),  # 10: source_topic
+            Types.INT(),  # 11: source_partition (-1 if None)
+            Types.LONG(),  # 12: source_offset (-1 if None)
+            Types.STRING(),  # 13: source_key ("" if None)
+        ]
+    )
+    row_type = Types.ROW_NAMED(["record_key", "record_value"], [Types.STRING(), Types.STRING()])
 
     class AdaptProcessFunction(ProcessFunction):
         def __init__(self) -> None:
@@ -229,39 +265,70 @@ def build_and_execute_flink_job(
 
         def process_element(self, row, ctx: ProcessFunction.Context):  # type: ignore[override]
             key_str, raw_val, src_topic, src_part, src_offset = decode_source_row(row)
-            if self._seq_gaps is not None and self._metrics is not None:
-                try:
-                    env_obj = json.loads(raw_val)
-                    if (
-                        isinstance(env_obj, dict)
-                        and isinstance(env_obj.get("source"), str)
-                        and isinstance(env_obj.get("conn_id"), str)
-                        and isinstance(env_obj.get("seq"), int)
-                    ):
-                        gap = self._seq_gaps.observe(
-                            env_obj["source"], env_obj["conn_id"], env_obj["seq"]
-                        )
-                        if gap > 0:
-                            self._metrics.inc_gap(env_obj["source"], gap)
-                except Exception:  # noqa: BLE001
-                    pass
-            trades, dlqs = process_raw_record(
-                raw_val,
-                source_topic=src_topic,
-                partition=src_part,
-                offset=src_offset,
-                key=key_str,
-            )
+            trade_steps: dict[str, int] = {}
+            try:
+                env_obj = json.loads(raw_val)
+            except json.JSONDecodeError:
+                trades, dlqs = process_raw_record(
+                    raw_val,
+                    source_topic=src_topic,
+                    partition=src_part,
+                    offset=src_offset,
+                    key=key_str,
+                )
+            else:
+                if (
+                    self._seq_gaps is not None
+                    and self._metrics is not None
+                    and isinstance(env_obj, dict)
+                    and isinstance(env_obj.get("source"), str)
+                    and isinstance(env_obj.get("conn_id"), str)
+                    and isinstance(env_obj.get("seq"), int)
+                    and not isinstance(env_obj.get("seq"), bool)
+                ):
+                    stream_key = env_obj.get("native_symbol") or key_str or env_obj.get("channel")
+                    gap = self._seq_gaps.observe(
+                        env_obj["source"], env_obj["conn_id"], env_obj["seq"], stream_key=stream_key
+                    )
+                    if gap > 0:
+                        self._metrics.inc_gap(env_obj["source"], gap, kind="seq")
+                if isinstance(env_obj, dict):
+                    trade_steps = _extract_trade_steps(env_obj)
+                trades, dlqs = normalize_parsed_envelope(
+                    env_obj,
+                    raw_val,
+                    source_topic=src_topic,
+                    partition=src_part,
+                    offset=src_offset,
+                    key=key_str,
+                )
+
             for d in dlqs:
                 if self._metrics is not None:
                     self._metrics.inc_dlq(d["error_type"])
                 yield dlq_tag, json.dumps(d, separators=(",", ":"))
             for t in trades:
-                yield json.dumps(t, separators=(",", ":"))
+                yield Row(
+                    trade_stream_key(t["exchange"], t["native_symbol"]),
+                    t["event_id"],
+                    t["exchange"],
+                    t["native_symbol"],
+                    t["trade_id"],
+                    int(trade_steps.get(t["trade_id"], 1)),
+                    int(t["event_ts_us"]),
+                    int(t["ingest_ts_us"]),
+                    t["symbol"],
+                    json.dumps(t, allow_nan=False, separators=(",", ":")),
+                    src_topic,
+                    -1 if src_part is None else int(src_part),
+                    -1 if src_offset is None else int(src_offset),
+                    "" if key_str is None else key_str,
+                )
 
-    class EventIdDedupFunction(KeyedProcessFunction):
+    class TradeStatefulProcessFunction(KeyedProcessFunction):
         def __init__(self) -> None:
             self._seen_state = None
+            self._last_trade_id_state = None
             self._metrics: FlinkNormalizerMetrics | None = None
 
         def open(self, runtime_context: RuntimeContext) -> None:
@@ -271,30 +338,73 @@ def build_and_execute_flink_job(
                 .set_state_visibility(StateTtlConfig.StateVisibility.NeverReturnExpired)
                 .build()
             )
-            desc = ValueStateDescriptor("seen_event_id", Types.BOOLEAN())
-            desc.enable_time_to_live(ttl_cfg)
-            self._seen_state = runtime_context.get_state(desc)
+            seen_desc = MapStateDescriptor("seen_event_ids", Types.STRING(), Types.BOOLEAN())
+            seen_desc.enable_time_to_live(ttl_cfg)
+            self._seen_state = runtime_context.get_map_state(seen_desc)
+            self._last_trade_id_state = runtime_context.get_state(
+                ValueStateDescriptor("last_trade_id", Types.LONG())
+            )
             self._metrics = FlinkNormalizerMetrics(runtime_context.get_metric_group())
 
-        def process_element(self, value: str, ctx: KeyedProcessFunction.Context):  # type: ignore[override]
+        def process_element(self, row: Row, ctx: KeyedProcessFunction.Context):  # type: ignore[override]
             assert self._seen_state is not None
-            trade = json.loads(value)
-            exchange = trade["exchange"]
-            if self._seen_state.value():
+            assert self._last_trade_id_state is not None
+
+            event_id = row[1]
+            exchange = row[2]
+            trade_id = row[4]
+            trade_step = int(row[5])
+            event_ts_us = int(row[6])
+            ingest_ts_us = int(row[7])
+            canonical_symbol = row[8]
+            trade_json = row[9]
+            src_topic = row[10]
+            src_part = None if int(row[11]) < 0 else int(row[11])
+            src_offset = None if int(row[12]) < 0 else int(row[12])
+            src_key = row[13] or None
+
+            wm_ms = ctx.timer_service().current_watermark()
+            if wm_ms > 0 and is_late_event(event_ts_us, wm_ms * 1000, allowed_lateness_us):
+                late_dlq = dlq_record(
+                    "LATE_EVENT",
+                    f"event_ts_us={event_ts_us} behind watermark_ms={wm_ms}",
+                    trade_json,
+                    source_topic=src_topic,
+                    detected_by="normalizer.watermark",
+                    partition=src_part,
+                    offset=src_offset,
+                    key=src_key,
+                )
+                if self._metrics is not None:
+                    self._metrics.inc_dlq("LATE_EVENT")
+                yield dlq_tag, json.dumps(late_dlq, separators=(",", ":"))
+                return
+
+            if self._seen_state.contains(event_id):
                 if self._metrics is not None:
                     self._metrics.inc_duplicate(exchange)
                 return
-            self._seen_state.update(True)
+            self._seen_state.put(event_id, True)
+
+            tid = TradeGapTracker._to_numeric_id(trade_id)
+            if tid is not None:
+                prev_tid = self._last_trade_id_state.value()
+                step = max(1, trade_step)
+                if prev_tid is not None and tid > prev_tid + step and self._metrics is not None:
+                    self._metrics.inc_gap(exchange, tid - prev_tid - step, kind="trade_id")
+                if prev_tid is None or tid > prev_tid:
+                    self._last_trade_id_state.update(tid)
+
             if self._metrics is not None:
                 self._metrics.inc_records(exchange)
-                lag_ms = (int(trade["ingest_ts_us"]) - int(trade["event_ts_us"])) // 1000
+                lag_ms = (ingest_ts_us - event_ts_us) // 1000
                 self._metrics.observe_ingest_lag_ms(lag_ms)
-            yield value
+            yield Row(canonical_symbol, trade_json)
 
     class TradeTimestampAssigner(TimestampAssigner):
-        def extract_timestamp(self, value: str, record_timestamp: int) -> int:
+        def extract_timestamp(self, row: Row, record_timestamp: int) -> int:
             try:
-                return int(json.loads(value)["event_ts_us"]) // 1000
+                return int(row[6]) // 1000
             except Exception:  # noqa: BLE001
                 return record_timestamp
 
@@ -305,20 +415,22 @@ def build_and_execute_flink_job(
         from_beginning=from_beginning,
     )
     raw_stream = _build_kafka_source_stream(table_env, trade_source_opts)
-    adapted = raw_stream.process(AdaptProcessFunction(), output_type=Types.STRING())
+    adapted = raw_stream.process(AdaptProcessFunction(), output_type=trade_row_type)
     dlq_stream = adapted.get_side_output(dlq_tag)
 
-    wm_strategy = WatermarkStrategy.for_bounded_out_of_orderness(
-        Duration.of_seconds(watermark_s)
-    ).with_timestamp_assigner(TradeTimestampAssigner())
+    wm_strategy = (
+        WatermarkStrategy.for_bounded_out_of_orderness(Duration.of_seconds(watermark_s))
+        .with_idleness(Duration.of_seconds(30))
+        .with_timestamp_assigner(TradeTimestampAssigner())
+    )
 
     deduped = (
         adapted.assign_timestamps_and_watermarks(wm_strategy)
-        .key_by(lambda s: json.loads(s)["event_id"], key_type=Types.STRING())
-        .process(EventIdDedupFunction(), output_type=Types.STRING())
+        .key_by(lambda r: r[0], key_type=Types.STRING())
+        .process(TradeStatefulProcessFunction(), output_type=row_type)
     )
+    dlq_stream = dlq_stream.union(deduped.get_side_output(dlq_tag))
 
-    row_type = Types.ROW_NAMED(["record_key", "record_value"], [Types.STRING(), Types.STRING()])
     sink_schema = (
         Schema.new_builder()
         .column("record_key", DataTypes.STRING())
@@ -327,18 +439,21 @@ def build_and_execute_flink_job(
     )
     statements = table_env.create_statement_set()
 
-    def _add_kafka_sink(json_stream, topic_name: str) -> None:
+    def _add_kafka_row_sink(keyed_rows, topic_name: str) -> None:
         sink_opts = kafka_sink_options(cfg, topic_name)
         desc = TableDescriptor.for_connector("kafka").schema(sink_schema)
         for k, v in sink_opts.items():
             desc.option(k, v)
+        statements.add_insert(desc.build(), table_env.from_data_stream(keyed_rows))
+
+    def _add_kafka_sink(json_stream, topic_name: str) -> None:
         keyed_rows = json_stream.map(
             lambda s, tgt=topic_name: Row(*encode_kafka_record(json.loads(s), tgt)),
             output_type=row_type,
         )
-        statements.add_insert(desc.build(), table_env.from_data_stream(keyed_rows))
+        _add_kafka_row_sink(keyed_rows, topic_name)
 
-    _add_kafka_sink(deduped, CANONICAL_TRADES_TOPIC)
+    _add_kafka_row_sink(deduped, CANONICAL_TRADES_TOPIC)
 
     if with_eth:
         req_conf = int(cfg.get("ethereum", {}).get("confirmations", 12))
@@ -355,12 +470,24 @@ def build_and_execute_flink_job(
                 self._head_state = runtime_context.get_state(
                     ValueStateDescriptor("eth_head_block", Types.LONG())
                 )
-                self._pending_state = runtime_context.get_map_state(
-                    MapStateDescriptor("eth_pending_transfers", Types.STRING(), Types.STRING())
+                pending_ttl = (
+                    StateTtlConfig.new_builder(Time.minutes(ONCHAIN_PENDING_TTL_MINUTES))
+                    .set_update_type(StateTtlConfig.UpdateType.OnCreateAndWrite)
+                    .set_state_visibility(StateTtlConfig.StateVisibility.NeverReturnExpired)
+                    .build()
                 )
-                self._block_ts_state = runtime_context.get_map_state(
-                    MapStateDescriptor("eth_block_timestamps", Types.LONG(), Types.LONG())
+                pending_desc = MapStateDescriptor(
+                    "eth_pending_transfers", Types.STRING(), Types.STRING()
                 )
+                pending_desc.enable_time_to_live(pending_ttl)
+                self._pending_state = runtime_context.get_map_state(pending_desc)
+
+                block_ts_desc = MapStateDescriptor(
+                    "eth_block_timestamps", Types.LONG(), Types.LONG()
+                )
+                block_ts_desc.enable_time_to_live(pending_ttl)
+                self._block_ts_state = runtime_context.get_map_state(block_ts_desc)
+
                 seen_ttl = (
                     StateTtlConfig.new_builder(Time.minutes(ONCHAIN_DEDUP_TTL_MINUTES))
                     .set_update_type(StateTtlConfig.UpdateType.OnCreateAndWrite)
@@ -423,7 +550,10 @@ def build_and_execute_flink_job(
                         self._pending_state.remove(tr["event_id"])
 
                 for tr in [*transfers, *promoted]:
-                    if tr["status"] == "pending":
+                    if tr["status"] == "retracted":
+                        self._pending_state.remove(tr["event_id"])
+                        self._seen_state.remove(onchain_pending_dedup_key(tr))
+                    elif tr["status"] == "pending":
                         self._pending_state.put(
                             tr["event_id"], json.dumps(tr, separators=(",", ":"))
                         )

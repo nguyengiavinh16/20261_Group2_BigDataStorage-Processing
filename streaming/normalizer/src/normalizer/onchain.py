@@ -31,7 +31,9 @@ def _parse_hex_or_int(value, field_name: str) -> int:
         try:
             return int(s, 16) if s.startswith("0x") else int(s)
         except ValueError as exc:
-            raise AdapterError("INVALID_VALUE", f"invalid integer for {field_name}: {value!r}") from exc
+            raise AdapterError(
+                "INVALID_VALUE", f"invalid integer for {field_name}: {value!r}"
+            ) from exc
     raise AdapterError("INVALID_VALUE", f"invalid type for {field_name}")
 
 
@@ -74,7 +76,9 @@ def parse_new_head(payload: dict) -> tuple[int, int | None]:
     if not isinstance(payload, dict):
         raise AdapterError("SCHEMA_VIOLATION", "newHeads payload must be a JSON object")
     head_obj = payload
-    if isinstance(head_obj.get("params"), dict) and isinstance(head_obj["params"].get("result"), dict):
+    if isinstance(head_obj.get("params"), dict) and isinstance(
+        head_obj["params"].get("result"), dict
+    ):
         head_obj = head_obj["params"]["result"]
     if head_obj.get("number") is None:
         raise AdapterError("SCHEMA_VIOLATION", "newHeads missing block number")
@@ -90,8 +94,13 @@ def parse_new_head(payload: dict) -> tuple[int, int | None]:
 
 
 def onchain_dedup_key(transfer: dict) -> str:
-    """Dedup key scoped by `(event_id, status)` so pending -> confirmed -> retracted all emit."""
-    return f"{transfer['event_id']}:{transfer['status']}"
+    """Dedup key scoped by `(event_id, block_number, status)` so reorgs & promotions emit cleanly."""
+    return f"{transfer['event_id']}:{transfer['block_number']}:{transfer['status']}"
+
+
+def onchain_pending_dedup_key(transfer: dict) -> str:
+    """Return the pending dedup key for a transfer at its block number."""
+    return f"{transfer['event_id']}:{transfer['block_number']}:pending"
 
 
 def promote_confirmed_transfers(
@@ -129,7 +138,9 @@ def adapt_eth_transfer(
     """Decode one ERC-20 Transfer log dict into an OnchainTransfer v1 dict."""
     if not isinstance(payload, dict):
         raise AdapterError("SCHEMA_VIOLATION", "onchain payload must be a JSON object")
-    if isinstance(payload.get("params"), dict) and isinstance(payload["params"].get("result"), dict):
+    if isinstance(payload.get("params"), dict) and isinstance(
+        payload["params"].get("result"), dict
+    ):
         payload = payload["params"]["result"]
 
     for req in ("address", "transactionHash", "blockNumber", "logIndex", "topics"):

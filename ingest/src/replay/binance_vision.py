@@ -18,9 +18,12 @@ import csv
 import heapq
 import io
 import json
+import tempfile
 import time
+import uuid
 import zipfile
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -31,9 +34,18 @@ from cryptoguard_common.log import get_logger
 from cryptoguard_common.timeutil import epoch_to_us, iso_to_us, now_us
 
 
-def iter_zip_rows(zip_bytes: bytes) -> Iterator[list[str]]:
-    """Yield CSV rows from a binance.vision daily zip (one CSV inside, no header)."""
-    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+def generate_run_id() -> str:
+    """Generate a unique replay run identifier."""
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    return f"r-{stamp}-{uuid.uuid4().hex[:6]}"
+
+
+def iter_zip_rows(zip_source: bytes | str | Path) -> Iterator[list[str]]:
+    """Yield CSV rows from a binance.vision daily zip (bytes or disk path, no full RAM load)."""
+    target: io.BytesIO | str | Path = (
+        io.BytesIO(zip_source) if isinstance(zip_source, (bytes, bytearray)) else zip_source
+    )
+    with zipfile.ZipFile(target) as zf:
         csv_names = [n for n in zf.namelist() if n.lower().endswith(".csv")] or zf.namelist()
         name = csv_names[0]
         with zf.open(name) as fh:
@@ -49,13 +61,21 @@ def to_canonical(
     *,
     from_ts_us: int | None = None,
     to_ts_us: int | None = None,
+    stats: dict[str, int] | None = None,
 ) -> Iterator[dict]:
     """Convert CSV rows to validated CanonicalTrade v1 dicts within [from_ts_us, to_ts_us]."""
-    for row in rows:
-        trade = trade_row_to_canonical(
-            row, native_symbol, ingest_ts_us=now_us(), replay_run_id=run_id
-        )
-        validate(trade, "canonical_trade.v1")
+    log = get_logger("replay.binance_vision")
+    for row_num, row in enumerate(rows, start=1):
+        try:
+            trade = trade_row_to_canonical(
+                row, native_symbol, ingest_ts_us=now_us(), replay_run_id=run_id
+            )
+            validate(trade, "canonical_trade.v1")
+        except Exception as exc:  # noqa: BLE001 - isolate malformed CSV rows
+            if stats is not None:
+                stats["skipped_bad_rows"] = stats.get("skipped_bad_rows", 0) + 1
+            log.warning(f"skipping invalid replay row symbol={native_symbol} row={row_num}: {exc}")
+            continue
         ev_ts = trade["event_ts_us"]
         if from_ts_us is not None and ev_ts < from_ts_us:
             continue
@@ -103,6 +123,24 @@ def make_s3_client(cfg: dict) -> Any:
     return boto3.client("s3", **kwargs)
 
 
+def _local_zip_path(local_dir: str | Path, native_symbol: str, date_str: str, key: str) -> Path:
+    base = Path(local_dir)
+    direct = base / key
+    if direct.exists():
+        return direct
+    # Fallback layout: <local_dir>/trades/symbol=SYM/date=D/SYM-trades-D.zip
+    alt = (
+        base
+        / "trades"
+        / f"symbol={native_symbol}"
+        / f"date={date_str}"
+        / f"{native_symbol}-trades-{date_str}.zip"
+    )
+    if alt.exists():
+        return alt
+    raise FileNotFoundError(f"Missing replay zip at {direct} or {alt}")
+
+
 def load_zip_bytes(
     cfg: dict,
     native_symbol: str,
@@ -111,23 +149,47 @@ def load_zip_bytes(
     local_dir: str | Path | None = None,
     s3_client=None,
 ) -> bytes:
-    """Load daily trades zip from local Bronze dir or S3/MinIO."""
+    """Load daily trades zip bytes from local Bronze dir or S3/MinIO."""
     key = bronze_trade_key(cfg["storage"].get("bronze_prefix", "bronze"), native_symbol, date_str)
     if local_dir is not None:
-        base = Path(local_dir)
-        direct = base / key
-        if direct.exists():
-            return direct.read_bytes()
-        # Fallback layout: <local_dir>/trades/symbol=SYM/date=D/SYM-trades-D.zip
-        alt = base / "trades" / f"symbol={native_symbol}" / f"date={date_str}" / f"{native_symbol}-trades-{date_str}.zip"
-        if alt.exists():
-            return alt.read_bytes()
-        raise FileNotFoundError(f"Missing replay zip at {direct} or {alt}")
+        return _local_zip_path(local_dir, native_symbol, date_str, key).read_bytes()
 
     if s3_client is None:
         s3_client = make_s3_client(cfg)
     resp = s3_client.get_object(Bucket=cfg["storage"]["bucket"], Key=key)
     return resp["Body"].read()
+
+
+def resolve_zip_path(
+    cfg: dict,
+    native_symbol: str,
+    date_str: str,
+    *,
+    tmp_dir: Path,
+    local_dir: str | Path | None = None,
+    s3_client=None,
+) -> Path:
+    """Return an on-disk path to the daily trades zip, streaming S3 downloads to `tmp_dir`."""
+    key = bronze_trade_key(cfg["storage"].get("bronze_prefix", "bronze"), native_symbol, date_str)
+    if local_dir is not None:
+        return _local_zip_path(local_dir, native_symbol, date_str, key)
+
+    if s3_client is None:
+        s3_client = make_s3_client(cfg)
+    dest = tmp_dir / f"{native_symbol.upper()}-{date_str}.zip"
+    bucket = cfg["storage"]["bucket"]
+    if hasattr(s3_client, "download_file"):
+        s3_client.download_file(bucket, key, str(dest))
+        return dest
+
+    body = s3_client.get_object(Bucket=bucket, Key=key)["Body"]
+    with dest.open("wb") as fh:
+        if hasattr(body, "iter_chunks"):
+            for chunk in body.iter_chunks(chunk_size=1024 * 1024):
+                fh.write(chunk)
+        else:
+            fh.write(body.read())
+    return dest
 
 
 def merge_canonical_streams(streams: Sequence[Iterator[dict]]) -> Iterator[dict]:
@@ -142,12 +204,16 @@ def produce_with_backpressure(
     record: dict,
     *,
     poll_timeout: float = 0.1,
+    on_delivery: Callable[[Any, Any], None] | None = None,
 ) -> None:
     """Publish a JSON record, draining producer queue via poll() when BufferError occurs."""
     payload = json.dumps(record, separators=(",", ":"))
     while True:
         try:
-            producer.produce(topic_name, key=key, value=payload)
+            if on_delivery is not None:
+                producer.produce(topic_name, key=key, value=payload, on_delivery=on_delivery)
+            else:
+                producer.produce(topic_name, key=key, value=payload)
             break
         except BufferError:
             producer.poll(poll_timeout)
@@ -166,6 +232,12 @@ def replay_trades(
     limit: int | None = None,
     max_sleep_s: float = 5.0,
     manifest_path: str | Path | None = None,
+    from_ts_us: int | None = None,
+    to_ts_us: int | None = None,
+    stats: dict[str, int] | None = None,
+    flush_fn: Callable[[], int] | None = None,
+    delivery_errors: int = 0,
+    delivery_errors_fn: Callable[[], int] | None = None,
 ) -> dict:
     """Merge, pace, and publish CanonicalTrade v1 records strictly to replay.canonical.trades.v1."""
     log = get_logger("replay.binance_vision")
@@ -201,13 +273,22 @@ def replay_trades(
         if limit is not None and count >= limit:
             break
 
+    unflushed = flush_fn() if flush_fn is not None else 0
+    total_delivery_errors = (
+        delivery_errors_fn() if delivery_errors_fn is not None else delivery_errors
+    ) + max(0, int(unflushed))
+
     manifest = {
         "run_id": run_id,
         "topic": target_topic,
         "symbols": list(symbols),
         "dates": list(dates),
+        "from_ts_us": from_ts_us,
+        "to_ts_us": to_ts_us,
         "speed": speed,
         "count": count,
+        "skipped_bad_rows": (stats or {}).get("skipped_bad_rows", 0),
+        "delivery_errors": total_delivery_errors,
         "first_event_ts_us": first_event_ts_us,
         "last_event_ts_us": last_event_ts_us,
     }
@@ -217,6 +298,7 @@ def replay_trades(
         out.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     log.info(
         f"replay complete run_id={run_id} count={count} "
+        f"skipped={manifest['skipped_bad_rows']} delivery_errors={total_delivery_errors} "
         f"first={first_event_ts_us} last={last_event_ts_us}"
     )
     return manifest
@@ -225,6 +307,7 @@ def replay_trades(
 def _kafka_publish(cfg: dict):
     from confluent_kafka import Producer
 
+    log = get_logger("replay.binance_vision")
     pcfg = cfg["kafka"]["producer"]
     producer = Producer(
         {
@@ -235,11 +318,18 @@ def _kafka_publish(cfg: dict):
             "compression.type": pcfg["compression_type"],
         }
     )
+    delivery_errors = [0]
+
+    def _on_delivery(err, msg) -> None:
+        if err is not None:
+            delivery_errors[0] += 1
+            t_name = msg.topic() if msg is not None else "?"
+            log.error(f"replay kafka delivery failed topic={t_name}: {err}")
 
     def publish(topic_name: str, key: str, record: dict) -> None:
-        produce_with_backpressure(producer, topic_name, key, record)
+        produce_with_backpressure(producer, topic_name, key, record, on_delivery=_on_delivery)
 
-    return producer, publish
+    return producer, publish, delivery_errors
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -247,8 +337,14 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--symbol", action="append", required=True)
     parser.add_argument("--date", action="append", required=True)
     parser.add_argument("--speed", type=float, default=None, help="default: config replay.speed")
-    parser.add_argument("--run-id", required=True)
-    parser.add_argument("--local-dir", type=str, default=None, help="Read Bronze zips from local dir")
+    parser.add_argument(
+        "--run-id",
+        default="auto",
+        help="Replay run id ('auto' generates a unique timestamped run id)",
+    )
+    parser.add_argument(
+        "--local-dir", type=str, default=None, help="Read Bronze zips from local dir"
+    )
     parser.add_argument("--from", dest="from_ts", type=str, default=None)
     parser.add_argument("--to", dest="to_ts", type=str, default=None)
     parser.add_argument("--limit", type=int, default=None)
@@ -257,44 +353,64 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     cfg = load_config()
+    run_id = generate_run_id() if (not args.run_id or args.run_id == "auto") else args.run_id
     speed = float(cfg["replay"]["speed"]) if args.speed is None else args.speed
     from_ts_us = parse_time_bound_us(args.from_ts)
     to_ts_us = parse_time_bound_us(args.to_ts)
-
-    streams: list[Iterator[dict]] = []
-    for sym in args.symbol:
-        for d in args.date:
-            zbytes = load_zip_bytes(cfg, sym.upper(), d, local_dir=args.local_dir)
-            streams.append(
-                to_canonical(
-                    iter_zip_rows(zbytes),
-                    sym.upper(),
-                    args.run_id,
-                    from_ts_us=from_ts_us,
-                    to_ts_us=to_ts_us,
-                )
-            )
+    stats: dict[str, int] = {"skipped_bad_rows": 0}
 
     producer = None
     publish = None
+    delivery_errors = [0]
     if not args.stdout:
-        producer, publish = _kafka_publish(cfg)
-    try:
-        manifest = replay_trades(
-            streams,
-            run_id=args.run_id,
-            symbols=[s.upper() for s in args.symbol],
-            dates=args.date,
-            speed=speed,
-            publish=publish,
-            stdout_mode=args.stdout,
-            limit=args.limit,
-            manifest_path=args.manifest_out,
-        )
-        print(json.dumps(manifest, indent=2))
-    finally:
-        if producer is not None:
-            producer.flush(10.0)
+        producer, publish, delivery_errors = _kafka_publish(cfg)
+
+    with tempfile.TemporaryDirectory(prefix="cg-replay-") as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        s3_client = None if args.local_dir is not None else make_s3_client(cfg)
+        streams: list[Iterator[dict]] = []
+        for sym in args.symbol:
+            for d in args.date:
+                zpath = resolve_zip_path(
+                    cfg,
+                    sym.upper(),
+                    d,
+                    tmp_dir=tmp_path,
+                    local_dir=args.local_dir,
+                    s3_client=s3_client,
+                )
+                streams.append(
+                    to_canonical(
+                        iter_zip_rows(zpath),
+                        sym.upper(),
+                        run_id,
+                        from_ts_us=from_ts_us,
+                        to_ts_us=to_ts_us,
+                        stats=stats,
+                    )
+                )
+
+        try:
+            manifest = replay_trades(
+                streams,
+                run_id=run_id,
+                symbols=[s.upper() for s in args.symbol],
+                dates=args.date,
+                speed=speed,
+                publish=publish,
+                stdout_mode=args.stdout,
+                limit=args.limit,
+                manifest_path=args.manifest_out,
+                from_ts_us=from_ts_us,
+                to_ts_us=to_ts_us,
+                stats=stats,
+                flush_fn=(lambda: producer.flush(10.0)) if producer is not None else None,
+                delivery_errors_fn=lambda: delivery_errors[0],
+            )
+            print(json.dumps(manifest, indent=2))
+        finally:
+            if producer is not None:
+                producer.flush(10.0)
 
 
 if __name__ == "__main__":

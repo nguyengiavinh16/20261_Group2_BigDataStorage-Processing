@@ -12,6 +12,7 @@ Write one whenever you: change a contract incompatibly, pick/replace a technolog
 | [0005](ADR-0005-iceberg-jdbc-catalog.md) | Iceberg tables with a JDBC (Postgres) catalog | Accepted |
 | [0006](ADR-0006-minio-fork-pinned-platform.md) | MinIO community fork, pinned platform versions, CRD-validated manifests | Accepted |
 | [0007](ADR-0007-local-only-wsl2.md) | Run everything on the team's machines (WSL2 + kind), no cloud | Accepted |
+| [0008](ADR-0008-bronze-archiver.md) | Custom Python Bronze Archiver (`BronzeArchiver`) for Kafka → MinIO | Accepted |
 
 Template:
 

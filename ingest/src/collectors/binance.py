@@ -18,6 +18,13 @@ class BinanceCollector(BaseCollector):
         streams = "/".join(f"{s.lower()}@trade" for s in self.native_symbols)
         return f"{self.cfg['ws_url']}?streams={streams}"
 
+    def subscription_error(self, msg: dict) -> str | None:
+        if ("code" in msg and "msg" in msg) or msg.get("error") is not None:
+            return (
+                f"binance ws error code={msg.get('code')} msg={msg.get('msg') or msg.get('error')}"
+            )
+        return None
+
     def is_data_message(self, msg: dict) -> bool:
         return "data" in msg and isinstance(msg["data"], dict) and msg["data"].get("e") == "trade"
 
@@ -26,4 +33,6 @@ class BinanceCollector(BaseCollector):
 
     def sequence_id_of(self, msg: dict) -> int | None:
         tid = msg.get("data", {}).get("t")
-        return int(tid) if isinstance(tid, int) or (isinstance(tid, str) and tid.isdigit()) else None
+        return (
+            int(tid) if isinstance(tid, int) or (isinstance(tid, str) and tid.isdigit()) else None
+        )

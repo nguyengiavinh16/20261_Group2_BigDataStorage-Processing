@@ -1,0 +1,51 @@
+# Phase P4 collectors for Coinbase (matches) and Kraken v2 (trade) (ING-12).
+# Replicas MUST stay 1 per source to avoid duplicate streams.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: collector-coinbase
+  namespace: cg-ingest
+  labels: {app: collector, source: coinbase, app.kubernetes.io/part-of: cryptoguard}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: collector, source: coinbase}}
+  template:
+    metadata:
+      labels: {app: collector, source: coinbase, app.kubernetes.io/part-of: cryptoguard}
+    spec:
+      containers:
+        - name: collector
+          image: cg-ingest:dev
+          imagePullPolicy: IfNotPresent
+          args: ["collectors.main", "--source", "coinbase"]
+          env:
+            - {name: CG_PROFILE, value: local}
+            - {name: CG_KAFKA__BOOTSTRAP_SERVERS, value: cg-kafka-kafka-bootstrap.cg-kafka:9092}
+          ports: [{name: metrics, containerPort: 9108}]
+          resources: {requests: {memory: 128Mi, cpu: 50m}, limits: {memory: 256Mi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: collector-kraken
+  namespace: cg-ingest
+  labels: {app: collector, source: kraken, app.kubernetes.io/part-of: cryptoguard}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: collector, source: kraken}}
+  template:
+    metadata:
+      labels: {app: collector, source: kraken, app.kubernetes.io/part-of: cryptoguard}
+    spec:
+      containers:
+        - name: collector
+          image: cg-ingest:dev
+          imagePullPolicy: IfNotPresent
+          args: ["collectors.main", "--source", "kraken"]
+          env:
+            - {name: CG_PROFILE, value: local}
+            - {name: CG_KAFKA__BOOTSTRAP_SERVERS, value: cg-kafka-kafka-bootstrap.cg-kafka:9092}
+          ports: [{name: metrics, containerPort: 9108}]
+          resources: {requests: {memory: 128Mi, cpu: 50m}, limits: {memory: 256Mi}}

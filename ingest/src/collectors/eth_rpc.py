@@ -4,7 +4,9 @@
 - eth_subscribe "newHeads" so the normalizer can compute block confirmations and block timestamps
 - logs carry `removed: true` on chain reorg -> kept untouched; normalizer emits status="retracted"
 - `native_symbol` is null on RawEnvelope v1 for on-chain messages; Kafka key is lowercase
-  token_address for transfer logs and "new_head" for newHeads (preserving block order).
+  token_address for transfer logs and the synthetic sentinel `"new_head"` for newHeads
+  (newHeads is chain-wide rather than per-token, so `"new_head"` preserves order among head
+  notifications on one partition; transfer logs use their own token_address partitions).
 """
 
 from collectors.base import BaseCollector
@@ -36,6 +38,11 @@ class EthRpcCollector(BaseCollector):
                 "params": ["newHeads"],
             },
         ]
+
+    def subscription_error(self, msg: dict) -> str | None:
+        if msg.get("error") is not None:
+            return f"eth_rpc error id={msg.get('id')} error={msg.get('error')}"
+        return None
 
     def is_data_message(self, msg: dict) -> bool:
         if msg.get("method") != "eth_subscription":

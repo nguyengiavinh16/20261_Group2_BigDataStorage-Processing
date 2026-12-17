@@ -21,6 +21,11 @@ class CoinbaseCollector(BaseCollector):
     def subscribe_messages(self) -> list[dict]:
         return [{"type": "subscribe", "product_ids": self.native_symbols, "channels": ["matches"]}]
 
+    def subscription_error(self, msg: dict) -> str | None:
+        if msg.get("type") == "error":
+            return f"coinbase error message={msg.get('message')} reason={msg.get('reason')}"
+        return None
+
     def is_data_message(self, msg: dict) -> bool:
         return msg.get("type") in ("match", "last_match") and bool(msg.get("product_id"))
 
@@ -30,4 +35,6 @@ class CoinbaseCollector(BaseCollector):
 
     def sequence_id_of(self, msg: dict) -> int | None:
         tid = msg.get("trade_id")
-        return int(tid) if isinstance(tid, int) or (isinstance(tid, str) and tid.isdigit()) else None
+        return (
+            int(tid) if isinstance(tid, int) or (isinstance(tid, str) and tid.isdigit()) else None
+        )

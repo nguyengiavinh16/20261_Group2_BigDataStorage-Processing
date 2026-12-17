@@ -46,3 +46,7 @@ class TtlDedupSet:
         while len(self._store) > self.max_size:
             self._store.popitem(last=False)
         return False
+
+    def remove(self, key: str) -> bool:
+        """Remove `key` from the dedup set if present. Returns True when removed."""
+        return self._store.pop(key, None) is not None

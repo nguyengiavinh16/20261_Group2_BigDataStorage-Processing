@@ -42,13 +42,13 @@ class TradeGapTracker:
 
 
 class EnvelopeSeqGapTracker:
-    """Tracks RawEnvelope `seq` per (source, conn_id) to detect collector-to-Kafka loss."""
+    """Tracks RawEnvelope `seq` per (source, conn_id, stream_key) to detect collector-to-Kafka loss."""
 
     def __init__(self) -> None:
-        self._last_seq: dict[tuple[str, str], int] = {}
+        self._last_seq: dict[tuple[str, str, str], int] = {}
 
-    def observe(self, source: str, conn_id: str, seq: int) -> int:
-        key = (source.strip().lower(), conn_id)
+    def observe(self, source: str, conn_id: str, seq: int, stream_key: str | None = None) -> int:
+        key = (source.strip().lower(), conn_id, (stream_key or "").strip().upper())
         prev = self._last_seq.get(key)
         if prev is None:
             self._last_seq[key] = seq

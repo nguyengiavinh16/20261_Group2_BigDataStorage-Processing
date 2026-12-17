@@ -10,21 +10,21 @@ import json
 
 from prometheus_client import start_http_server
 
+from collectors.base import DELIVERY_ERRORS
 from collectors.binance import BinanceCollector
-from collectors.binance_depth import BinanceDepthCollector
 from collectors.coinbase import CoinbaseCollector
 from collectors.eth_rpc import EthRpcCollector
 from collectors.kraken import KrakenCollector
 from collectors.okx import OkxCollector
 from cryptoguard_common.config import load_config
 from cryptoguard_common.contracts import topic
-from cryptoguard_common.reference import native_symbols, token_registry
+from cryptoguard_common.log import get_logger
+from cryptoguard_common.reference import USD_QUOTES, native_symbols, symbol_map, token_registry
 
 ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
 
 COLLECTORS = {
     "binance": BinanceCollector,
-    "binance_depth": BinanceDepthCollector,
     "okx": OkxCollector,
     "coinbase": CoinbaseCollector,
     "kraken": KrakenCollector,
@@ -32,9 +32,10 @@ COLLECTORS = {
 }
 
 
-def kafka_sink(cfg: dict):
+def kafka_sink(cfg: dict, source: str = "collector"):
     from confluent_kafka import Producer
 
+    log = get_logger(f"collector.{source}")
     pcfg = cfg["kafka"]["producer"]
     producer = Producer(
         {
@@ -46,14 +47,21 @@ def kafka_sink(cfg: dict):
         }
     )
 
-    def sink(topic_name: str, key: str | None, envelope: dict) -> None:
+    def _on_delivery(err, msg) -> None:
+        if err is not None:
+            DELIVERY_ERRORS.labels(source).inc()
+            t_name = msg.topic() if msg is not None else "?"
+            log.error(f"kafka delivery failed topic={t_name}: {err}")
+
+    async def sink(topic_name: str, key: str | None, envelope: dict) -> None:
         payload = json.dumps(envelope, separators=(",", ":"))
         while True:
             try:
-                producer.produce(topic_name, key=key, value=payload)
+                producer.produce(topic_name, key=key, value=payload, on_delivery=_on_delivery)
                 break
             except BufferError:
-                producer.poll(0.1)
+                producer.poll(0)
+                await asyncio.sleep(0.05)
         producer.poll(0)
 
     return producer, sink
@@ -63,7 +71,9 @@ def stdout_sink(topic_name: str, key: str | None, envelope: dict) -> None:
     print(json.dumps({"topic": topic_name, "key": key, "envelope": envelope}, ensure_ascii=False))
 
 
-def _resolve_target(source: str, cfg: dict, symbols_override: str | None) -> tuple[dict, list[str], str]:
+def _resolve_target(
+    source: str, cfg: dict, symbols_override: str | None
+) -> tuple[dict, list[str], str]:
     if source == "eth_rpc":
         topic_name = "raw.eth.transfers.v1"
         topic(topic_name)
@@ -77,23 +87,24 @@ def _resolve_target(source: str, cfg: dict, symbols_override: str | None) -> tup
             )
         return cfg["ethereum"], symbols, topic_name
 
-    if source == "binance_depth":
-        topic_name = "raw.depth.binance.v1"
-        topic(topic_name)
-        symbols = (
-            [s.strip().upper() for s in symbols_override.split(",") if s.strip()]
-            if symbols_override
-            else native_symbols("binance", cfg["symbols"]["watchlist"])
-        )
-        return cfg["exchanges"]["binance"], symbols, topic_name
-
     topic_name = f"raw.trades.{source}.v1"
     topic(topic_name)
-    symbols = (
-        [s.strip() for s in symbols_override.split(",") if s.strip()]
-        if symbols_override
-        else native_symbols(source, cfg["symbols"]["watchlist"])
-    )
+    watchlist = cfg["symbols"]["watchlist"]
+    if symbols_override:
+        symbols = [s.strip() for s in symbols_override.split(",") if s.strip()]
+    else:
+        symbols = native_symbols(source, watchlist)
+        if not symbols and watchlist:
+            bases = {sym.split("-", 1)[0].upper() for sym in watchlist if "-" in sym}
+            symbols = sorted(
+                native
+                for (ex, native), info in symbol_map().items()
+                if ex == source and info.base in bases and info.quote in USD_QUOTES
+            )
+            if symbols:
+                get_logger(f"collector.{source}").info(
+                    f"no exact watchlist match for {watchlist}; using USD pairs {symbols}"
+                )
     return cfg["exchanges"][source], symbols, topic_name
 
 
@@ -101,9 +112,15 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", choices=sorted(COLLECTORS), required=True)
     parser.add_argument("--metrics-port", type=int, default=9108)
-    parser.add_argument("--stdout", action="store_true", help="Print RawEnvelopes to stdout instead of Kafka")
-    parser.add_argument("--duration-seconds", type=float, default=None, help="Stop automatically after N seconds")
-    parser.add_argument("--symbols", type=str, default=None, help="Comma-separated native symbols / addresses")
+    parser.add_argument(
+        "--stdout", action="store_true", help="Print RawEnvelopes to stdout instead of Kafka"
+    )
+    parser.add_argument(
+        "--duration-seconds", type=float, default=None, help="Stop automatically after N seconds"
+    )
+    parser.add_argument(
+        "--symbols", type=str, default=None, help="Comma-separated native symbols / addresses"
+    )
     args = parser.parse_args(argv)
 
     cfg = load_config()
@@ -120,7 +137,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.stdout:
         sink = stdout_sink
     else:
-        producer, sink = kafka_sink(cfg)
+        producer, sink = kafka_sink(cfg, args.source)
     collector = COLLECTORS[args.source](source_cfg, symbols, sink, topic_name)
     try:
         asyncio.run(collector.run_forever(duration_seconds=args.duration_seconds))

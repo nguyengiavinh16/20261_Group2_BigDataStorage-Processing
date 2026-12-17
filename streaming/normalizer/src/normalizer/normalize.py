@@ -7,17 +7,19 @@ from dataclasses import dataclass, field
 
 from cryptoguard_common.contracts import is_valid
 from cryptoguard_common.timeutil import now_us
-from normalizer.adapters import ADAPTERS, AdapterError
+from normalizer.adapters import ADAPTERS, AdapterError, adapt_payload_items
 from normalizer.dedup import TtlDedupSet
 from normalizer.gaps import EnvelopeSeqGapTracker, TradeGapTracker
 from normalizer.onchain import (
     adapt_eth_transfer,
     onchain_dedup_key,
+    onchain_pending_dedup_key,
     parse_new_head,
     promote_confirmed_transfers,
 )
 
 MAX_BLOCK_TS_CACHE = 256
+DEFAULT_PENDING_TTL_US = 3_600_000_000  # 60 minutes
 
 try:
     from prometheus_client import Counter, Histogram
@@ -40,7 +42,7 @@ try:
     NORM_GAPS = Counter(
         "cg_normalizer_gaps_total",
         "Sequence gaps observed in trade_id or envelope seq",
-        ["exchange"],
+        ["exchange", "kind"],
     )
     NORM_INGEST_LAG_MS = Histogram(
         "cg_normalizer_ingest_lag_ms",
@@ -53,6 +55,13 @@ except ImportError:  # pragma: no cover
     NORM_DUPLICATES = None
     NORM_GAPS = None
     NORM_INGEST_LAG_MS = None
+
+
+def is_late_event(event_ts_us: int, watermark_us: int | None, allowed_lateness_us: int) -> bool:
+    """Return True when `event_ts_us` falls behind `watermark_us - allowed_lateness_us`."""
+    if watermark_us is None:
+        return False
+    return event_ts_us < (watermark_us - allowed_lateness_us)
 
 
 def dlq_record(
@@ -128,7 +137,8 @@ def _extract_trade_steps(envelope: dict) -> dict[str, int]:
     return steps
 
 
-def normalize_envelope(
+def normalize_parsed_envelope(
+    envelope: object,
     raw_value: str,
     *,
     source_topic: str,
@@ -136,20 +146,7 @@ def normalize_envelope(
     offset: int | None = None,
     key: str | None = None,
 ) -> tuple[list[dict], list[dict]]:
-    """Return (canonical_trades, dlq_records) for one raw Kafka message value."""
-    try:
-        envelope = json.loads(raw_value)
-    except json.JSONDecodeError as exc:
-        return _fail(
-            "PARSE_ERROR",
-            f"envelope is not JSON: {exc}",
-            "envelope",
-            raw_value,
-            source_topic=source_topic,
-            partition=partition,
-            offset=offset,
-            key=key,
-        )
+    """Normalize an already-parsed RawEnvelope object with per-item error isolation."""
     if not is_valid(envelope, "raw_envelope.v1"):
         return _fail(
             "SCHEMA_VIOLATION",
@@ -162,6 +159,7 @@ def normalize_envelope(
             key=key,
         )
 
+    assert isinstance(envelope, dict)
     source, payload = envelope["source"], envelope["payload"]
     if isinstance(payload, str):
         return _fail(
@@ -174,8 +172,7 @@ def normalize_envelope(
             offset=offset,
             key=key,
         )
-    adapter = ADAPTERS.get(source)
-    if adapter is None:
+    if source not in ADAPTERS:
         return _fail(
             "OTHER",
             f"no trade adapter for source {source}",
@@ -188,7 +185,9 @@ def normalize_envelope(
         )
 
     try:
-        trades = adapter(payload, envelope["ingest_ts_us"], envelope.get("replay_run_id"))
+        trades, item_errors = adapt_payload_items(
+            source, payload, envelope["ingest_ts_us"], envelope.get("replay_run_id")
+        )
     except AdapterError as exc:
         return _fail(
             exc.error_type,
@@ -212,24 +211,69 @@ def normalize_envelope(
             key=key,
         )
 
-    good, bad = [], []
+    good: list[dict] = []
+    bad: list[dict] = [
+        dlq_record(
+            err_type,
+            err_msg,
+            raw_value,
+            source_topic=source_topic,
+            detected_by=f"normalizer.{source}_adapter",
+            partition=partition,
+            offset=offset,
+            key=key,
+        )
+        for err_type, err_msg in item_errors
+    ]
     for trade in trades:
         if is_valid(trade, "canonical_trade.v1"):
             good.append(trade)
         else:
-            bad.extend(
-                _fail(
+            bad.append(
+                dlq_record(
                     "SCHEMA_VIOLATION",
                     f"canonical output invalid: {trade.get('event_id')}",
-                    f"{source}_adapter",
                     raw_value,
                     source_topic=source_topic,
+                    detected_by=f"normalizer.{source}_adapter",
                     partition=partition,
                     offset=offset,
                     key=key,
-                )[1]
+                )
             )
     return good, bad
+
+
+def normalize_envelope(
+    raw_value: str,
+    *,
+    source_topic: str,
+    partition: int | None = None,
+    offset: int | None = None,
+    key: str | None = None,
+) -> tuple[list[dict], list[dict]]:
+    """Return (canonical_trades, dlq_records) for one raw Kafka message value."""
+    try:
+        envelope = json.loads(raw_value)
+    except json.JSONDecodeError as exc:
+        return _fail(
+            "PARSE_ERROR",
+            f"envelope is not JSON: {exc}",
+            "envelope",
+            raw_value,
+            source_topic=source_topic,
+            partition=partition,
+            offset=offset,
+            key=key,
+        )
+    return normalize_parsed_envelope(
+        envelope,
+        raw_value,
+        source_topic=source_topic,
+        partition=partition,
+        offset=offset,
+        key=key,
+    )
 
 
 def normalize_onchain_envelope(
@@ -346,20 +390,31 @@ class NormalizerStats:
     emitted_transfers: int = 0
     duplicates_dropped: int = 0
     dlq_emitted: int = 0
-    gaps_detected: int = 0
+    seq_gaps_detected: int = 0
+    trade_id_gaps_detected: int = 0
+    late_events_dropped: int = 0
+
+    @property
+    def gaps_detected(self) -> int:
+        return self.seq_gaps_detected + self.trade_id_gaps_detected
 
 
 @dataclass
 class NormalizerPipeline:
-    """Stateful stream normalizer combining validation, TTL dedup, gap detection, confirmation promotion, and metrics."""
+    """Stateful stream normalizer combining validation, TTL dedup, gap detection, watermark lateness, confirmation promotion, and metrics."""
 
     dedup: TtlDedupSet = field(default_factory=TtlDedupSet)
     gaps: TradeGapTracker = field(default_factory=TradeGapTracker)
     seq_gaps: EnvelopeSeqGapTracker = field(default_factory=EnvelopeSeqGapTracker)
     required_confirmations: int = 12
+    watermark_us: int = 5_000_000
+    allowed_lateness_us: int = 30_000_000
+    pending_ttl_us: int = DEFAULT_PENDING_TTL_US
     head_block_number: int | None = None
     block_timestamps: dict[int, int] = field(default_factory=dict)
     pending_transfers: dict[str, dict] = field(default_factory=dict)
+    _pending_added_us: dict[str, int] = field(default_factory=dict)
+    _max_event_ts_us: dict[tuple[str, str], int] = field(default_factory=dict)
     stats: NormalizerStats = field(default_factory=NormalizerStats)
 
     def _prune_block_timestamps(self) -> None:
@@ -379,29 +434,69 @@ class NormalizerPipeline:
         key: str | None = None,
         current_us: int | None = None,
     ) -> tuple[list[dict], list[dict]]:
-        trades, dlq = normalize_envelope(
-            raw_value,
-            source_topic=source_topic,
-            partition=partition,
-            offset=offset,
-            key=key,
-        )
-
-        trade_steps: dict[str, int] = {}
+        env: object | None = None
         try:
             env = json.loads(raw_value)
-            if isinstance(env, dict) and isinstance(env.get("source"), str) and isinstance(env.get("conn_id"), str) and isinstance(env.get("seq"), int):
-                seq_gap = self.seq_gaps.observe(env["source"], env["conn_id"], env["seq"])
-                if seq_gap > 0:
-                    self.stats.gaps_detected += seq_gap
-                    if NORM_GAPS is not None:
-                        NORM_GAPS.labels(env["source"]).inc(seq_gap)
-                trade_steps = _extract_trade_steps(env)
-        except Exception:  # noqa: BLE001
-            pass
+        except json.JSONDecodeError:
+            trades, dlq = normalize_envelope(
+                raw_value,
+                source_topic=source_topic,
+                partition=partition,
+                offset=offset,
+                key=key,
+            )
+        else:
+            trades, dlq = normalize_parsed_envelope(
+                env,
+                raw_value,
+                source_topic=source_topic,
+                partition=partition,
+                offset=offset,
+                key=key,
+            )
+
+        trade_steps: dict[str, int] = {}
+        if (
+            isinstance(env, dict)
+            and isinstance(env.get("source"), str)
+            and isinstance(env.get("conn_id"), str)
+            and isinstance(env.get("seq"), int)
+            and not isinstance(env.get("seq"), bool)
+        ):
+            stream_key = env.get("native_symbol") or key or env.get("channel")
+            seq_gap = self.seq_gaps.observe(
+                env["source"], env["conn_id"], env["seq"], stream_key=stream_key
+            )
+            if seq_gap > 0:
+                self.stats.seq_gaps_detected += seq_gap
+                if NORM_GAPS is not None:
+                    NORM_GAPS.labels(env["source"], "seq").inc(seq_gap)
+            trade_steps = _extract_trade_steps(env)
 
         accepted: list[dict] = []
         for t in trades:
+            sym_key = (t["exchange"], t["native_symbol"])
+            max_seen = self._max_event_ts_us.get(sym_key)
+            wm_us = (max_seen - self.watermark_us) if max_seen is not None else None
+            if is_late_event(t["event_ts_us"], wm_us, self.allowed_lateness_us):
+                self.stats.late_events_dropped += 1
+                dlq.append(
+                    dlq_record(
+                        "LATE_EVENT",
+                        f"event_ts_us={t['event_ts_us']} behind watermark_us={wm_us}",
+                        raw_value,
+                        source_topic=source_topic,
+                        detected_by="normalizer.watermark",
+                        partition=partition,
+                        offset=offset,
+                        key=key,
+                    )
+                )
+                continue
+            self._max_event_ts_us[sym_key] = (
+                t["event_ts_us"] if max_seen is None else max(max_seen, t["event_ts_us"])
+            )
+
             if self.dedup.is_duplicate(t["event_id"], current_us=current_us):
                 self.stats.duplicates_dropped += 1
                 if NORM_DUPLICATES is not None:
@@ -410,9 +505,9 @@ class NormalizerPipeline:
             step = trade_steps.get(t["trade_id"], 1)
             gap = self.gaps.observe(t["exchange"], t["native_symbol"], t["trade_id"], step=step)
             if gap > 0:
-                self.stats.gaps_detected += gap
+                self.stats.trade_id_gaps_detected += gap
                 if NORM_GAPS is not None:
-                    NORM_GAPS.labels(t["exchange"]).inc(gap)
+                    NORM_GAPS.labels(t["exchange"], "trade_id").inc(gap)
             self.stats.emitted_trades += 1
             if NORM_RECORDS is not None:
                 NORM_RECORDS.labels(t["exchange"]).inc()
@@ -437,6 +532,16 @@ class NormalizerPipeline:
         key: str | None = None,
         current_us: int | None = None,
     ) -> tuple[list[dict], list[dict]]:
+        now_ref = current_us if current_us is not None else now_us()
+        stale_ids = [
+            eid
+            for eid in list(self.pending_transfers)
+            if now_ref - self._pending_added_us.get(eid, now_ref) > self.pending_ttl_us
+        ]
+        for eid in stale_ids:
+            self.pending_transfers.pop(eid, None)
+            self._pending_added_us.pop(eid, None)
+
         transfers, dlq, new_head, head_ts_us = normalize_onchain_envelope(
             raw_value,
             source_topic=source_topic,
@@ -465,10 +570,16 @@ class NormalizerPipeline:
         candidates = [*transfers, *promoted]
         accepted: list[dict] = []
         for tr in candidates:
-            if tr["status"] == "pending":
+            if tr["status"] == "retracted":
+                self.pending_transfers.pop(tr["event_id"], None)
+                self._pending_added_us.pop(tr["event_id"], None)
+                self.dedup.remove(onchain_pending_dedup_key(tr))
+            elif tr["status"] == "pending":
                 self.pending_transfers[tr["event_id"]] = tr
+                self._pending_added_us.setdefault(tr["event_id"], now_ref)
             else:
                 self.pending_transfers.pop(tr["event_id"], None)
+                self._pending_added_us.pop(tr["event_id"], None)
 
             if self.dedup.is_duplicate(onchain_dedup_key(tr), current_us=current_us):
                 self.stats.duplicates_dropped += 1

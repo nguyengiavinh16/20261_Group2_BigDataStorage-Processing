@@ -106,7 +106,9 @@ def format_jsonl_gz(lines: Sequence[bytes | str]) -> bytes:
         one_line = text.strip()
         if "\n" in one_line or "\r" in one_line:
             try:
-                one_line = json.dumps(json.loads(one_line), ensure_ascii=False, separators=(",", ":"))
+                one_line = json.dumps(
+                    json.loads(one_line), ensure_ascii=False, separators=(",", ":")
+                )
             except json.JSONDecodeError:
                 one_line = " ".join(one_line.splitlines())
         if one_line:
@@ -154,7 +156,9 @@ class BronzeArchiver:
     ) -> None:
         self.cfg = cfg or load_config()
         self.log = get_logger("archiver.bronze")
-        self.topics_list = list(topics_list) if topics_list is not None else default_archive_topics()
+        self.topics_list = (
+            list(topics_list) if topics_list is not None else default_archive_topics()
+        )
         self.group_id = group_id
         self.batch_size = batch_size
         self.flush_interval_s = flush_interval_s
@@ -339,9 +343,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.metrics_port > 0:
         start_http_server(args.metrics_port)
 
-    topics_list = (
-        [t.strip() for t in args.topics.split(",") if t.strip()] if args.topics else None
-    )
+    topics_list = [t.strip() for t in args.topics.split(",") if t.strip()] if args.topics else None
     archiver = BronzeArchiver(
         topics_list=topics_list,
         group_id=args.group_id,

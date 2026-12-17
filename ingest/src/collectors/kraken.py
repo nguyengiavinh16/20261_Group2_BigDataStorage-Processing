@@ -25,6 +25,11 @@ class KrakenCollector(BaseCollector):
             }
         ]
 
+    def subscription_error(self, msg: dict) -> str | None:
+        if msg.get("success") is False or msg.get("error"):
+            return f"kraken error method={msg.get('method')} error={msg.get('error')}"
+        return None
+
     def is_data_message(self, msg: dict) -> bool:
         return (
             msg.get("channel") == "trade"

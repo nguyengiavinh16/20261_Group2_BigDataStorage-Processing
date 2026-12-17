@@ -13,7 +13,7 @@ class FlinkNormalizerMetrics:
         self._records: dict[str, object] = {}
         self._dlq: dict[str, object] = {}
         self._duplicates: dict[str, object] = {}
-        self._gaps: dict[str, object] = {}
+        self._gaps: dict[tuple[str, str], object] = {}
         self._lag_count = metric_group.counter("cg_normalizer_ingest_lag_ms_count")
         self._lag_sum = metric_group.counter("cg_normalizer_ingest_lag_ms_sum")
         self._lag_buckets = [
@@ -56,15 +56,18 @@ class FlinkNormalizerMetrics:
             self._duplicates[exchange] = counter
         counter.inc(count)
 
-    def inc_gap(self, exchange: str, count: int = 1) -> None:
+    def inc_gap(self, exchange: str, count: int = 1, kind: str = "trade_id") -> None:
         if count <= 0:
             return
-        counter = self._gaps.get(exchange)
+        cache_key = (exchange, kind)
+        counter = self._gaps.get(cache_key)
         if counter is None:
-            counter = self._group.add_group("exchange", exchange).counter(
-                "cg_normalizer_gaps_total"
+            counter = (
+                self._group.add_group("exchange", exchange)
+                .add_group("kind", kind)
+                .counter("cg_normalizer_gaps_total")
             )
-            self._gaps[exchange] = counter
+            self._gaps[cache_key] = counter
         counter.inc(count)
 
     def observe_ingest_lag_ms(self, lag_ms: int) -> None:

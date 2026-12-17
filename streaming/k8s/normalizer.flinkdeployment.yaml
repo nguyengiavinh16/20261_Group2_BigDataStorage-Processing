@@ -19,9 +19,12 @@ spec:
     state.savepoints.dir: s3a://cg-lake/flink/normalizer/savepoints
     s3.endpoint: http://cg-minio.cg-storage:9000
     s3.path.style.access: "true"
-    restart-strategy.type: fixed-delay
-    restart-strategy.fixed-delay.attempts: "3"
-    restart-strategy.fixed-delay.delay: 5s
+    restart-strategy.type: exponential-delay
+    restart-strategy.exponential-delay.initial-backoff: 2s
+    restart-strategy.exponential-delay.max-backoff: 60s
+    restart-strategy.exponential-delay.backoff-multiplier: "2.0"
+    restart-strategy.exponential-delay.reset-backoff-threshold: 10min
+    restart-strategy.exponential-delay.jitter-factor: "0.2"
     metrics.reporter.prom.factory.class: org.apache.flink.metrics.prometheus.PrometheusReporterFactory
     metrics.reporter.prom.port: "9249"
     metrics.reporter.prom.filterLabelValueCharacters: "false"
@@ -40,6 +43,7 @@ spec:
             - {name: CG_PROFILE, value: local}
             - {name: CG_KAFKA__BOOTSTRAP_SERVERS, value: cg-kafka-kafka-bootstrap.cg-kafka:9092}
             - {name: AWS_REGION, value: us-east-1}
+            - {name: ENABLE_BUILT_IN_PLUGINS, value: flink-s3-fs-hadoop-1.20.5.jar}
           ports:
             - {name: metrics, containerPort: 9249}
   jobManager:
@@ -47,8 +51,8 @@ spec:
   taskManager:
     resource: {memory: "1536m", cpu: 0.5}
   job:
-    jarURI: local:///opt/flink/opt/flink-python-1.20.0.jar
+    jarURI: local:///opt/flink/opt/flink-python-1.20.5.jar
     entryClass: org.apache.flink.client.python.PythonDriver
-    args: ["-pym", "normalizer.job"]
+    args: ["-pym", "normalizer.job", "--with-eth"]
     parallelism: 1
-    upgradeMode: stateless
+    upgradeMode: savepoint

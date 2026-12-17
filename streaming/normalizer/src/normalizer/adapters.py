@@ -52,7 +52,9 @@ def _trade(
     except (TypeError, ValueError) as exc:
         raise AdapterError("INVALID_VALUE", f"price/qty not numeric: {price!r}/{qty!r}") from exc
     if not (math.isfinite(price_f) and math.isfinite(qty_f)) or price_f <= 0 or qty_f <= 0:
-        raise AdapterError("INVALID_VALUE", f"non-positive or non-finite price/qty: {price_f}/{qty_f}")
+        raise AdapterError(
+            "INVALID_VALUE", f"non-positive or non-finite price/qty: {price_f}/{qty_f}"
+        )
     quote_qty = price_f * qty_f
     return {
         "schema_version": "1.0",
@@ -84,7 +86,10 @@ def binance(payload: dict, ingest_ts_us: int, replay_run_id: str | None = None) 
         )
     try:
         # Verified in Binance Spot WS docs (Trade Streams): m=true -> buyer is maker -> taker_side='sell'
-        side = "sell" if data["m"] else "buy"
+        is_maker = data["m"]
+        if not isinstance(is_maker, bool):
+            raise AdapterError("INVALID_VALUE", f"binance 'm' must be bool, got {is_maker!r}")
+        side = "sell" if is_maker else "buy"
         return [
             _trade(
                 "binance",
@@ -102,29 +107,38 @@ def binance(payload: dict, ingest_ts_us: int, replay_run_id: str | None = None) 
         raise AdapterError("SCHEMA_VIOLATION", f"binance trade missing field {exc}") from exc
 
 
+def okx_item(d: dict, ingest_ts_us: int, replay_run_id: str | None = None) -> dict:
+    """Normalize a single OKX `data[]` trade item."""
+    if not isinstance(d, dict):
+        raise AdapterError("SCHEMA_VIOLATION", f"okx item must be object, got {type(d).__name__}")
+    try:
+        side = d["side"]
+        if side not in ("buy", "sell"):
+            raise AdapterError("INVALID_VALUE", f"unexpected okx side {side!r}")
+        # Verified in OKX v5 WS docs (trades channel): `side` is taker side directly
+        return _trade(
+            "okx",
+            d["instId"],
+            d["tradeId"],
+            d["px"],
+            d["sz"],
+            side,
+            epoch_to_us(d["ts"]),
+            ingest_ts_us,
+            replay_run_id,
+        )
+    except (KeyError, TypeError) as exc:
+        raise AdapterError("SCHEMA_VIOLATION", f"okx trade missing/invalid field {exc}") from exc
+    except ValueError as exc:
+        raise AdapterError("INVALID_VALUE", f"okx trade invalid value: {exc}") from exc
+
+
 def okx(payload: dict, ingest_ts_us: int, replay_run_id: str | None = None) -> list[dict]:
     """OKX v5 WS `trades` channel: `side` is the taker's direction (`buy` or `sell`)."""
     items = payload.get("data")
     if not isinstance(items, list) or not items:
         raise AdapterError("SCHEMA_VIOLATION", "okx payload missing non-empty data list")
-    try:
-        return [
-            # Verified in OKX v5 WS docs (trades channel): `side` is taker side directly
-            _trade(
-                "okx",
-                d["instId"],
-                d["tradeId"],
-                d["px"],
-                d["sz"],
-                d["side"],
-                epoch_to_us(d["ts"]),
-                ingest_ts_us,
-                replay_run_id,
-            )
-            for d in items
-        ]
-    except (KeyError, TypeError) as exc:
-        raise AdapterError("SCHEMA_VIOLATION", f"okx trade missing field {exc}") from exc
+    return [okx_item(d, ingest_ts_us, replay_run_id) for d in items]
 
 
 def coinbase(payload: dict, ingest_ts_us: int, replay_run_id: str | None = None) -> list[dict]:
@@ -134,7 +148,9 @@ def coinbase(payload: dict, ingest_ts_us: int, replay_run_id: str | None = None)
     try:
         # Verified in Coinbase Exchange WS docs (matches channel): `side` is resting maker side
         maker_side = payload["side"]
-        taker = {"buy": "sell", "sell": "buy"}.get(maker_side, "unknown")
+        if maker_side not in ("buy", "sell"):
+            raise AdapterError("INVALID_VALUE", f"unexpected coinbase side {maker_side!r}")
+        taker = "sell" if maker_side == "buy" else "buy"
         return [
             _trade(
                 "coinbase",
@@ -152,6 +168,34 @@ def coinbase(payload: dict, ingest_ts_us: int, replay_run_id: str | None = None)
         raise AdapterError("SCHEMA_VIOLATION", f"coinbase trade missing field {exc}") from exc
 
 
+def kraken_item(d: dict, ingest_ts_us: int, replay_run_id: str | None = None) -> dict:
+    """Normalize a single Kraken v2 `data[]` trade item."""
+    if not isinstance(d, dict):
+        raise AdapterError(
+            "SCHEMA_VIOLATION", f"kraken item must be object, got {type(d).__name__}"
+        )
+    try:
+        side = d["side"]
+        if side not in ("buy", "sell"):
+            raise AdapterError("INVALID_VALUE", f"unexpected kraken side {side!r}")
+        # Verified in Kraken WS v2 docs (trade channel): `side` is taker side directly
+        return _trade(
+            "kraken",
+            d["symbol"],
+            d["trade_id"],
+            d["price"],
+            d["qty"],
+            side,
+            _parse_iso_us(d["timestamp"]),
+            ingest_ts_us,
+            replay_run_id,
+        )
+    except (KeyError, TypeError) as exc:
+        raise AdapterError("SCHEMA_VIOLATION", f"kraken trade missing/invalid field {exc}") from exc
+    except ValueError as exc:
+        raise AdapterError("INVALID_VALUE", f"kraken trade invalid value: {exc}") from exc
+
+
 def kraken(payload: dict, ingest_ts_us: int, replay_run_id: str | None = None) -> list[dict]:
     """Kraken WS v2 `trade` channel: `side` is taker side; symbols use ISO `BASE/QUOTE` (BTC/USD)."""
     if payload.get("channel") != "trade":
@@ -161,24 +205,43 @@ def kraken(payload: dict, ingest_ts_us: int, replay_run_id: str | None = None) -
     items = payload.get("data")
     if not isinstance(items, list) or not items:
         raise AdapterError("SCHEMA_VIOLATION", "kraken payload missing non-empty data list")
-    try:
-        # Verified in Kraken WS v2 docs (trade channel): `side` is taker side directly
-        return [
-            _trade(
-                "kraken",
-                d["symbol"],
-                d["trade_id"],
-                d["price"],
-                d["qty"],
-                d["side"],
-                _parse_iso_us(d["timestamp"]),
-                ingest_ts_us,
-                replay_run_id,
+    return [kraken_item(d, ingest_ts_us, replay_run_id) for d in items]
+
+
+def adapt_payload_items(
+    source: str,
+    payload: dict,
+    ingest_ts_us: int,
+    replay_run_id: str | None = None,
+) -> tuple[list[dict], list[tuple[str, str]]]:
+    """Normalize a payload with per-item error isolation for multi-trade frames."""
+    if source == "okx":
+        items = payload.get("data")
+        if not isinstance(items, list) or not items:
+            raise AdapterError("SCHEMA_VIOLATION", "okx payload missing non-empty data list")
+        item_fn = okx_item
+    elif source == "kraken":
+        if payload.get("channel") != "trade":
+            raise AdapterError(
+                "SCHEMA_VIOLATION", f"unexpected kraken channel {payload.get('channel')!r}"
             )
-            for d in items
-        ]
-    except (KeyError, TypeError) as exc:
-        raise AdapterError("SCHEMA_VIOLATION", f"kraken trade missing field {exc}") from exc
+        items = payload.get("data")
+        if not isinstance(items, list) or not items:
+            raise AdapterError("SCHEMA_VIOLATION", "kraken payload missing non-empty data list")
+        item_fn = kraken_item
+    else:
+        return ADAPTERS[source](payload, ingest_ts_us, replay_run_id), []
+
+    trades: list[dict] = []
+    errors: list[tuple[str, str]] = []
+    for idx, item in enumerate(items):
+        try:
+            trades.append(item_fn(item, ingest_ts_us, replay_run_id))
+        except AdapterError as exc:
+            errors.append((exc.error_type, f"item[{idx}]: {exc}"))
+        except (KeyError, TypeError, ValueError) as exc:
+            errors.append(("SCHEMA_VIOLATION", f"item[{idx}]: {type(exc).__name__}: {exc}"))
+    return trades, errors
 
 
 ADAPTERS: dict[str, Callable[..., list[dict]]] = {

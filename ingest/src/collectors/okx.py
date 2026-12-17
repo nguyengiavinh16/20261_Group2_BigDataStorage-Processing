@@ -17,6 +17,12 @@ class OkxCollector(BaseCollector):
     source = "okx"
     channel = "trade"
 
+    def __init__(self, cfg: dict, native_symbols: list[str], sink, topic: str):
+        super().__init__(cfg, native_symbols, sink, topic)
+        ws_url = str(cfg.get("ws_url", ""))
+        default_channel = "trades-all" if "/business" in ws_url else "trades"
+        self.okx_channel = str(cfg.get("channel") or default_channel)
+
     def url(self) -> str:
         return self.cfg["ws_url"]
 
@@ -24,15 +30,20 @@ class OkxCollector(BaseCollector):
         return [
             {
                 "op": "subscribe",
-                "args": [{"channel": "trades", "instId": s} for s in self.native_symbols],
+                "args": [{"channel": self.okx_channel, "instId": s} for s in self.native_symbols],
             }
         ]
+
+    def subscription_error(self, msg: dict) -> str | None:
+        if msg.get("event") == "error":
+            return f"okx subscribe/ws error code={msg.get('code')} msg={msg.get('msg')}"
+        return None
 
     def is_control_text(self, raw: str) -> bool:
         return raw.strip().lower() == "pong"
 
     def is_data_message(self, msg: dict) -> bool:
-        return "data" in msg and msg.get("arg", {}).get("channel") == "trades"
+        return "data" in msg and msg.get("arg", {}).get("channel") in ("trades", "trades-all")
 
     def native_symbol_of(self, msg: dict) -> str | None:
         return msg.get("arg", {}).get("instId")

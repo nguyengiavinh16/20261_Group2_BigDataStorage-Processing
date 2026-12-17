@@ -1,6 +1,6 @@
 # One PyFlink image for both jobs (normalizer, detector). Build from repo root: make image-streaming
-# VERIFY (INF-06/ING-06): Flink version must match the operator's supported versions and the Kafka connector jar.
-FROM flink:1.20
+# Pinned to 1.20.5 matching infra/versions.env (FLINK_IMAGE) and flink-sql-connector-kafka 3.3.0-1.20.
+FROM flink:1.20.5-scala_2.12-java17
 
 ARG KAFKA_CONNECTOR=flink-sql-connector-kafka-3.3.0-1.20.jar
 RUN apt-get update -y && apt-get install -y --no-install-recommends python3 python3-pip python3-dev \
