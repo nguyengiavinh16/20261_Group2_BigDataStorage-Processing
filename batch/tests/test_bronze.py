@@ -156,6 +156,13 @@ def test_transfer_missing_conflict_and_mismatch(tmp_path):
     assert fresh.objects == {} and list(tmp_path.iterdir()) == []
 
 
+def test_not_published_yet_only_for_the_run_day():
+    missing = {"status": "missing", "day": "2026-12-16"}
+    assert bronze.not_published_yet(missing, "2026-12-16")
+    assert not bronze.not_published_yet(missing, "2026-12-17")  # a backfill: the file will not come
+    assert not bronze.not_published_yet(missing | {"status": "uploaded"}, "2026-12-16")
+
+
 def test_summarize():
     s = bronze.summarize(
         [

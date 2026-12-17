@@ -134,7 +134,7 @@ files the run has in Bronze, and waits for it. Per run:
    `cg_batch.silver` in `mapInPandas` → dedup on `event_id` → `MERGE INTO silver.trades`. `quote_qty_usd` =
    `quote_qty` × the quote's USD price of the same minute; a row stored before its price existed gets it
    filled in on the next run, nothing else is ever updated.
-3. The MERGE goes to an Iceberg branch; `main` is fast-forwarded only if `cg_batch.audit` finds nothing (BAT-16,
+3. The MERGE goes to an Iceberg branch; the same rows are MERGEd into `main` only if `cg_batch.audit` finds nothing (BAT-16,
    thresholds in `config/base.yaml` → `quality_gate`). Otherwise the job fails and readers keep the old data.
 4. One JSON log line `silver trades merged` with per-day/source counts (`records_in`, `records_valid`,
    `rejected` by reason, `usd_missing`), `duplicates_in_batch`, `already_in_silver`, `inserted`.

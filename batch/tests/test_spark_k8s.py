@@ -68,9 +68,12 @@ def test_job_env_forwards_settings_but_not_secrets_or_image_paths():
         "AIRFLOW_HOME": "/opt/airflow",
         "CG_APPLY_DDL_UI_SVC_PORT": "tcp://10.96.68.31:4040",  # injected by Kubernetes
         "CG_REDIS_SERVICE_HOST": "10.96.72.103",
+        "CG_DETECTOR__WINDOW": "60",  # a section no batch job reads
+        "CG_QUALITY_GATE__MAX_REJECT_RATIO": "0.02",
     }
     assert spark_k8s.job_env(env) == {
         "CG_PROFILE": "local",
+        "CG_QUALITY_GATE__MAX_REJECT_RATIO": "0.02",
         "CG_STORAGE__ENDPOINT": "http://cg-minio.cg-storage:9000",
     }
 

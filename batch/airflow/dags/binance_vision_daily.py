@@ -3,6 +3,8 @@
 Logic lives in cg_batch.bronze / cg_batch.jobs (unit-tested); this file only wires Airflow tasks.
 - idempotent: re-running a date never duplicates (same sha256 in Bronze → skipped; Silver MERGE on event_id),
 - incremental: only missing days are downloaded, verified against binance.vision .CHECKSUM,
+- late files: a file of the run's own day that is not published yet is retried every hour, up to 8 times
+  (cg_batch.bronze.not_published_yet); older missing files are final and reported by summarize,
 - bounded: config data_budget (max_symbols, max_days_history) unless allow_over_budget is set,
 - non-USD pairs (pump pairs are SYM/BTC) also fetch <QUOTE>USDT 1m klines → silver.minute_price → USD notional,
 - heavy work runs in Spark: silver_trades submits the SparkApplication cg_batch.jobs.bronze_to_silver_trades
@@ -66,15 +68,20 @@ def binance_vision_daily():
         print(f"planned {len(items)} files")
         return [i.as_dict() for i in items]
 
-    @task(max_active_tis_per_dagrun=4)
-    def download_to_bronze(item: dict) -> dict:
+    @task(max_active_tis_per_dagrun=4, retries=8, retry_delay=timedelta(hours=1))
+    def download_to_bronze(item: dict, ds: str | None = None, ti=None) -> dict:
         """Stream zip → s3://<bucket>/bronze/binance_vision/spot/<dataset>/<SYMBOL>/<date>.zip, verify .CHECKSUM."""
-        from cg_batch.bronze import BronzeItem, transfer
+        from airflow.exceptions import AirflowException
+
+        from cg_batch.bronze import BronzeItem, not_published_yet, transfer
         from cg_batch.storage import s3_client
         from cryptoguard_common.config import load_config
 
         cfg = load_config()
-        return transfer(BronzeItem(**item), s3_client(cfg), cfg["storage"]["bucket"])
+        result = transfer(BronzeItem(**item), s3_client(cfg), cfg["storage"]["bucket"])
+        if not_published_yet(result, ds) and ti.try_number <= ti.max_tries:
+            raise AirflowException(f"{result['key']}: not on binance.vision yet, retry in 1 h")
+        return result  # last try: reported as missing by summarize
 
     @task
     def summarize(results: list[dict]) -> dict:

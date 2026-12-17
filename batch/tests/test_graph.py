@@ -169,15 +169,27 @@ def test_exports():
 
     class FakeCollection:
         def __init__(self):
+            self.docs = {"0xold": {"computed_at_ts_us": 1}}  # risky in an earlier run, not any more
             self.ops = []
 
         def bulk_write(self, ops, ordered):
             self.ops += ops
+            for op in ops:
+                self.docs[op._filter["_id"]] = op._doc
+
+        def delete_many(self, query):
+            keep = query["computed_at_ts_us"]["$ne"]
+            stale = [k for k, d in self.docs.items() if d["computed_at_ts_us"] != keep]
+            for k in stale:
+                del self.docs[k]
+            return type("Result", (), {"deleted_count": len(stale)})()
 
     pytest.importorskip("pymongo")
     coll = FakeCollection()
-    assert job.export_mongo(coll, risky) == len(risky)
+    run = risky[0]["computed_at_ts_us"]
+    assert job.export_mongo(coll, risky, run) == {"upserted": len(risky), "deleted": 1}
     assert coll.ops[0]._filter == {"_id": risky[0]["address"]}
+    assert "0xold" not in coll.docs and len(coll.docs) == len(risky)
 
 
 def test_labelled_rows_and_window():

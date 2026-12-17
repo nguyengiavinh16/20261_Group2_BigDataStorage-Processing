@@ -1,6 +1,7 @@
 # R4 flow exporter (cg_batch.tools.flow_exporter): Kafka topics, SparkApplications, Airflow DAG runs and Iceberg
-# tables as Prometheus metrics, scraped through the ServiceMonitor below and drawn by the Grafana dashboard
-# cg-flows.dashboard.json. Needs: make up-monitoring (ServiceMonitor/PodMonitor CRDs), make image-airflow
+# tables as Prometheus metrics, drawn by the Grafana dashboard cg-flows.dashboard.json. Prometheus scrapes the pod
+# through R1's PodMonitor cg-components (label part-of=cryptoguard + port named `metrics`), so no Service or
+# ServiceMonitor here: a second one would double every series. Needs: make up-monitoring, make image-airflow
 # (cg-airflow:dev has cg_batch, psycopg2, kubernetes, prometheus_client, confluent-kafka), secret cg-batch-env.
 #   kubectl apply -f batch/k8s/monitoring/flow-exporter.yaml
 apiVersion: v1
@@ -51,20 +52,6 @@ spec:
           resources:
             requests: {memory: 96Mi, cpu: 20m}
             limits: {memory: 256Mi}
----
-apiVersion: v1
-kind: Service
-metadata: {name: cg-flow-exporter, namespace: cg-batch, labels: {app.kubernetes.io/part-of: cryptoguard, app.kubernetes.io/name: cg-flow-exporter}}
-spec:
-  selector: {app.kubernetes.io/name: cg-flow-exporter}
-  ports: [{name: metrics, port: 9109, targetPort: metrics}]
----
-apiVersion: monitoring.coreos.com/v1
-kind: ServiceMonitor
-metadata: {name: cg-flow-exporter, namespace: cg-batch, labels: {app.kubernetes.io/part-of: cryptoguard, app.kubernetes.io/name: cg-flow-exporter}}
-spec:
-  selector: {matchLabels: {app.kubernetes.io/name: cg-flow-exporter}}
-  endpoints: [{port: metrics, interval: 15s, scrapeTimeout: 12s}]
 ---
 # Spark Structured Streaming metrics of cg-stream-trades (input/processing rate, batch duration), served by the
 # driver UI because stream-trades.sparkapplication.yaml turns on the PrometheusServlet sink.

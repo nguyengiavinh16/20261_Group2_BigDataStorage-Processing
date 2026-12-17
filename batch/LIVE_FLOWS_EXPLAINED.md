@@ -159,7 +159,7 @@ Mười ba bộ phận, theo thứ tự dữ liệu đi qua. Mỗi mục có: n�
 | 7 | **Ghi idempotent + quy tắc cập nhật** | Ghi lại không trùng; biết khi nào được sửa một dòng đã có | `merge_into`; on-chain: `pending` → `retracted` / `confirmed`, `confirmed` thì không bị hạ (`onchain.STREAM_WHEN_MATCHED`) |
 | 8 | **Làm giàu** (enrichment) | Thêm thông tin nguồn không có, như giá trị USD | Quy đổi USD theo giá của phút gần nhất ≤ thời điểm sự kiện (*as-of join*) |
 | 9 | **Tổng hợp theo cửa sổ thời gian** | R3 và R5 cần số liệu theo phút (volume, VWAP, z-score), không cần từng trade | `gold.symbol_features_1m`; trade trễ thì tính lại đúng phút của nó |
-| 10 | **Checkpoint** | Chịu lỗi (3.8) | `s3a://cg-lake/checkpoints/stream_lakehouse/<query>` |
+| 10 | **Checkpoint** | Chịu lỗi (3.8) | `s3a://cg-lake/warehouse/_checkpoints/stream_lakehouse/<query>` |
 | 11 | **Đo lường** | Không đo thì không chứng minh được (mục 1) | log `micro-batch merged`, `gold.stream_quality_1m`, exporter + Grafana, `flow_checks` |
 | 12 | **Bảo trì bảng** | Mỗi phút một lần ghi → nhiều file nhỏ, nhiều snapshot | DAG `lakehouse_maintenance` |
 | 13 | **Kiểm thử bốn tầng** | Mỗi tầng bắt một loại lỗi khác nhau | Xem bên dưới |

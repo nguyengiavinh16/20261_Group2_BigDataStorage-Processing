@@ -1,7 +1,6 @@
 """SparkSession factory with Iceberg (JDBC catalog) + S3-compatible storage, driven by config (BAT-02).
 
-Local: MinIO via S3FileIO / s3a. Cloud (P4): GCS. ADR-0002 decides between S3 interoperability and GCSFileIO;
-only `iceberg_storage_conf` should need to change.
+MinIO via S3FileIO / s3a, on every machine (ADR-0007: no cloud).
 """
 
 # VERIFY (BAT-02): keep versions consistent with the Spark image (3.5.x, Scala 2.12).

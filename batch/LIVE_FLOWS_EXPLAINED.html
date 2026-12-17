@@ -4,9 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CryptoGuard R4 · Hiểu luồng dữ liệu live</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#f7f7f5; --surface:#ffffff; --surface-2:#f0f0ec; --text:#1d1d1b; --muted:#5f5f5a; --line:#dcdcd6;
@@ -339,7 +336,7 @@ ol.tight{margin:6px 0 10px;padding-left:20px}ol.tight li{margin:4px 0}
     <tr><td>7</td><td><b>Ghi idempotent + quy tắc cập nhật</b></td><td>Ghi lại không trùng; biết khi nào được sửa một dòng đã có</td><td><code>merge_into</code>; on-chain: <code>pending</code> → <code>retracted</code> / <code>confirmed</code>, dòng <code>confirmed</code> không bị hạ</td></tr>
     <tr><td>8</td><td><b>Làm giàu</b> (enrichment)</td><td>Thêm thông tin nguồn không có, như giá trị USD</td><td>Quy đổi USD theo giá của phút gần nhất ≤ thời điểm sự kiện (<i>as-of join</i>)</td></tr>
     <tr><td>9</td><td><b>Tổng hợp theo cửa sổ thời gian</b></td><td>R3 và R5 cần số liệu theo phút (volume, VWAP, z-score), không cần từng giao dịch</td><td><code>gold.symbol_features_1m</code>; giao dịch trễ thì tính lại đúng phút của nó</td></tr>
-    <tr><td>10</td><td><b>Checkpoint</b></td><td>Chịu lỗi (⑧)</td><td><code>s3a://cg-lake/checkpoints/stream_lakehouse/&lt;query&gt;</code></td></tr>
+    <tr><td>10</td><td><b>Checkpoint</b></td><td>Chịu lỗi (⑧)</td><td><code>s3a://cg-lake/warehouse/_checkpoints/stream_lakehouse/&lt;query&gt;</code></td></tr>
     <tr><td>11</td><td><b>Đo lường</b></td><td>Không đo thì không chứng minh được (mục 1)</td><td>log <code>micro-batch merged</code>, <code>gold.stream_quality_1m</code>, exporter + Grafana, <code>flow_checks</code></td></tr>
     <tr><td>12</td><td><b>Bảo trì bảng</b></td><td>Mỗi phút một lần ghi → nhiều file nhỏ, nhiều snapshot</td><td>DAG <code>lakehouse_maintenance</code></td></tr>
     <tr><td>13</td><td><b>Kiểm thử bốn tầng</b></td><td>Mỗi tầng bắt một loại lỗi khác nhau</td><td>Xem bên dưới</td></tr>

@@ -282,6 +282,13 @@ def _upload(s3, bucket: str, key: str, path: str, sha256: str, url: str) -> None
     )
 
 
+def not_published_yet(result: dict, ds: str) -> bool:
+    """A file of the run's own day (or later) is missing: binance.vision publishes a day some hours after it ends,
+    so the scheduled run at 00:00 UTC is usually too early and should retry. Older missing files are final
+    (e.g. a symbol not listed that day)."""
+    return result["status"] == "missing" and result["day"] >= ds
+
+
 def summarize(results: list[dict]) -> dict:
     counts = {s: 0 for s in ("uploaded", "skipped", "missing", "conflict")}
     for r in results:

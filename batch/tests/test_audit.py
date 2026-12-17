@@ -96,18 +96,19 @@ def test_branch_is_invisible_until_published(lakehouse):
         "main_rows": 0,
     }
     assert spark.table(table).count() == 0  # readers see nothing of the failed run
-    n, measured = write(rows((1, "1.0D"), (2, "2.0D")))  # the retry replaces the branch
+    good = rows((1, "1.0D"), (2, "2.0D"))
+    n, measured = write(good)  # the retry replaces the branch
     assert n == 2 and (measured["branch_rows"], measured["bad_values"]) == (2, 0)
-    job.publish_branch(spark, table, branch)
+    assert job.publish_branch(spark, table, branch, good, "t.event_id = s.event_id") == 2
     assert spark.table(table).count() == total_records(spark, table) == 2
     assert [r["name"] for r in spark.table(f"{table}.refs").collect()] == ["main"]
 
-    # the streaming job commits to main between write and publish → refused, main keeps its rows
-    write(rows((3, "3.0D")))
+    # the streaming job commits to main between write and publish: publish still works, nothing is lost
+    late = rows((2, "2.0D"), (3, "3.0D"))
+    write(late)
     merge_into(spark, table, rows((4, "4.0D")), "t.event_id = s.event_id")
-    with pytest.raises(Exception, match="not an ancestor"):
-        job.publish_branch(spark, table, branch)
-    assert {r["event_id"] for r in spark.table(table).collect()} == {"1", "2", "4"}
+    assert job.publish_branch(spark, table, branch, late, "t.event_id = s.event_id") == 1
+    assert {r["event_id"] for r in spark.table(table).collect()} == {"1", "2", "3", "4"}
 
 
 def test_maintenance_keeps_rows_and_compacts(lakehouse, monkeypatch):

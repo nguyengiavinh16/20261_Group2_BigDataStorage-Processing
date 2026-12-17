@@ -13,9 +13,9 @@
    event_id → MERGE INTO silver.trades: a new event_id is inserted; an existing row is kept as is, except that
    a null quote_qty_usd is filled in once the price is known. Re-running the same days inserts nothing.
 4. Write-Audit-Publish (BAT-16): step 3 writes to an Iceberg branch, audit_silver measures it, and main is
-   fast-forwarded to it only if cg_batch.audit finds nothing. Otherwise the job fails, readers keep the old data
-   and the branch stays readable 7 days: SELECT … FROM cg.silver.trades.branch_<name>. If the streaming job
-   committed to main meanwhile, the fast-forward is refused; a re-run (Airflow retry) starts from the new main.
+   the same rows are MERGEd into main only if cg_batch.audit finds nothing. Otherwise the job fails, readers keep
+   the old data and the branch stays readable 7 days: SELECT … FROM cg.silver.trades.branch_<name>. Not a
+   fast_forward: the streaming job commits to main every minute, so main is never an ancestor of the branch.
 5. One log line with counts per day and source (records_in, valid, rejected by reason, usd_missing) plus
    in-batch duplicates and rows inserted: the inputs of gold.data_quality_daily (BAT-14).
 """
@@ -145,12 +145,11 @@ def start_branch(spark, table: str, branch: str) -> None:
     spark.sql(f"ALTER TABLE {table} CREATE BRANCH {branch} RETAIN 7 DAYS")
 
 
-def publish_branch(spark, table: str, branch: str) -> None:
-    catalog, name = table.split(".", 1)
-    spark.sql(
-        f"CALL {catalog}.system.fast_forward(table => '{name}', branch => 'main', to => '{branch}')"
-    )
+def publish_branch(spark, table: str, branch: str, src, on: str, *, when_matched: str = "") -> int:
+    """MERGE the audited rows into main (idempotent, so it works while the stream commits), drop the branch."""
+    inserted = merge_into(spark, table, src, on, when_matched=when_matched)
     spark.sql(f"ALTER TABLE {table} DROP BRANCH {branch}")
+    return inserted
 
 
 def _counts(records) -> list[dict]:
@@ -275,7 +274,7 @@ def load_trades(spark, cfg: dict, s3, days: list[str], symbols: list[str]) -> di
     metrics = audit.merge_metrics(report, audit_silver(spark, table, branch, days))
     failed = audit.failures(metrics, cfg["quality_gate"])
     if not failed:
-        publish_branch(spark, table, branch)
+        inserted = publish_branch(spark, table, branch, src, on, when_matched=FILL_USD)
     records.unpersist()
     deduped.unpersist()
     return {

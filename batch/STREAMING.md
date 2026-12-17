@@ -2,7 +2,7 @@
 
 > Trả lời ba ý của `levelupproject.txt`: (1) luồng xử lý phức tạp hơn, (2) nêu rõ **từng** cách xử lý,
 > (3) thêm công nghệ để giải quyết vấn đề. Phần batch có sẵn: [TECHNOLOGY.md](TECHNOLOGY.md).
-> Quyết định công nghệ: [ADR-0006](../docs/decisions/ADR-0006-streaming-lakehouse.md).
+> Quyết định công nghệ: [ADR-0008](../docs/decisions/ADR-0008-streaming-lakehouse.md).
 
 ## 1. Trước và sau
 
@@ -28,7 +28,7 @@
      4 tính lại các cửa sổ bị chạm ─▶ gold.symbol_features_1m   ─▶ gold.stream_quality_1m
 
  Airflow: binance_vision_daily
-   Bronze ─▶ MERGE vào NHÁNH audit_x của silver.trades ─▶ kiểm ─┬─ đạt: main fast-forward tới nhánh ─▶ gold_features
+   Bronze ─▶ MERGE vào NHÁNH audit_x của silver.trades ─▶ kiểm ─┬─ đạt: MERGE cùng các dòng vào main ─▶ gold_features
                                                                │         └▶ Dataset cg://silver/trades ─▶ data_quality_daily
                                                                └─ không đạt: job fail, main giữ nguyên, nhánh còn 7 ngày để xem
  Airflow: lakehouse_maintenance (hằng ngày): gộp file nhỏ ─▶ xóa snapshot cũ ─▶ xóa file mồ côi
@@ -75,12 +75,13 @@ Code: [`audit.py`](src/cg_batch/audit.py) và `bronze_to_silver_trades.py`. Ngư
 | Tỷ lệ bản ghi bị loại | > 1 % |
 | Tỷ lệ thiếu giá USD | > 5 % (thiếu USD thì `volume_z` luôn null và rule pump không bao giờ bắn, lỗi từng gặp ở BAT-01) |
 
-3. **Publish:** đạt thì `fast_forward` `main` tới nhánh (chỉ đổi con trỏ metadata, không chép dữ liệu) rồi xóa nhánh.
+3. **Publish:** đạt thì MERGE chính các dòng vừa kiểm vào `main` (theo `event_id`, idempotent) rồi xóa nhánh.
    Không đạt thì job fail, `gold_features` không chạy, và nhánh được giữ 7 ngày để điều tra:
    `SELECT * FROM cg.silver.trades.branch_audit_<hash>`.
 
-**Hai bên cùng ghi.** Nếu job streaming commit vào `main` trong lúc batch đang kiểm, Iceberg từ chối fast-forward
-("main is not an ancestor"). Airflow chạy lại và bắt đầu từ `main` mới, nên không bên nào đè mất dữ liệu của bên kia.
+**Hai bên cùng ghi.** Job streaming commit vào `main` mỗi phút, nên `main` gần như không bao giờ còn là tổ tiên của
+nhánh và `fast_forward` sẽ luôn bị từ chối ("main is not an ancestor"). Vì vậy bước công bố là một MERGE vào `main`
+thay vì đổi con trỏ: tốn thêm một lần ghi, nhưng chạy được song song với stream và không bên nào đè dữ liệu của bên kia.
 
 ## 5. Điều phối theo dữ liệu và bảo trì (BAT-17)
 
@@ -105,7 +106,7 @@ Code: [`audit.py`](src/cg_batch/audit.py) và `bronze_to_silver_trades.py`. Ngư
 | **Spark Structured Streaming 3.5.3** | Đưa Kafka vào Iceberg bằng đúng engine, image và hàm đã có | Không thêm dịch vụ |
 | **Kafka connector** `spark-sql-kafka-0-10` | Đọc topic, quản lý offset | 4 jar, 5,7 MB trong image `cg-batch` |
 | **RocksDB state store** | State ngoài heap | Có sẵn trong Spark, 1 dòng cấu hình |
-| **Iceberg branch + `fast_forward`** | Write–Audit–Publish | Có sẵn trong Iceberg 1.6.1 |
+| **Iceberg branch + MERGE vào `main`** | Write–Audit–Publish | Có sẵn trong Iceberg 1.6.1; `fast_forward` không dùng được khi stream đang ghi |
 | **Iceberg maintenance procedures** | File nhỏ, snapshot, file mồ côi | Có sẵn |
 | **Airflow Dataset** | Chạy theo dữ liệu thay vì theo giờ | Có sẵn trong Airflow 2.10 |
 
@@ -124,6 +125,13 @@ kubectl -n cg-batch delete sparkapplication cg-stream-trades          # dừng; 
 ```
 
 Dữ liệu demo dùng symbol không có thật `CGDEMO-USDT` nên không lẫn với giao dịch thật.
+
+Checkpoint nằm ở `s3a://cg-lake/warehouse/_checkpoints/stream_lakehouse/<query>` vì policy MinIO `cg-batch` của R1 chỉ
+cho ghi `bronze/`, `warehouse/`, `tmp/` (trước 17/12 là `checkpoints/stream_lakehouse`, ngoài policy nên job bị từ chối
+ghi). Cụm đã chạy với đường dẫn cũ thì chép checkpoint sang trước lần chạy đầu, khi job đang dừng
+(`mc mirror <alias>/cg-lake/checkpoints/stream_lakehouse <alias>/cg-lake/warehouse/_checkpoints/stream_lakehouse`).
+Nếu không chép, job đọc lại Kafka từ `earliest` (giữ 72 giờ): Silver không trùng nhờ MERGE theo `event_id`, nhưng
+`gold.stream_quality_1m` là bảng append nên các phút còn trong Kafka sẽ có thêm một dòng.
 
 ### Xem luồng nào đang chạy: Prometheus + Grafana
 
@@ -160,7 +168,7 @@ Nguồn số liệu:
 | `metrics_cg_stream_trades_driver_spark_streaming_*` | PrometheusServlet của driver `cg-stream-trades` (sparkConf trong manifest), PodMonitor |
 
 Exporter chạy trong cụm (Deployment `cg-flow-exporter`, image `cg-airflow:dev`, quyền chỉ đọc SparkApplication) và
-Prometheus lấy số liệu qua ServiceMonitor mỗi 15 giây. Collector và `live_bridge` chạy trên host nên dashboard thấy chúng
+Prometheus lấy số liệu qua PodMonitor `cg-components` của R1 (nhãn `part-of: cryptoguard`, cổng tên `metrics`) mỗi 15 giây, nên R4 không tạo Service hay ServiceMonitor riêng. Collector và `live_bridge` chạy trên host nên dashboard thấy chúng
 qua topic mà chúng ghi vào. Prometheus + Grafana tốn thêm khoảng 1 GB RAM; trên máy 7,6 GB nên tạm scale `cg-mongo` và
 `airflow-webserver` về 0 khi xem.
 
@@ -179,7 +187,7 @@ qua topic mà chúng ghi vào. Prometheus + Grafana tốn thêm khoảng 1 GB RA
 | `lakehouse_maintenance` | Dữ liệu không đổi | Dry-run 13 bảng, 0 file mồ côi; chạy thật trên 2 bảng Gold, số dòng giữ nguyên |
 
 Test tự động (`batch/tests/test_stream.py`, `test_audit.py`): chạy cả micro-batch trên catalog Iceberg trong bộ nhớ, gồm
-chạy lại cùng batch, giao dịch trễ, so khớp stream với batch, nhánh audit, fast-forward bị từ chối, gộp 6 file thành 1.
+chạy lại cùng batch, giao dịch trễ, so khớp stream với batch, nhánh audit, công bố khi stream vừa commit, gộp 6 file thành 1.
 Không có jar Iceberg trên máy (như CI) thì các test này tự bỏ qua.
 
 ## 8b. Dữ liệu thật: 1 ngày đầy đủ và luồng live (2026-12-08)

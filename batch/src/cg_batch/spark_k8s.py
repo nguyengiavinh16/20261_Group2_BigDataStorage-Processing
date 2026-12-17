@@ -15,10 +15,26 @@ SECRET = "cg-batch-env"
 SECRET_KEYS = frozenset(
     {"CG_STORAGE__ACCESS_KEY", "CG_STORAGE__SECRET_KEY", "CG_POSTGRES__PASSWORD"}
 )
-# Settings of the submitting image, not of the job: the Airflow image sets CG_ROOT=/opt/cg (the cg-batch
-# image uses /app) and the cg-batch image sets its own CG_SPARK__* (jars baked in).
-IMAGE_KEYS = frozenset({"CG_ROOT"})
-IMAGE_PREFIXES = ("CG_SPARK__",)
+# Allow-list: config/base.yaml sections the batch jobs read. Not `spark` (the cg-batch image sets its own
+# CG_SPARK__*, jars baked in) and nothing outside CG_<SECTION>__<KEY> (CG_ROOT is a path of the Airflow image).
+JOB_SECTIONS = frozenset(
+    {
+        "STORAGE",
+        "POSTGRES",
+        "ICEBERG",
+        "KAFKA",
+        "MONGO",
+        "REDIS",
+        "GRAPH",
+        "LABELS",
+        "MAINTENANCE",
+        "QUALITY_GATE",
+        "STREAM_LAKEHOUSE",
+        "DATA_BUDGET",
+        "ETHEREUM",
+        "SYMBOLS",
+    }
+)
 TERMINAL = {"COMPLETED", "FAILED", "SUBMISSION_FAILED", "UNKNOWN"}
 
 
@@ -29,19 +45,17 @@ def app_name(job: str, run_key: str) -> str:
 
 
 def job_env(environ: Mapping[str, str]) -> dict[str, str]:
-    """CG_* settings forwarded to the job (profile, endpoints, overrides). Secrets come from SECRET instead.
+    """CG_PROFILE and CG_<SECTION>__<KEY> for a section in JOB_SECTIONS; secrets come from SECRET instead.
 
-    Only what load_config reads (CG_PROFILE, CG_<SECTION>__<KEY>): Kubernetes also injects service variables
-    such as CG_APPLY_DDL_UI_SVC_PORT for every Service named cg-*, which are not settings.
+    An allow-list, because the Airflow pod also carries variables that are not job settings, e.g. the
+    CG_APPLY_DDL_UI_SVC_PORT that Kubernetes injects for every Service named cg-*.
     """
-    return {
-        k: v
-        for k, v in sorted(environ.items())
-        if k.startswith("CG_")
-        and ("__" in k or k == "CG_PROFILE")
-        and k not in SECRET_KEYS | IMAGE_KEYS
-        and not k.startswith(IMAGE_PREFIXES)
-    }
+
+    def allowed(k: str) -> bool:
+        section, sep, _ = k.removeprefix("CG_").partition("__")
+        return k == "CG_PROFILE" or (k.startswith("CG_") and sep and section in JOB_SECTIONS)
+
+    return {k: v for k, v in sorted(environ.items()) if allowed(k) and k not in SECRET_KEYS}
 
 
 def resources(cfg: Mapping) -> dict:

@@ -1,4 +1,4 @@
-"""S3-compatible object storage client from config (MinIO locally, GCS interoperability in cloud, ADR-0002)."""
+"""S3-compatible object storage client from config (MinIO, ADR-0007: no cloud)."""
 
 
 def s3_client(cfg: dict):

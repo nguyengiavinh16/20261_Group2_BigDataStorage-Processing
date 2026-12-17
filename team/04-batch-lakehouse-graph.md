@@ -32,7 +32,7 @@ Xây **lakehouse** (Bronze → Silver → Gold trên Iceberg) chứa phần "Vol
 | P0–P3 (kind) | binance.vision: ≤ 10 symbol × ≤ 7 ngày (quanh các vụ pump + vài ngày bình thường); AWS ETH `token_transfers`: **1 ngày**, chỉ token tracked; OFAC/darklist đầy đủ (nhỏ); Spark 1 executor 2 GB |
 | P4 (GCP) | 50+ symbol × 3–6 tháng; ETH 3 tháng; executor trên node Spot; đo thời gian xử lý theo số executor (2/4/6) cho báo cáo scale |
 
-Bronze trên MinIO (local) hoặc GCS (cloud), luôn truy cập qua S3 API (`cg_batch.spark_session`).
+Bronze trên MinIO, luôn truy cập qua S3 API (`cg_batch.spark_session`); ADR-0007: không dùng cloud.
 
 ## 4. Đầu vào (Inputs)
 
@@ -105,13 +105,13 @@ Bronze trên MinIO (local) hoặc GCS (cloud), luôn truy cập qua S3 API (`cg_
   - *Kết quả (2026-11-30):* `cg_batch.quality`, job `data_quality`, DAG `data_quality_daily`; đếm lại từ Bronze bằng cùng parser của Silver, MERGE theo (dt, source). `airflow dags test` cho 2020-11-02/03 (GTO-BTC): 4 dòng (`binance_vision` 416 / 2.296 trade, `binance_vision_klines_1m` 1.440 phút), 0 lỗi, 0 gap, khớp số của BAT-04. Phần DLQ và nguồn `live` có code + test nhưng chưa có dữ liệu thật (chờ ING-08/09); onchain chạy khi có BAT-07.
 
 ### Nâng cao (thêm 2026-12-04, theo `levelupproject.txt`; giải thích từng cách xử lý: `batch/STREAMING.md`)
-- [x] **BAT-15** Streaming lakehouse: Kafka `canonical.trades.v1` → `silver.trades`, `gold.symbol_features_1m` trong khoảng 1 phút; quarantine, giao dịch trễ, chống trùng, chịu lỗi (ADR-0006, Proposed).
+- [x] **BAT-15** Streaming lakehouse: Kafka `canonical.trades.v1` → `silver.trades`, `gold.symbol_features_1m` trong khoảng 1 phút; quarantine, giao dịch trễ, chống trùng, chịu lỗi (ADR-0008, Proposed).
   - *Kết quả (2026-12-04):* chạy trên kind với Kafka thật. 24.761 dòng không mất không trùng sau khi giết driver giữa batch; phát lại 5.132 giao dịch GTO thật thì chèn 0 dòng. **Chưa có dữ liệu live thật** (chờ ING-06).
 - [x] **BAT-16** Cổng Write–Audit–Publish cho `silver.trades` bằng nhánh Iceberg.
   - *Kết quả (2026-12-04):* `airflow dags test` vụ GTO-BTC đạt và công bố; ép ngưỡng thì job fail và `main` giữ nguyên.
 - [x] **BAT-17** `data_quality_daily` chạy theo Airflow Dataset; DAG `lakehouse_maintenance`.
   - *Kết quả (2026-12-04):* Dataset kích hoạt đúng 8 ngày vừa nạp; bảo trì dry-run 13 bảng, chạy thật trên 2 bảng Gold. Chưa xóa snapshot cũ trên cụm.
-- *Cần báo nhóm:* R1: `up-local.sh` cài Strimzi `latest` (1.x) chỉ còn API `v1`, trong khi manifest dùng `v1beta2`; cần pin 0.51.0 (đã kiểm) hoặc đổi manifest. R2/R3: duyệt ADR-0006 và thêm `batch/stream_trades (R4)` vào `consumers` của `canonical.trades.v1`. R5: hai bảng mới `silver.trades_quarantine`, `gold.stream_quality_1m`.
+- *Cần báo nhóm:* R1: `up-local.sh` cài Strimzi `latest` (1.x) chỉ còn API `v1`, trong khi manifest dùng `v1beta2`; cần pin 0.51.0 (đã kiểm) hoặc đổi manifest. *Đã xong (2026-12-17):* R1 pin Strimzi 1.3.1 trong `infra/versions.env` trên `main`; số đo của R4 trước đó chạy 0.51.0. R2/R3: duyệt ADR-0008 và thêm `batch/stream_trades (R4)` vào `consumers` của `canonical.trades.v1`. R5: hai bảng mới `silver.trades_quarantine`, `gold.stream_quality_1m`.
 - *Ghi chú (2026-12-08), dữ liệu thật:* đã nạp trọn ngày 2026-12-07 BTC + ETH (7.589.910 trade, qua cổng audit, chạy lại 0 dòng mới) và chạy luồng live Binance → Silver/Gold (≈ 4.300 trade/phút, ≤ ~70 s). Sửa OOM của `gold_symbol_features`: nhóm pandas theo khối 10 cửa sổ. Kết quả: `batch/STREAMING.md` §8b.
 - *Cần báo nhóm (2026-12-08):* R2: `cg_batch.tools.live_bridge` là cầu nối tạm raw → canonical, gọi nguyên `normalize_envelope` của R2; tắt khi ING-06 chạy. Collector Binance của R2 đã chạy live trên host 30 phút (một kết nối, không reconnect, không lỗi, 202.449 tin, 0 vào DLQ), là bằng chứng cho tiêu chí "needs live run" của ING-03 nhưng chưa đủ 1 giờ.
 - *Ghi chú (2026-12-15), giám sát luồng:* exporter `cg_batch.tools.flow_exporter` (Deployment `cg-flow-exporter`, ServiceMonitor) + metrics Spark streaming của `cg-stream-trades` (PodMonitor) + dashboard Grafana "CryptoGuard · Luồng dữ liệu (R4)" trong `batch/k8s/monitoring/`; cách dùng ở `batch/STREAMING.md`.
@@ -122,6 +122,7 @@ Bronze trên MinIO (local) hoặc GCS (cloud), luôn truy cập qua S3 API (`cg_
 ### P4: Scale (cloud)
 - [ ] **BAT-11** Backfill trên GCP (3–6 tháng, 50+ symbol, 3 tháng ETH); tối ưu partition, skew (ví sàn là node siêu lớn), compaction Iceberg; đo bảng scale.
   - *Ghi chú (2026-11-30):* không làm ở pha local (cần GCP).
+  - *Ghi chú (2026-12-17):* ADR-0007 bỏ cloud; BAT-11 chuyển sang máy demo bố cục `ha`, quy mô theo RAM/đĩa của máy đó.
 - [ ] **BAT-12** (Tùy chọn) GDELT 15 phút → tín hiệu "có tin tức" theo asset cho reason `NO_NEWS`.
   - *Ghi chú (2026-11-30):* tùy chọn, bỏ qua ở pha này.
 
@@ -165,7 +166,7 @@ Spark DataFrame, partitioning, skew, applyInPandas/mapInPandas; Iceberg (MERGE, 
 
 - Ít vụ pump còn dữ liệu Binance: báo ở P0; bổ sung bằng nhãn bán tự động (rule mạnh + kiểm tra tay), ghi rõ hạn chế.
 - Graph quá lớn: giới hạn token, khoảng thời gian, k bước, cắt ở ví sàn.
-- Iceberg trên GCS (P4): thử sớm cùng R1 (ADR-0002).
+- ~~Iceberg trên GCS (P4)~~: bỏ theo ADR-0007 (không cloud).
 
 ## 13. Prompt mẫu cho AI agent
 

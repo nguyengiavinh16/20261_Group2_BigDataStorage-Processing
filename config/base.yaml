@@ -104,7 +104,7 @@ stream_lakehouse:                         # BAT-15: canonical.trades.v1 → Silv
   max_offsets_per_trigger: 50000          # back-pressure: bounds the micro-batch after an outage
   max_future_seconds: 60                  # event_ts beyond broker time + this → FUTURE_EVENT
   shuffle_partitions: 4                   # also the number of state stores; fixed by the first checkpoint
-  checkpoint_prefix: checkpoints/stream_lakehouse
+  checkpoint_prefix: warehouse/_checkpoints/stream_lakehouse  # inside the cg-batch MinIO policy (bronze/, warehouse/, tmp/)
 
 quality_gate:                             # BAT-16: audit of the silver.trades branch before it is published
   max_reject_ratio: 0.01

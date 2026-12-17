@@ -143,6 +143,8 @@ def test_snapshot_keys_and_dated_snapshots():
         == "bronze/pump_dataset/abc123/pump_telegram.csv"
     )
     assert labels.pump_snapshot_url("abc123").endswith("/abc123/pump_telegram.csv")
+    assert labels.snapshot_day("2026-12-17", "2026-12-17") == "2026-12-17"  # latest scheduled run
+    assert labels.snapshot_day("2026-12-10", "2026-12-17") is None  # re-run of an old interval
     keys = [
         "bronze/ofac/sdn/2026-11-30.xml",
         "bronze/ofac/sdn/2026-11-29.xml",

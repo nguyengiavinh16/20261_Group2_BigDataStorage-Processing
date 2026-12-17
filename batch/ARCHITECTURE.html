@@ -4,9 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CryptoGuard R4 Architecture</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#f7f7f5; --surface:#ffffff; --surface-2:#f0f0ec; --text:#1d1d1b; --muted:#5f5f5a; --line:#dcdcd6;
@@ -300,7 +297,7 @@ ol.tight{margin:6px 0 10px;padding-left:20px}ol.tight li{margin:4px 0}
       <div class="steps">
         <div class="node n-comp"><b>WAP: ghi vào nhánh audit_x</b></div><span class="arr">→</span>
         <div class="node n-comp"><b>Kiểm chất lượng</b><small>trùng, giá lỗi, mất dòng, thiếu USD</small></div><span class="arr">→</span>
-        <div class="node n-store"><b>fast_forward main</b></div><span class="arr">→</span>
+        <div class="node n-store"><b>MERGE vào main</b></div><span class="arr">→</span>
         <div class="node n-queue"><b>Dataset cg://silver/trades</b></div><span class="arr">→</span>
         <div class="node n-out"><b>data_quality_daily</b><small>đúng các ngày vừa nạp</small></div>
         <span class="arr">·</span>
@@ -325,18 +322,18 @@ ol.tight{margin:6px 0 10px;padding-left:20px}ol.tight li{margin:4px 0}
   <p class="sub">Pha local: cụm <b>kind</b> trên Windows 11, Docker Desktop 7,6 GB RAM. Nền Kubernetes do R1 dựng; R4 dùng các thành phần sau.</p>
   <div class="tbl-wrap"><table>
     <tr><th>Thành phần</th><th>Phiên bản / triển khai</th><th>Vai trò trong R4</th></tr>
-    <tr><td><b>MinIO</b></td><td>S3 API, bucket lakehouse</td><td>Bronze, file dữ liệu Iceberg, checkpoint streaming (<code>checkpoints/stream_lakehouse</code>)</td></tr>
+    <tr><td><b>MinIO</b></td><td>S3 API, bucket lakehouse</td><td>Bronze, file dữ liệu Iceberg, checkpoint streaming (<code>warehouse/_checkpoints/stream_lakehouse</code>)</td></tr>
     <tr><td><b>PostgreSQL</b></td><td>trong cụm</td><td>Iceberg JDBC catalog + metadata DB của Airflow</td></tr>
     <tr><td><b>Spark Operator</b></td><td>2.6.0 (Kubeflow)</td><td>Mỗi job là một <code>SparkApplication</code> trong namespace <code>cg-batch</code>; job streaming dùng <code>restartPolicy: OnFailure</code></td></tr>
     <tr><td><b>Airflow</b></td><td>2.10.5, Helm chart 1.16.0, LocalExecutor</td><td>5 DAG; tạo SparkApplication rồi chờ (RBAC <code>airflow-spark-submit</code>)</td></tr>
-    <tr><td><b>Kafka</b></td><td>Strimzi 0.51.0, Kafka 4.x KRaft, namespace <code>cg-kafka</code></td><td>Nguồn của job streaming, bootstrap <code>cg-kafka-kafka-bootstrap.cg-kafka:9092</code></td></tr>
+    <tr><td><b>Kafka</b></td><td>Strimzi (R1 pin 1.3.1 trên <code>main</code>; số đo trong trang này chạy 0.51.0), Kafka 4.x KRaft, namespace <code>cg-kafka</code></td><td>Nguồn của job streaming, bootstrap <code>cg-kafka-kafka-bootstrap.cg-kafka:9092</code></td></tr>
     <tr><td><b>Redis 7</b></td><td>trong cụm</td><td><code>baseline:*</code>, <code>wallet_risk:*</code>, <code>exchange_wallet:*</code>, TTL 3 ngày</td></tr>
     <tr><td><b>MongoDB 7</b></td><td>trong cụm</td><td>Collection <code>wallet_risk</code> (contract <code>wallet_risk.v1</code>)</td></tr>
     <tr><td><b>Image <code>cg-batch</code></b></td><td>Spark 3.5.3 + jar nướng sẵn</td><td>Iceberg, hadoop-aws, aws-sdk, postgresql, 4 jar Kafka; code <code>cg_batch</code></td></tr>
     <tr><td><b>Image <code>cg-airflow</code></b></td><td>Airflow 2.10.5 + DAG</td><td>DAG và thư viện <code>cg_batch</code> cho các task Python nhẹ</td></tr>
     <tr><td><b>Secret <code>cg-batch-env</code></b></td><td>K8s Secret</td><td>Credentials MinIO/Postgres/Redis/Mongo; không có trong git</td></tr>
   </table></div>
-  <div class="callout">Tài nguyên mỗi job: 1 driver 1 GB + 1 executor 1–2 GB, lấy từ <code>spark.*</code> trong config qua <code>spark_k8s.resources(cfg)</code>. Lên GCP chỉ cần đổi profile <code>cloud</code> (endpoint, bucket, số executor), không sửa code.</div>
+  <div class="callout">Tài nguyên mỗi job: 1 driver 1 GB + 1 executor 1–2 GB, lấy từ <code>spark.*</code> trong config qua <code>spark_k8s.resources(cfg)</code>. Máy demo bố cục <code>ha</code> (ADR-0007) chỉ cần tăng số executor và <code>data_budget</code> trong config, không sửa code.</div>
 </section>
 
 <!-- 4 -->
@@ -347,13 +344,13 @@ ol.tight{margin:6px 0 10px;padding-left:20px}ol.tight li{margin:4px 0}
     <tr><td><b>Apache Spark 3.5.3</b> (PySpark, Java 17)</td><td>Engine batch và streaming</td><td>Cùng code chạy local mode và trên cụm; DataFrame + SQL; tích hợp Iceberg, S3, Kafka</td></tr>
     <tr><td><b>Apache Iceberg 1.6.1</b></td><td>Định dạng bảng Silver/Gold</td><td>ACID trên object storage, <code>MERGE INTO</code>, partition ẩn <code>days(ts)</code>, snapshot, time travel, branch, procedure bảo trì; engine trung lập</td></tr>
     <tr><td><b>JDBC catalog / PostgreSQL</b></td><td>Metadata bảng</td><td>Không cần Hive Metastore; commit metadata là transaction</td></tr>
-    <tr><td><b>MinIO + hadoop-aws 3.3.4</b> (s3a)</td><td>Object storage</td><td>Cùng API với S3/GCS: lên cloud chỉ đổi endpoint</td></tr>
+    <tr><td><b>MinIO + hadoop-aws 3.3.4</b> (s3a)</td><td>Object storage</td><td>API S3 chuẩn; dự án chỉ chạy trên máy nhóm, không cloud (ADR-0007)</td></tr>
     <tr><td><b>Airflow 2.10.5</b></td><td>Điều phối</td><td>DAG Python, retry, backfill, tham số theo lần chạy, Dataset, <code>airflow dags test</code></td></tr>
     <tr><td><b>Spark Operator 2.6.0</b></td><td>Chạy Spark trên K8s</td><td>Job là object khai báo, có trạng thái, log, tự khởi động lại</td></tr>
     <tr><td><b>pandas 2 + PyArrow</b></td><td><code>mapInPandas</code>, <code>applyInPandas</code></td><td>Gọi chính hàm Python thuần của detector R3 trên từng lô; Arrow chuyển JVM ↔ Python nhanh</td></tr>
     <tr><td><b>Spark Structured Streaming</b> + <code>spark-sql-kafka-0-10</code> 3.5.3</td><td>Kafka → Iceberg</td><td>Cùng engine, image và hàm đã có; 4 jar, 5,7 MB, không thêm dịch vụ</td></tr>
     <tr><td><b>RocksDB state store</b></td><td>State của watermark query</td><td>State nằm ngoài heap JVM; có sẵn trong Spark, 1 dòng cấu hình</td></tr>
-    <tr><td><b>Iceberg branch + <code>fast_forward</code></b></td><td>Write–Audit–Publish</td><td>Công bố chỉ là đổi con trỏ metadata, không chép dữ liệu</td></tr>
+    <tr><td><b>Iceberg branch + MERGE</b></td><td>Write–Audit–Publish</td><td>Kiểm trên nhánh rồi MERGE vào <code>main</code>; không dùng <code>fast_forward</code> vì stream commit vào <code>main</code> mỗi phút</td></tr>
     <tr><td><b>Airflow Dataset</b></td><td>Chạy theo dữ liệu</td><td>DAG chất lượng chạy đúng những ngày vừa công bố</td></tr>
     <tr><td><b>Redis, MongoDB</b> (redis-py, pymongo)</td><td>Phục vụ</td><td>Redis đọc &lt; 1 ms cho luồng; Mongo document khớp contract cho API</td></tr>
     <tr><td><b>boto3, certifi</b></td><td>Upload Bronze, HTTPS</td><td>Client S3 chuẩn; bộ CA đầy đủ mà vẫn bật kiểm chứng chỉ</td></tr>
@@ -405,7 +402,7 @@ ol.tight{margin:6px 0 10px;padding-left:20px}ol.tight li{margin:4px 0}
 <!-- 6 -->
 <section id="batch">
   <h2><span class="sn">6</span>Pipeline batch: từng bước (BAT-01 → BAT-14)</h2>
-  <p class="sub">Mỗi bước: mục đích, cách làm, kết quả đo. BAT-11 (GCP) và BAT-12 (GDELT, tùy chọn) chưa làm.</p>
+  <p class="sub">Mỗi bước: mục đích, cách làm, kết quả đo. BAT-11 (scale) và BAT-12 (GDELT, tùy chọn) chưa làm.</p>
   <ol class="walk">
     <li><b class="t">BAT-01 · Khảo sát nguồn dữ liệu</b>Tool <code>source_spike</code> đo kích thước, schema, đơn vị timestamp; <code>pump_candidates</code> gửi HEAD tới binance.vision cho từng vụ pump. Phát hiện: file 2020 dùng ms, 2026 dùng µs; địa chỉ AWS bị pad 66 ký tự; <code>value</code> token có giá trị rác tới 1e202; mọi vụ pump trên cặp <code>SYM/BTC</code> nên phải quy USD.<div class="who">Kết quả: 314/318 vụ pump có dữ liệu; 127 địa chỉ EVM trong OFAC.</div></li>
     <li><b class="t">BAT-02 · Spark + Iceberg local và trên cụm</b><code>spark_session</code> dựng toàn bộ config từ <code>config/*.yaml</code>; credentials từ secret. Job <code>apply_ddl</code> tạo bảng <code>IF NOT EXISTS</code>, <code>--smoke</code> ghi/đọc/xóa bảng tạm. Bộ version jar được khóa bằng test (image và code phải trùng).<div class="who">Spark 3.5.3 · Iceberg 1.6.1 · hadoop-aws 3.3.4 · aws-java-sdk-bundle 1.12.262 · postgresql 42.7.3</div></li>
@@ -505,9 +502,9 @@ Export: Redis wallet_risk:&lt;địa chỉ&gt; khi risk ≥ 0.1 (TTL 3 ngày) ·
   <ol class="walk">
     <li><b class="t">Write</b>Tạo nhánh Iceberg <code>audit_&lt;hash ngày + symbol&gt;</code> từ <code>main</code> (<code>RETAIN 7 DAYS</code>), MERGE vào nhánh. Người đọc bảng chưa thấy gì.</li>
     <li><b class="t">Audit</b>Kiểm trên chính dữ liệu đã ghi, chỉ những ngày vừa nạp: trùng <code>event_id</code>; <code>price</code>/<code>qty</code> null, ≤ 0, NaN, vô cực; nhánh ít dòng hơn <code>main</code>; tỷ lệ bị loại &gt; 1 %; tỷ lệ thiếu USD &gt; 5 %.</li>
-    <li><b class="t">Publish</b>Đạt: <code>CALL system.fast_forward</code> đưa <code>main</code> tới nhánh (chỉ đổi con trỏ), xóa nhánh, cập nhật Dataset. Không đạt: <code>SystemExit</code>, <code>gold_features</code> không chạy, nhánh giữ 7 ngày để xem bằng <code>cg.silver.trades.branch_audit_&lt;hash&gt;</code>.</li>
+    <li><b class="t">Publish</b>Đạt: MERGE chính các dòng vừa kiểm vào <code>main</code> (theo <code>event_id</code>), xóa nhánh, cập nhật Dataset. Không đạt: <code>SystemExit</code>, <code>gold_features</code> không chạy, nhánh giữ 7 ngày để xem bằng <code>cg.silver.trades.branch_audit_&lt;hash&gt;</code>.</li>
   </ol>
-  <div class="callout">Hai bên cùng ghi: nếu streaming commit vào <code>main</code> lúc batch đang kiểm, Iceberg từ chối fast-forward ("main is not an ancestor"). Airflow retry và bắt đầu lại từ <code>main</code> mới, nên không bên nào đè mất dữ liệu của bên kia.</div>
+  <div class="callout">Hai bên cùng ghi: streaming commit vào <code>main</code> mỗi phút nên <code>fast_forward</code> sẽ luôn bị từ chối ("main is not an ancestor"). Vì vậy bước công bố là MERGE vào <code>main</code>: chạy được song song với stream và không bên nào đè dữ liệu của bên kia.</div>
 </section>
 
 <!-- 10 -->
@@ -570,7 +567,7 @@ Export: Redis wallet_risk:&lt;địa chỉ&gt; khi risk ≥ 0.1 (TTL 3 ngày) ·
     <tr><td><b>Pure logic, thin engine</b></td><td>Parse, feature, taint, risk, DQ, audit là hàm Python thuần; Spark/Airflow chỉ nối I/O</td><td>Test nhanh; bản Spark so được với bản tham chiếu</td></tr>
     <tr><td><b>Idempotent</b></td><td>Bronze theo sha256; Silver MERGE theo khóa; Gold ghi đè đúng partition</td><td>Retry, backfill, replay không sinh trùng</td></tr>
     <tr><td><b>Incremental</b></td><td>Chỉ tải file chưa có; chỉ điền USD còn thiếu; streaming chỉ tính lại cửa sổ bị chạm</td><td>Tiết kiệm băng thông và thời gian</td></tr>
-    <tr><td><b>Config, không hằng số</b></td><td>Ngưỡng, decay, TTL, budget, RAM đọc từ <code>config/*.yaml</code> qua <code>load_config()</code></td><td>Local → GCP không sửa code</td></tr>
+    <tr><td><b>Config, không hằng số</b></td><td>Ngưỡng, decay, TTL, budget, RAM đọc từ <code>config/*.yaml</code> qua <code>load_config()</code></td><td>Laptop → máy demo <code>ha</code> không sửa code</td></tr>
     <tr><td><b>Contract là luật</b></td><td>JSON Schema + DDL; test validate đầu ra</td><td>Năm người làm song song không phá nhau</td></tr>
     <tr><td><b>Thời gian = µs UTC</b></td><td>Mọi <code>*_ts_us</code> là epoch micro giây</td><td>Không lỗi múi giờ; xử lý cả file ms lẫn µs</td></tr>
     <tr><td><b>Data budget</b></td><td>Giới hạn symbol, số ngày, số ngày ETH</td><td>Không lỡ tải hàng trăm GB trên máy local</td></tr>
@@ -613,7 +610,7 @@ Export: Redis wallet_risk:&lt;địa chỉ&gt; khi risk ≥ 0.1 (TTL 3 ngày) ·
     <tr><td>Trọn ngày 2026-12-07, BTC-USDT + ETH-USDT (zip 45,2 + 20,7 MB)</td><td>7.589.910 trade (BTC 5.505.288, ETH 2.084.622) qua cổng audit trong 183 s; 0 loại, 0 trùng, 0 thiếu USD; chạy lại 0 dòng mới; Gold 5.760 cửa sổ; DQ 0 gap</td></tr>
     <tr><td>Luồng live Binance → collector R2 → <code>live_bridge</code> → stream</td><td>≈ 4.300 trade/phút; micro-batch 7–8 s; 26.096 trade trong 6 phút đầu = 26.096 <code>event_id</code>; 0 quarantine, 0 DLQ, 0 mã bị hụt; sàn → Silver/Gold ≤ ~70 s</td></tr>
   </table></div>
-  <div class="callout good"><b>Kiểm thử:</b> 175 test pass, <code>ruff</code> sạch. Test streaming và audit chạy micro-batch trên catalog Iceberg trong bộ nhớ (chạy lại batch, giao dịch trễ, so stream với batch, fast-forward bị từ chối, gộp 6 file thành 1); không có jar Iceberg (như CI) thì tự bỏ qua. Commit trên <code>origin/thai</code>: <code>82fb16c</code>, <code>f3a2561</code>, <code>b696d84</code>.</div>
+  <div class="callout good"><b>Kiểm thử:</b> 175 test pass, <code>ruff</code> sạch. Test streaming và audit chạy micro-batch trên catalog Iceberg trong bộ nhớ (chạy lại batch, giao dịch trễ, so stream với batch, công bố khi stream vừa commit, gộp 6 file thành 1); không có jar Iceberg (như CI) thì tự bỏ qua. Commit trên <code>origin/thai</code>: <code>82fb16c</code>, <code>f3a2561</code>, <code>b696d84</code>.</div>
 </section>
 
 <!-- 14 -->
@@ -652,11 +649,11 @@ Export: Redis wallet_risk:&lt;địa chỉ&gt; khi risk ≥ 0.1 (TTL 3 ngày) ·
       </ul></div>
     <div class="card"><h4>Bước tiếp theo</h4>
       <ul class="tight">
-        <li><span class="k k-must">BAT-11</span> GCP: backfill 3–6 tháng, 50+ symbol, đo theo 2/4/6 executor, xử lý skew (ví sàn là node siêu lớn), compaction thật. Chỉ đổi profile <code>cloud</code>.</li>
+        <li><span class="k k-must">BAT-11</span> Scale trên máy demo bố cục <code>ha</code> (ADR-0007, không cloud): backfill dài hơn, nhiều symbol hơn trong giới hạn RAM/đĩa, đo theo số executor, xử lý skew (ví sàn là node siêu lớn), compaction thật.</li>
         <li><span class="k k-opt">BAT-12</span> Tín hiệu tin tức GDELT cho lý do <code>NO_NEWS</code>.</li>
         <li>Risk v1.2: điểm upstream exposure riêng (cần R3/R5 duyệt).</li>
         <li>Thêm ETH native (bảng <code>transactions</code>, 0,8 GB/ngày) và ví sàn Binance qua API proof-of-reserves.</li>
-        <li>ADR-0006 (streaming lakehouse) đang ở trạng thái Proposed, chờ nhóm duyệt.</li>
+        <li>ADR-0008 (streaming lakehouse) đang ở trạng thái Proposed, chờ nhóm duyệt.</li>
       </ul></div>
   </div>
 </section>
@@ -670,7 +667,7 @@ Export: Redis wallet_risk:&lt;địa chỉ&gt; khi risk ≥ 0.1 (TTL 3 ngày) ·
     <div><b>Snapshot</b>: phiên bản của bảng Iceberg sau mỗi commit, dùng cho time travel</div>
     <div><b>Branch (Iceberg)</b>: con trỏ snapshot riêng, ghi vào mà không ảnh hưởng <code>main</code></div>
     <div><b>WAP</b>: Write–Audit–Publish, ghi vào nhánh, kiểm, rồi mới công bố</div>
-    <div><b>fast_forward</b>: đưa <code>main</code> tới snapshot của nhánh, không chép dữ liệu</div>
+    <div><b>Iceberg branch</b>: bản ghi song song của bảng; đọc bằng <code>table.branch_&lt;tên&gt;</code>, không ảnh hưởng <code>main</code></div>
     <div><b>foreachBatch</b>: xử lý mỗi micro-batch như một DataFrame batch bình thường</div>
     <div><b>Watermark</b>: mốc "đã đủ dữ liệu tới thời điểm T" để đóng cửa sổ và xóa state</div>
     <div><b>Checkpoint</b>: offset và state của query, lưu để chạy tiếp sau khi chết</div>
@@ -684,7 +681,7 @@ Export: Redis wallet_risk:&lt;địa chỉ&gt; khi risk ≥ 0.1 (TTL 3 ngày) ·
 
 </main>
 
-<footer class="wrap">CryptoGuard · Kiến trúc phần R4 · Số liệu đo trên cụm kind local từ 2026-11-23 đến 2026-12-04, branch <code>thai</code>. Chi tiết hơn: <code>batch/TECHNOLOGY.md</code>, <code>batch/STREAMING.md</code>, <code>docs/decisions/ADR-0006-streaming-lakehouse.md</code>.</footer>
+<footer class="wrap">CryptoGuard · Kiến trúc phần R4 · Số liệu đo trên cụm kind local từ 2026-11-23 đến 2026-12-04, branch <code>thai</code>. Chi tiết hơn: <code>batch/TECHNOLOGY.md</code>, <code>batch/STREAMING.md</code>, <code>docs/decisions/ADR-0008-streaming-lakehouse.md</code>.</footer>
 
 <button class="theme-btn" id="themeBtn" type="button">◐ Giao diện</button>
 <script>

@@ -70,14 +70,14 @@ Dữ liệu thật (file Parquet) nằm trên **MinIO** qua giao thức S3.
 | **Spark Operator 2.6.0** (Kubeflow) | Chạy mỗi job Spark thành một `SparkApplication` trên Kubernetes | Job là một object K8s khai báo (YAML): có trạng thái, log, tự dọn pod; Airflow chỉ cần tạo object và chờ |
 | **Apache Iceberg 1.6.1** | Định dạng bảng cho Silver/Gold | **ACID** trên object storage; `MERGE INTO` (upsert) để chạy lại không bị trùng; partition ẩn (`days(ts)`) nên câu lọc không cần biết cách chia; snapshot và time-travel; đổi schema an toàn; đọc được bằng Spark, Trino, Flink |
 | **Iceberg JDBC catalog trên PostgreSQL** | Lưu metadata bảng | Không cần Hive Metastore (đỡ một dịch vụ); Postgres đã có sẵn trong cụm; commit metadata là transaction |
-| **MinIO** (S3 API), `hadoop-aws` 3.3.4 (s3a) | Object storage cho Bronze và file dữ liệu Iceberg | Cùng API với AWS S3 và GCS, nên lên cloud chỉ cần đổi endpoint trong config; rẻ, mở rộng theo chiều ngang |
+| **MinIO** (S3 API), `hadoop-aws` 3.3.4 (s3a) | Object storage cho Bronze và file dữ liệu Iceberg | API S3 chuẩn, chạy trên máy nhóm (ADR-0007: không cloud); mở rộng theo chiều ngang |
 | **Apache Airflow 2.10.5** (Helm chart 1.16.0, LocalExecutor) | Lập lịch và điều phối: tải → Bronze → submit Spark → export | DAG viết bằng Python; retry, backfill, tham số theo lần chạy; `airflow dags test` chạy cả DAG mà không cần bật lịch |
 | **Kubernetes (kind)** | Nền chạy mọi thứ (do R1 dựng) | Giống môi trường cloud thật (GKE) ngay trên một máy; namespace tách theo thành phần |
 | **Docker images** `cg-batch` (Spark + jar), `cg-airflow` | Đóng gói code và jar | Jar Iceberg/hadoop/Postgres được "nướng" sẵn vào image nên pod không tải lại mỗi lần chạy; version khóa cứng, có test kiểm |
 | **pandas 2 + PyArrow** (`mapInPandas`, `applyInPandas`) | Gọi hàm Python thuần trên từng lô dữ liệu trong Spark | Dùng lại **chính hàm** feature của detector Flink (R3) nên batch và stream ra cùng một con số; Arrow chuyển dữ liệu JVM ↔ Python nhanh, không qua từng dòng |
 | **Redis 7** (`redis-py`) | Kho key-value cho detector: `baseline:*`, `wallet_risk:*`, `exchange_wallet:*` | Đọc dưới 1 ms cho luồng real-time; TTL tự hết hạn dữ liệu cũ (3 ngày) |
 | **MongoDB 7** (`pymongo`) | Collection `wallet_risk` cho API/dashboard R5 | Document JSON khớp contract `wallet_risk.v1`; truy vấn theo `_id` = địa chỉ ví; dễ thêm field |
-| **boto3** | Liệt kê, upload file Bronze (S3 API) | Client S3 chuẩn, dùng được với MinIO, AWS, GCS |
+| **boto3** | Liệt kê, upload file Bronze (S3 API) | Client S3 chuẩn, dùng được với MinIO |
 | **certifi** | Bộ chứng chỉ CA khi tải HTTPS | Kiểm chứng chỉ đầy đủ kể cả root CA mới (xem §9) |
 | **JSON Schema** (`contracts/schemas`, `cryptoguard_common.contracts.validate`) | Hợp đồng dữ liệu giữa các thành viên | Mỗi producer được test đầu ra theo schema, nên thay đổi phá vỡ consumer bị bắt ngay trong CI |
 | **pytest, ruff** | Kiểm thử và lint | 155 test (có test chạy Spark local thật); code style thống nhất |
@@ -267,7 +267,7 @@ ngang với ví bị Bộ Tài chính Mỹ trừng phạt.
 | **Pure logic, thin engine** | Parse, feature, taint, risk, đếm DQ là hàm Python thuần có unit test; Spark/Airflow chỉ nối I/O | Test nhanh không cần cụm; Spark được so với bản tham chiếu |
 | **Idempotent** | Bronze theo sha256; Silver `MERGE` theo khóa; Gold ghi đè đúng partition | Chạy lại, retry, backfill không sinh trùng |
 | **Incremental** | Chỉ tải file chưa có; chỉ điền giá USD còn thiếu | Tiết kiệm băng thông và thời gian |
-| **Config, không hằng số** | Ngưỡng, decay, TTL, budget, RAM Spark đọc từ `config/*.yaml` qua `load_config()` | Đổi môi trường (local → GCP) không sửa code |
+| **Config, không hằng số** | Ngưỡng, decay, TTL, budget, RAM Spark đọc từ `config/*.yaml` qua `load_config()` | Đổi máy (laptop → máy demo `ha`) không sửa code |
 | **Contract là luật** | JSON Schema + DDL; test validate đầu ra | Năm người làm song song không phá nhau |
 | **Thời gian = µs UTC** | Mọi `*_ts_us` là số nguyên epoch micro giây | Không lỗi múi giờ; xử lý được cả file ms (2020) lẫn µs (2025+) |
 | **Data budget** | Giới hạn symbol, số ngày, số ngày ETH; vượt phải bật cờ | Không lỡ tải hàng trăm GB trên máy local |
@@ -310,6 +310,6 @@ Tài nguyên: 1 driver 1 GB + 1 executor 2 GB, trên Docker Desktop 8 GB.
   seed hoạt động, hoặc thêm ETH native (bảng `transactions`, 0,8 GB/ngày — vượt budget local).
 - **Taint một chiều phủ thấp** (BAT-10: chỉ ~11 % node illicit trên Elliptic): đề xuất thêm điểm upstream exposure.
 - **Ví sàn:** mới có OKX; Binance cần đọc API proof-of-reserves; Coinbase/Kraken chưa có nguồn công khai.
-- **BAT-11 (GCP):** backfill 3–6 tháng, 50+ symbol, đo thời gian theo 2/4/6 executor, xử lý skew (ví sàn là node
-  siêu lớn), compaction Iceberg. Nhờ S3 API + config, phần code không phải đổi, chỉ đổi profile `cloud`.
+- **BAT-11 (scale, máy demo `ha`, ADR-0007 không cloud):** backfill 3–6 tháng, 50+ symbol, đo thời gian theo 2/4/6 executor, xử lý skew (ví sàn là node
+  siêu lớn), compaction Iceberg. Nhờ config, phần code không phải đổi, chỉ tăng số executor và `data_budget`.
 - **BAT-12 (tùy chọn):** tín hiệu tin tức GDELT cho lý do cảnh báo `NO_NEWS`.

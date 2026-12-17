@@ -231,6 +231,15 @@ def snapshot_key(cfg: dict, source: str, day_or_sha: str) -> str:
     return prefix + (name or f"{day_or_sha}/{PUMP_FILE}")
 
 
+def snapshot_day(interval_end_day: str, today: str) -> str | None:
+    """Day to file today's OFAC/darklist download under: today, or None when an old interval is re-run.
+
+    Both URLs only serve the current list, so storing it under an older day would date today's labels in the
+    past and leak them into earlier days.
+    """
+    return today if interval_end_day >= today else None
+
+
 def pump_snapshot_url(sha: str) -> str:
     return f"https://raw.githubusercontent.com/{PUMP_REPO}/{sha}/{PUMP_FILE}"
 

@@ -93,7 +93,7 @@ Counts:
 Pitfalls:
 - The tag is the asset, not the chain: `USDT` holds both TRON (`T…`) and Ethereum (`0x…`) addresses, so select by address format, not by tag.
 - XML element is spelled `publshInformation` (sic).
-- **No listing date per entry.** A label's `valid_from` must be the first archived snapshot that contains the address, and `valid_to` the first snapshot where it is gone. Archive `SDN.XML` daily in Bronze (`bronze/ofac/sdn/<date>.xml`) from now on. Addresses delisted before our first snapshot (e.g. Tornado Cash contracts, delisted in 2025) are absent from today's file: use OpenSanctions (P4) or a manual label if they are needed.
+- **No listing date per entry.** A label's `valid_from` must be the first archived snapshot that contains the address, and `valid_to` the first snapshot where it is gone. Archive `SDN.XML` daily in Bronze (`bronze/ofac/sdn/<date>.xml`) from now on. Addresses delisted before our first snapshot (e.g. Tornado Cash contracts, delisted in 2025) are absent from today's file: use OpenSanctions (P4) or a manual label if they are needed. Our first snapshot is from late 11/2026, so every OFAC `valid_from` is ≥ that date: graph runs on earlier days (e.g. the 2020 pump cases) have no OFAC seed, only darklist/manual labels.
 
 ## 4. Darklist (MyEtherWallet ethereum-lists)
 

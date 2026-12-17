@@ -10,7 +10,8 @@
    (graph.pagerank_iterations rounds), fan-in/out → gold.wallet_risk (as_of_date partition overwritten).
    Formula in batch/README.md ("Wallet risk formula"); the pure reference is cg_batch.graph.risk.
 5. Export: Redis wallet_risk:<address> (risk_score ≥ graph.redis_min_risk, TTL 3 days),
-   exchange_wallet:<address> (no TTL), Mongo wallet_risk (risk_score ≥ graph.mongo_min_risk, _id = address).
+   exchange_wallet:<address> (no TTL), Mongo wallet_risk (risk_score ≥ graph.mongo_min_risk, _id = address;
+   documents of earlier runs that this run did not write are deleted).
 """
 
 import argparse
@@ -64,7 +65,8 @@ def export_redis(redis_client, rows, exchanges: dict[str, str]) -> dict:
     return {"wallet_risk": n, "exchange_wallet": len(exchanges)}
 
 
-def export_mongo(collection, rows) -> int:
+def export_mongo(collection, rows, computed_at_ts_us: int) -> dict:
+    """Upsert this run's wallets, then delete the ones an earlier run wrote and this run no longer rates as risky."""
     from pymongo import ReplaceOne
 
     ops, n = [], 0
@@ -78,7 +80,8 @@ def export_mongo(collection, rows) -> int:
     if ops:
         n += len(ops)
         collection.bulk_write(ops, ordered=False)
-    return n
+    stale = collection.delete_many({"computed_at_ts_us": {"$ne": computed_at_ts_us}})
+    return {"upserted": n, "deleted": stale.deleted_count}
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -118,8 +121,9 @@ def main(argv: list[str] | None = None) -> None:
     )
     exchanges = risk.exchange_wallets()
     ex_df = spark.createDataFrame(sorted(exchanges.items()), "address string, exchange string")
+    computed_at = now_us()
     wallet_risk = spark_graph.wallet_risk(
-        edges, labelled, ex_df, as_of=as_of, graph_cfg=gcfg, computed_at_ts_us=now_us()
+        edges, labelled, ex_df, as_of=as_of, graph_cfg=gcfg, computed_at_ts_us=computed_at
     ).persist()
     wallet_risk.writeTo(f"{catalog}.gold.wallet_risk").overwritePartitions()
 
@@ -147,6 +151,7 @@ def main(argv: list[str] | None = None) -> None:
         exported["mongo"] = export_mongo(
             client[cfg["mongo"]["db"]]["wallet_risk"],
             (r.asDict() for r in mongo_rows.toLocalIterator()),
+            computed_at,
         )
         client.close()
     log_kv(

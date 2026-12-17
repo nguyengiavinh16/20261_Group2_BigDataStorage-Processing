@@ -1,4 +1,4 @@
-# ADR-0006: Spark Structured Streaming writes the live trades into the lakehouse
+# ADR-0008: Spark Structured Streaming writes the live trades into the lakehouse
 
 - Status: Proposed
 - Date: 2026-12-04
