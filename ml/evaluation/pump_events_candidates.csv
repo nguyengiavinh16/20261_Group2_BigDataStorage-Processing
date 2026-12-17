@@ -1,0 +1,319 @@
+event_id,symbol,exchange,quote,start_ts_us,has_trade_data,source,notes
+PPT-BTC:binance:1515002400000000,PPT-BTC,binance,BTC,1515002400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+KMD-BTC:binance:1515081600000000,KMD-BTC,binance,BTC,1515081600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+NAV-BTC:binance:1515348000000000,NAV-BTC,binance,BTC,1515348000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+DGD-BTC:binance:1515528000000000,DGD-BTC,binance,BTC,1515528000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+GVT-BTC:binance:1515873600000000,GVT-BTC,binance,BTC,1515873600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+ICN-BTC:binance:1516035540000000,ICN-BTC,binance,BTC,1516035540000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+BNT-BTC:binance:1516474800000000,BNT-BTC,binance,BTC,1516474800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+XZC-BTC:binance:1516730400000000,XZC-BTC,binance,BTC,1516730400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+BNT-BTC:binance:1517076000000000,BNT-BTC,binance,BTC,1517076000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+MOD-BTC:binance:1518462000000000,MOD-BTC,binance,BTC,1518462000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+DLT-BTC:binance:1520798400000000,DLT-BTC,binance,BTC,1520798400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+DLT-BTC:binance:1521734400000000,DLT-BTC,binance,BTC,1521734400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+DNT-BTC:binance:1521916200000000,DNT-BTC,binance,BTC,1521916200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+MDA-BTC:binance:1521995400000000,MDA-BTC,binance,BTC,1521995400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+SNGLS-BTC:binance:1522087380000000,SNGLS-BTC,binance,BTC,1522087380000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+MTH-BTC:binance:1522432800000000,MTH-BTC,binance,BTC,1522432800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+MDA-BTC:binance:1522515540000000,MDA-BTC,binance,BTC,1522515540000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+ICN-BTC:binance:1522684800000000,ICN-BTC,binance,BTC,1522684800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+EVX-BTC:binance:1522686600000000,EVX-BTC,binance,BTC,1522686600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+CHAT-BTC:binance:1522771200000000,CHAT-BTC,binance,BTC,1522771200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+ICN-BTC:binance:1522868400000000,ICN-BTC,binance,BTC,1522868400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+RLC-BTC:binance:1523286000000000,RLC-BTC,binance,BTC,1523286000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+NAV-BTC:binance:1523293200000000,NAV-BTC,binance,BTC,1523293200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+ARN-BTC:binance:1523377800000000,ARN-BTC,binance,BTC,1523377800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+SNGLS-BTC:binance:1523386800000000,SNGLS-BTC,binance,BTC,1523386800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+TNT-BTC:binance:1523725200000000,TNT-BTC,binance,BTC,1523725200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+OAX-BTC:binance:1523804220000000,OAX-BTC,binance,BTC,1523804220000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+MDA-BTC:binance:1523982600000000,MDA-BTC,binance,BTC,1523982600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+OAX-BTC:binance:1525028400000000,OAX-BTC,binance,BTC,1525028400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+DLT-BTC:binance:1525966200000000,DLT-BTC,binance,BTC,1525966200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+YOYOW-BTC:binance:1526148000000000,YOYOW-BTC,binance,BTC,1526148000000000,False,pump_dataset,checked_on 2026-11-23; baseline days 0/7; merged 2 dataset rows
+MOD-BTC:binance:1526655600000000,MOD-BTC,binance,BTC,1526655600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+DLT-BTC:binance:1528290000000000,DLT-BTC,binance,BTC,1528290000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+CHAT-BTC:binance:1528660800000000,CHAT-BTC,binance,BTC,1528660800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+MDA-BTC:binance:1529074740000000,MDA-BTC,binance,BTC,1529074740000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+BCD-BTC:binance:1529334000000000,BCD-BTC,binance,BTC,1529334000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+EVX-BTC:binance:1529422200000000,EVX-BTC,binance,BTC,1529422200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+AST-BTC:binance:1529591400000000,AST-BTC,binance,BTC,1529591400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+TNT-BTC:binance:1529769540000000,TNT-BTC,binance,BTC,1529769540000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+ICN-BTC:binance:1530118800000000,ICN-BTC,binance,BTC,1530118800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+CLOAK-BTC:binance:1530471600000000,CLOAK-BTC,binance,BTC,1530471600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+NXS-BTC:binance:1530730740000000,NXS-BTC,binance,BTC,1530730740000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+WABI-BTC:binance:1530892800000000,WABI-BTC,binance,BTC,1530892800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+VIBE-BTC:binance:1531587600000000,VIBE-BTC,binance,BTC,1531587600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+PIVX-BTC:binance:1532015940000000,PIVX-BTC,binance,BTC,1532015940000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+QLC-BTC:binance:1532804400000000,QLC-BTC,binance,BTC,1532804400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+SNGLS-BTC:binance:1533308400000000,SNGLS-BTC,binance,BTC,1533308400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+ICN-BTC:binance:1533744000000000,ICN-BTC,binance,BTC,1533744000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+TNB-BTC:binance:1534518000000000,TNB-BTC,binance,BTC,1534518000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+OAX-BTC:binance:1534521600000000,OAX-BTC,binance,BTC,1534521600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+RDN-BTC:binance:1534867200000000,RDN-BTC,binance,BTC,1534867200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+DLT-BTC:binance:1535040000000000,DLT-BTC,binance,BTC,1535040000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+RDN-BTC:binance:1536075000000000,RDN-BTC,binance,BTC,1536075000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+AST-BTC:binance:1536334200000000,AST-BTC,binance,BTC,1536334200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+VIBE-BTC:binance:1536519600000000,VIBE-BTC,binance,BTC,1536519600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+ICN-BTC:binance:1536679800000000,ICN-BTC,binance,BTC,1536679800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+ICN-BTC:binance:1537381320000000,ICN-BTC,binance,BTC,1537381320000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+KMD-BTC:binance:1537474260000000,KMD-BTC,binance,BTC,1537474260000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+NAV-BTC:binance:1537642800000000,NAV-BTC,binance,BTC,1537642800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+OAX-BTC:binance:1537884000000000,OAX-BTC,binance,BTC,1537884000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+HC-BTC:binance:1538056800000000,HC-BTC,binance,BTC,1538056800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+DATA-BTC:binance:1538247600000000,DATA-BTC,binance,BTC,1538247600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+VIA-BTC:binance:1538334000000000,VIA-BTC,binance,BTC,1538334000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+CLOAK-BTC:binance:1538420400000000,CLOAK-BTC,binance,BTC,1538420400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+BRD-BTC:binance:1538679540000000,BRD-BTC,binance,BTC,1538679540000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+EVX-BTC:binance:1538852400000000,EVX-BTC,binance,BTC,1538852400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+BRD-BTC:binance:1539007200000000,BRD-BTC,binance,BTC,1539007200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+QLC-BTC:binance:1539104400000000,QLC-BTC,binance,BTC,1539104400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+OAX-BTC:binance:1539111600000000,OAX-BTC,binance,BTC,1539111600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+EDO-BTC:binance:1539457200000000,EDO-BTC,binance,BTC,1539457200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+REQ-BTC:binance:1539543600000000,REQ-BTC,binance,BTC,1539543600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+POLY-BTC:binance:1539802860000000,POLY-BTC,binance,BTC,1539802860000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+CND-BTC:binance:1540051200000000,CND-BTC,binance,BTC,1540051200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+XZC-BTC:binance:1540065900000000,XZC-BTC,binance,BTC,1540065900000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+GRS-BTC:binance:1540407600000000,GRS-BTC,binance,BTC,1540407600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+RDN-BTC:binance:1540746000000000,RDN-BTC,binance,BTC,1540746000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+WINGS-BTC:binance:1541610060000000,WINGS-BTC,binance,BTC,1541610060000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+EVX-BTC:binance:1541613600000000,EVX-BTC,binance,BTC,1541613600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+BRD-BTC:binance:1542128400000000,BRD-BTC,binance,BTC,1542128400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+EVX-BTC:binance:1542733200000000,EVX-BTC,binance,BTC,1542733200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+RDN-BTC:binance:1543338000000000,RDN-BTC,binance,BTC,1543338000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+OAX-BTC:binance:1544202000000000,OAX-BTC,binance,BTC,1544202000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+STORJ-BTC:binance:1544294700000000,STORJ-BTC,binance,BTC,1544294700000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+EVX-BTC:binance:1544461200000000,EVX-BTC,binance,BTC,1544461200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+WABI-BTC:binance:1544979600000000,WABI-BTC,binance,BTC,1544979600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+BRD-BTC:binance:1545498000000000,BRD-BTC,binance,BTC,1545498000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+NEBL-BTC:binance:1545584340000000,NEBL-BTC,binance,BTC,1545584340000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+SUB-BTC:binance:1545913800000000,SUB-BTC,binance,BTC,1545913800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+HC-BTC:binance:1545930000000000,HC-BTC,binance,BTC,1545930000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+BQX-BTC:binance:1546172940000000,BQX-BTC,binance,BTC,1546172940000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+BRD-BTC:binance:1546189200000000,BRD-BTC,binance,BTC,1546189200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+AMB-BTC:binance:1546353000000000,AMB-BTC,binance,BTC,1546353000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+BNT-BTC:binance:1546808400000000,BNT-BTC,binance,BTC,1546808400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+EVX-BTC:binance:1546963200000000,EVX-BTC,binance,BTC,1546963200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+GXS-BTC:binance:1548007140000000,GXS-BTC,binance,BTC,1548007140000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+HC-BTC:binance:1548439140000000,HC-BTC,binance,BTC,1548439140000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+WINGS-BTC:binance:1548611940000000,WINGS-BTC,binance,BTC,1548611940000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+BQX-BTC:binance:1548770400000000,BQX-BTC,binance,BTC,1548770400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+GRS-BTC:binance:1549130400000000,GRS-BTC,binance,BTC,1549130400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+VIA-BTC:binance:1549206240000000,VIA-BTC,binance,BTC,1549206240000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+GXS-BTC:binance:1549821540000000,GXS-BTC,binance,BTC,1549821540000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+EDO-BTC:binance:1550340000000000,EDO-BTC,binance,BTC,1550340000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+HC-BTC:binance:1550941140000000,HC-BTC,binance,BTC,1550941140000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+BQX-BTC:binance:1551027600000000,BQX-BTC,binance,BTC,1551027600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+SYS-BTC:binance:1551286800000000,SYS-BTC,binance,BTC,1551286800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+AST-BTC:binance:1551535200000000,AST-BTC,binance,BTC,1551535200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 4 dataset rows
+GRS-BTC:binance:1551803400000000,GRS-BTC,binance,BTC,1551803400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+BRD-BTC:binance:1552849140000000,BRD-BTC,binance,BTC,1552849140000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+SNM-BTC:binance:1554384540000000,SNM-BTC,binance,BTC,1554384540000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+NEBL-BTC:binance:1554741000000000,NEBL-BTC,binance,BTC,1554741000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+BLZ-BTC:binance:1555174740000000,BLZ-BTC,binance,BTC,1555174740000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+BRD-BTC:binance:1555268460000000,BRD-BTC,binance,BTC,1555268460000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+ARDR-BTC:binance:1555520400000000,ARDR-BTC,binance,BTC,1555520400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+SNM-BTC:binance:1556031600000000,SNM-BTC,binance,BTC,1556031600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+RDN-BTC:binance:1556125200000000,RDN-BTC,binance,BTC,1556125200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+REQ-BTC:binance:1556550000000000,REQ-BTC,binance,BTC,1556550000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+POA-BTC:binance:1557489600000000,POA-BTC,binance,BTC,1557489600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+RDN-BTC:binance:1557503940000000,RDN-BTC,binance,BTC,1557503940000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+HC-BTC:binance:1557680400000000,HC-BTC,binance,BTC,1557680400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+CDT-BTC:binance:1557759600000000,CDT-BTC,binance,BTC,1557759600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+WPR-BTC:binance:1557932400000000,WPR-BTC,binance,BTC,1557932400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+HC-BTC:binance:1558193400000000,HC-BTC,binance,BTC,1558193400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+NAV-BTC:binance:1558198800000000,NAV-BTC,binance,BTC,1558198800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+CND-BTC:binance:1558445400000000,CND-BTC,binance,BTC,1558445400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+SYS-BTC:binance:1558630800000000,SYS-BTC,binance,BTC,1558630800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+BRD-BTC:binance:1558800000000000,BRD-BTC,binance,BTC,1558800000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+POA-BTC:binance:1558904400000000,POA-BTC,binance,BTC,1558904400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+BLZ-BTC:binance:1558976400000000,BLZ-BTC,binance,BTC,1558976400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+PPT-BTC:binance:1559314740000000,PPT-BTC,binance,BTC,1559314740000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+ARDR-BTC:binance:1559322000000000,ARDR-BTC,binance,BTC,1559322000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+PIVX-BTC:binance:1559491200000000,PIVX-BTC,binance,BTC,1559491200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+SNM-BTC:binance:1559509200000000,SNM-BTC,binance,BTC,1559509200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+STORJ-BTC:binance:1560276000000000,STORJ-BTC,binance,BTC,1560276000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+NEBL-BTC:binance:1560718800000000,NEBL-BTC,binance,BTC,1560718800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+BRD-BTC:binance:1560783540000000,BRD-BTC,binance,BTC,1560783540000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+REN-BTC:binance:1560956400000000,REN-BTC,binance,BTC,1560956400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+NAV-BTC:binance:1561395600000000,NAV-BTC,binance,BTC,1561395600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+BLZ-BTC:binance:1561401000000000,BLZ-BTC,binance,BTC,1561401000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+INS-BTC:binance:1561478400000000,INS-BTC,binance,BTC,1561478400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+DNT-BTC:binance:1561568400000000,DNT-BTC,binance,BTC,1561568400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+SNGLS-BTC:binance:1561741200000000,SNGLS-BTC,binance,BTC,1561741200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+DNT-BTC:binance:1561824060000000,DNT-BTC,binance,BTC,1561824060000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+VIB-BTC:binance:1562086800000000,VIB-BTC,binance,BTC,1562086800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+POWR-BTC:binance:1562187600000000,POWR-BTC,binance,BTC,1562187600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+PIVX-BTC:binance:1562342400000000,PIVX-BTC,binance,BTC,1562342400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+ADX-BTC:binance:1562346000000000,ADX-BTC,binance,BTC,1562346000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+SYS-BTC:binance:1562522340000000,SYS-BTC,binance,BTC,1562522340000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+CND-BTC:binance:1562691600000000,CND-BTC,binance,BTC,1562691600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+SNM-BTC:binance:1562864400000000,SNM-BTC,binance,BTC,1562864400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+NAV-BTC:binance:1563037020000000,NAV-BTC,binance,BTC,1563037020000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+DLT-BTC:binance:1563210000000000,DLT-BTC,binance,BTC,1563210000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+SYS-BTC:binance:1563382800000000,SYS-BTC,binance,BTC,1563382800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+BTS-BTC:binance:1563555600000000,BTS-BTC,binance,BTC,1563555600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+SNT-BTC:binance:1563811200000000,SNT-BTC,binance,BTC,1563811200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+LRC-BTC:binance:1564084800000000,LRC-BTC,binance,BTC,1564084800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+ADX-BTC:binance:1564163940000000,ADX-BTC,binance,BTC,1564163940000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+BLZ-BTC:binance:1564333200000000,BLZ-BTC,binance,BTC,1564333200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+RDN-BTC:binance:1564412400000000,RDN-BTC,binance,BTC,1564412400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+NAV-BTC:binance:1564689600000000,NAV-BTC,binance,BTC,1564689600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 4 dataset rows
+WABI-BTC:binance:1564768800000000,WABI-BTC,binance,BTC,1564768800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+SNM-BTC:binance:1564941600000000,SNM-BTC,binance,BTC,1564941600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+POA-BTC:binance:1565107200000000,POA-BTC,binance,BTC,1565107200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+SNM-BTC:binance:1565197140000000,SNM-BTC,binance,BTC,1565197140000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+YOYOW-BTC:binance:1565280000000000,YOYOW-BTC,binance,BTC,1565280000000000,False,pump_dataset,checked_on 2026-11-23; baseline days 0/7
+CDT-BTC:binance:1565362740000000,CDT-BTC,binance,BTC,1565362740000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+RCN-BTC:binance:1565452800000000,RCN-BTC,binance,BTC,1565452800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+STORJ-BTC:binance:1565467200000000,STORJ-BTC,binance,BTC,1565467200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+CVC-BTC:binance:1565726400000000,CVC-BTC,binance,BTC,1565726400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 4 dataset rows
+DATA-BTC:binance:1565899200000000,DATA-BTC,binance,BTC,1565899200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+VIA-BTC:binance:1565971200000000,VIA-BTC,binance,BTC,1565971200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+SNT-BTC:binance:1565974740000000,SNT-BTC,binance,BTC,1565974740000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+ONG-BTC:binance:1566230400000000,ONG-BTC,binance,BTC,1566230400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+VIB-BTC:binance:1566410340000000,VIB-BTC,binance,BTC,1566410340000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 4 dataset rows
+SNT-BTC:binance:1566504000000000,SNT-BTC,binance,BTC,1566504000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+QSP-BTC:binance:1567101600000000,QSP-BTC,binance,BTC,1567101600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 4 dataset rows
+LRC-BTC:binance:1567440000000000,LRC-BTC,binance,BTC,1567440000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+QLC-BTC:binance:1567612800000000,QLC-BTC,binance,BTC,1567612800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+EDO-BTC:binance:1567792800000000,EDO-BTC,binance,BTC,1567792800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+DATA-BTC:binance:1567965600000000,DATA-BTC,binance,BTC,1567965600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 4 dataset rows
+BNT-BTC:binance:1568059200000000,BNT-BTC,binance,BTC,1568059200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+BLZ-BTC:binance:1568736000000000,BLZ-BTC,binance,BTC,1568736000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+EDO-BTC:binance:1569427200000000,EDO-BTC,binance,BTC,1569427200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+BLZ-BTC:binance:1569513540000000,BLZ-BTC,binance,BTC,1569513540000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+NXS-BTC:binance:1570039200000000,NXS-BTC,binance,BTC,1570039200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 4 dataset rows
+BRD-BTC:binance:1570114740000000,BRD-BTC,binance,BTC,1570114740000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+OST-BTC:binance:1571767200000000,OST-BTC,binance,BTC,1571767200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+ONG-BTC:binance:1572372000000000,ONG-BTC,binance,BTC,1572372000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+NEBL-BTC:binance:1572969600000000,NEBL-BTC,binance,BTC,1572969600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+BCD-BTC:binance:1573491600000000,BCD-BTC,binance,BTC,1573491600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+EDO-BTC:binance:1574359200000000,EDO-BTC,binance,BTC,1574359200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+EDO-BTC:binance:1575838860000000,EDO-BTC,binance,BTC,1575838860000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+EDO-BTC:binance:1576512000000000,EDO-BTC,binance,BTC,1576512000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+NAV-BTC:binance:1576774800000000,NAV-BTC,binance,BTC,1576774800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+DLT-BTC:binance:1578168000000000,DLT-BTC,binance,BTC,1578168000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+EDO-BTC:binance:1578503100000000,EDO-BTC,binance,BTC,1578503100000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+ONG-BTC:binance:1578589200000000,ONG-BTC,binance,BTC,1578589200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+GNT-BTC:binance:1578679200000000,GNT-BTC,binance,BTC,1578679200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+VIB-BTC:binance:1578859200000000,VIB-BTC,binance,BTC,1578859200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+OAX-BTC:binance:1579028400000000,OAX-BTC,binance,BTC,1579028400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+NAV-BTC:binance:1579201200000000,NAV-BTC,binance,BTC,1579201200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+BRD-BTC:binance:1579536000000000,BRD-BTC,binance,BTC,1579536000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+NXS-BTC:binance:1579546800000000,NXS-BTC,binance,BTC,1579546800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+NULS-BTC:binance:1580403600000000,NULS-BTC,binance,BTC,1580403600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+RDN-BTC:binance:1580562000000000,RDN-BTC,binance,BTC,1580562000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+WPR-BTC:binance:1581364800000000,WPR-BTC,binance,BTC,1581364800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+NAV-BTC:binance:1582214400000000,NAV-BTC,binance,BTC,1582214400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+SYS-BTC:binance:1582740000000000,SYS-BTC,binance,BTC,1582740000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+DNT-BTC:binance:1582819200000000,DNT-BTC,binance,BTC,1582819200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+NXS-BTC:binance:1583251140000000,NXS-BTC,binance,BTC,1583251140000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+DNT-BTC:binance:1583348400000000,DNT-BTC,binance,BTC,1583348400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+SNGLS-BTC:binance:1583693940000000,SNGLS-BTC,binance,BTC,1583693940000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+QLC-BTC:binance:1584028800000000,QLC-BTC,binance,BTC,1584028800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+POA-BTC:binance:1584039600000000,POA-BTC,binance,BTC,1584039600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+RDN-BTC:binance:1584115200000000,RDN-BTC,binance,BTC,1584115200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+TCT-BTC:binance:1584115200000000,TCT-BTC,binance,BTC,1584115200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+NEBL-BTC:binance:1584302400000000,NEBL-BTC,binance,BTC,1584302400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+BNT-BTC:binance:1584460500000000,BNT-BTC,binance,BTC,1584460500000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+LUN-BTC:binance:1584558000000000,LUN-BTC,binance,BTC,1584558000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+TNB-BTC:binance:1584806400000000,TNB-BTC,binance,BTC,1584806400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+EVX-BTC:binance:1584808740000000,EVX-BTC,binance,BTC,1584808740000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+TCT-BTC:binance:1584979200000000,TCT-BTC,binance,BTC,1584979200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+OAX-BTC:binance:1585065480000000,OAX-BTC,binance,BTC,1585065480000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+BRD-BTC:binance:1585065600000000,BRD-BTC,binance,BTC,1585065600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+NXS-BTC:binance:1585151820000000,NXS-BTC,binance,BTC,1585151820000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+EDO-BTC:binance:1585238340000000,EDO-BTC,binance,BTC,1585238340000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 4 dataset rows
+RLC-BTC:binance:1585324620000000,RLC-BTC,binance,BTC,1585324620000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+FUEL-BTC:binance:1585342800000000,FUEL-BTC,binance,BTC,1585342800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+DLT-BTC:binance:1585396800000000,DLT-BTC,binance,BTC,1585396800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+SNGLS-BTC:binance:1585742280000000,SNGLS-BTC,binance,BTC,1585742280000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+GRS-BTC:binance:1585843140000000,GRS-BTC,binance,BTC,1585843140000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 4 dataset rows
+GVT-BTC:binance:1586015940000000,GVT-BTC,binance,BTC,1586015940000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+ARN-BTC:binance:1586282400000000,ARN-BTC,binance,BTC,1586282400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+ELF-BTC:binance:1586534280000000,ELF-BTC,binance,BTC,1586534280000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+GNT-BTC:binance:1586534400000000,GNT-BTC,binance,BTC,1586534400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+VITE-BTC:binance:1586779080000000,VITE-BTC,binance,BTC,1586779080000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+MITH-BTC:binance:1586880000000000,MITH-BTC,binance,BTC,1586880000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+GVT-BTC:binance:1586966160000000,GVT-BTC,binance,BTC,1586966160000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 4 dataset rows
+RLC-BTC:binance:1587398400000000,RLC-BTC,binance,BTC,1587398400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+BNT-BTC:binance:1587743940000000,BNT-BTC,binance,BTC,1587743940000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+MDA-BTC:binance:1588618860000000,MDA-BTC,binance,BTC,1588618860000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+CVC-BTC:binance:1588694400000000,CVC-BTC,binance,BTC,1588694400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+AST-BTC:binance:1589040000000000,AST-BTC,binance,BTC,1589040000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+YOYOW-BTC:binance:1589472000000000,YOYOW-BTC,binance,BTC,1589472000000000,False,pump_dataset,checked_on 2026-11-23; baseline days 0/7
+GTO-BTC:binance:1590076740000000,GTO-BTC,binance,BTC,1590076740000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows; in silver.trades
+ONG-BTC:binance:1590508800000000,ONG-BTC,binance,BTC,1590508800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+VIA-BTC:binance:1590767940000000,VIA-BTC,binance,BTC,1590767940000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 4 dataset rows
+NAS-BTC:binance:1590854400000000,NAS-BTC,binance,BTC,1590854400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+CTXC-BTC:binance:1591200000000000,CTXC-BTC,binance,BTC,1591200000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 5 dataset rows
+PPT-BTC:binance:1591632300000000,PPT-BTC,binance,BTC,1591632300000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 4 dataset rows
+VIA-BTC:binance:1591804740000000,VIA-BTC,binance,BTC,1591804740000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+QSP-BTC:binance:1592064000000000,QSP-BTC,binance,BTC,1592064000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+NEBL-BTC:binance:1592150400000000,NEBL-BTC,binance,BTC,1592150400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+GXS-BTC:binance:1592236800000000,GXS-BTC,binance,BTC,1592236800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 4 dataset rows
+EVX-BTC:binance:1593014400000000,EVX-BTC,binance,BTC,1593014400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+OAX-BTC:binance:1593360000000000,OAX-BTC,binance,BTC,1593360000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+GVT-BTC:binance:1593878400000000,GVT-BTC,binance,BTC,1593878400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+ADX-BTC:binance:1594137600000000,ADX-BTC,binance,BTC,1594137600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+CTXC-BTC:binance:1594400400000000,CTXC-BTC,binance,BTC,1594400400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+SYS-BTC:binance:1594922400000000,SYS-BTC,binance,BTC,1594922400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+NXS-BTC:binance:1595347200000000,NXS-BTC,binance,BTC,1595347200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+ELF-BTC:binance:1595610000000000,ELF-BTC,binance,BTC,1595610000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+VIB-BTC:binance:1596132000000000,VIB-BTC,binance,BTC,1596132000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+NXS-BTC:binance:1596384000000000,NXS-BTC,binance,BTC,1596384000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+PPT-BTC:binance:1596564000000000,PPT-BTC,binance,BTC,1596564000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+RDN-BTC:binance:1598378400000000,RDN-BTC,binance,BTC,1598378400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+SNM-BTC:binance:1599235200000000,SNM-BTC,binance,BTC,1599235200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+QLC-BTC:binance:1599408000000000,QLC-BTC,binance,BTC,1599408000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+STPT-BTC:binance:1599580800000000,STPT-BTC,binance,BTC,1599580800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+QSP-BTC:binance:1599760800000000,QSP-BTC,binance,BTC,1599760800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+CDT-BTC:binance:1600272000000000,CDT-BTC,binance,BTC,1600272000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+GVT-BTC:binance:1600365540000000,GVT-BTC,binance,BTC,1600365540000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 4 dataset rows
+GVT-BTC:binance:1601485200000000,GVT-BTC,binance,BTC,1601485200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+GVT-BTC:binance:1602698400000000,GVT-BTC,binance,BTC,1602698400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+RDN-BTC:binance:1602950400000000,RDN-BTC,binance,BTC,1602950400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 4 dataset rows
+OAX-BTC:binance:1603044000000000,OAX-BTC,binance,BTC,1603044000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 4 dataset rows
+PPT-BTC:binance:1603303200000000,PPT-BTC,binance,BTC,1603303200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+DUSK-BTC:binance:1604073600000000,DUSK-BTC,binance,BTC,1604073600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+YOYOW-BTC:binance:1604253600000000,YOYOW-BTC,binance,BTC,1604253600000000,False,pump_dataset,checked_on 2026-11-23; baseline days 0/7; merged 3 dataset rows
+ARDR-BTC:binance:1604332800000000,ARDR-BTC,binance,BTC,1604332800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+GTO-BTC:binance:1604419200000000,GTO-BTC,binance,BTC,1604419200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; in silver.trades
+APPC-BTC:binance:1604509200000000,APPC-BTC,binance,BTC,1604509200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 5 dataset rows
+OAX-BTC:binance:1604592000000000,OAX-BTC,binance,BTC,1604592000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+NXS-BTC:binance:1604692800000000,NXS-BTC,binance,BTC,1604692800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 3 dataset rows
+DLT-BTC:binance:1604847600000000,DLT-BTC,binance,BTC,1604847600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+BRD-BTC:binance:1604937600000000,BRD-BTC,binance,BTC,1604937600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+BCPT-BTC:binance:1605376800000000,BCPT-BTC,binance,BTC,1605376800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+APPC-BTC:binance:1605722400000000,APPC-BTC,binance,BTC,1605722400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+APPC-BTC:binance:1606500000000000,APPC-BTC,binance,BTC,1606500000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+MDA-BTC:binance:1606510800000000,MDA-BTC,binance,BTC,1606510800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+NEBL-BTC:binance:1606932000000000,NEBL-BTC,binance,BTC,1606932000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+NXS-BTC:binance:1607018400000000,NXS-BTC,binance,BTC,1607018400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+PNT-BTC:binance:1607122860000000,PNT-BTC,binance,BTC,1607122860000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows; announced near midnight: replay next day too
+BRD-BTC:binance:1607277600000000,BRD-BTC,binance,BTC,1607277600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+APPC-BTC:binance:1607356800000000,APPC-BTC,binance,BTC,1607356800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+PIVX-BTC:binance:1607709420000000,PIVX-BTC,binance,BTC,1607709420000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+NEBL-BTC:binance:1608055200000000,NEBL-BTC,binance,BTC,1608055200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+VIB-BTC:binance:1608487200000000,VIB-BTC,binance,BTC,1608487200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+NAV-BTC:binance:1608490800000000,NAV-BTC,binance,BTC,1608490800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+NAS-BTC:binance:1608746400000000,NAS-BTC,binance,BTC,1608746400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+EVX-BTC:binance:1609005600000000,EVX-BTC,binance,BTC,1609005600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+DLT-BTC:binance:1609016400000000,DLT-BTC,binance,BTC,1609016400000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+NXS-BTC:binance:1609092000000000,NXS-BTC,binance,BTC,1609092000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+EVX-BTC:binance:1609264800000000,EVX-BTC,binance,BTC,1609264800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+IDEX-BTC:binance:1609434000000000,IDEX-BTC,binance,BTC,1609434000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 4 dataset rows
+NEBL-BTC:binance:1609621200000000,NEBL-BTC,binance,BTC,1609621200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+MDA-BTC:binance:1609693200000000,MDA-BTC,binance,BTC,1609693200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+QLC-BTC:binance:1609948800000000,QLC-BTC,binance,BTC,1609948800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+CTXC-BTC:binance:1610035140000000,CTXC-BTC,binance,BTC,1610035140000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+VIB-BTC:binance:1610125200000000,VIB-BTC,binance,BTC,1610125200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+SNM-BTC:binance:1610139600000000,SNM-BTC,binance,BTC,1610139600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+BCPT-BTC:binance:1610197200000000,BCPT-BTC,binance,BTC,1610197200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+EVX-BTC:binance:1610226000000000,EVX-BTC,binance,BTC,1610226000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+RCN-BTC:binance:1610298000000000,RCN-BTC,binance,BTC,1610298000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+ONG-BTC:binance:1610380800000000,ONG-BTC,binance,BTC,1610380800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+SNGLS-BTC:binance:1610398800000000,SNGLS-BTC,binance,BTC,1610398800000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+APPC-BTC:binance:1610571600000000,APPC-BTC,binance,BTC,1610571600000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7
+NXS-BTC:binance:1610730000000000,NXS-BTC,binance,BTC,1610730000000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7; merged 2 dataset rows
+STEEM-BTC:binance:1610989200000000,STEEM-BTC,binance,BTC,1610989200000000,True,pump_dataset,checked_on 2026-11-23; baseline days 7/7

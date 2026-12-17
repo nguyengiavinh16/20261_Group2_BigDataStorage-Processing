@@ -2,7 +2,7 @@
 
 Hệ thống Big Data **phát hiện thao túng thị trường crypto** (pump-and-dump, wash trading, spoofing) trên nhiều sàn và **phát hiện rửa tiền on-chain** trên Ethereum (truy dòng tiền từ ví bị trừng phạt hoặc lừa đảo).
 
-Toàn bộ hệ thống chạy trên **Kubernetes**: trước mắt chạy trên **laptop bằng kind**, đến giai đoạn P4 mới chuyển lên **GCP VM** để tiết kiệm chi phí.
+Toàn bộ hệ thống chạy trên **Kubernetes (kind) trong WSL2** ngay trên máy cá nhân của các thành viên, **không dùng cloud** (ADR-0007). Máy demo dùng layout `ha` (3 worker, Kafka 3 broker).
 
 > **Người mới: đọc theo thứ tự này**
 > 1. File README này (10 phút)
@@ -26,7 +26,7 @@ Trạng thái hiện tại:
 |---|---|---|---|
 | `contracts/` | 8 JSON Schema, danh sách 14 Kafka topic, sample đúng và sai, bảng tham chiếu (symbol, token, ví sàn). **Mọi giao tiếp giữa các phần đều đi qua đây** | ✅ v1 | Chung |
 | `libs/common/` | Thư viện `cryptoguard_common`: config, thời gian (µs), validate contract, đọc bảng tham chiếu, **định nghĩa feature dùng chung cho real-time và batch** | ✅ | Chung |
-| `config/` | `base.yaml` + `local.yaml` / `cloud.yaml` (chọn bằng `CG_PROFILE`) | ✅ | Chung |
+| `config/` | `base.yaml` + `local.yaml` (`cloud.yaml` không còn dùng, xóa trong PR chung) | ✅ | Chung |
 | `infra/` | kind, Kafka (Strimzi), MinIO, Postgres, MongoDB, Redis, Helm values, `up-local.sh` theo profile, script sinh topic, build image | 🟡 chưa chạy thật | R1 |
 | `ingest/` | Collector Binance + OKX (có test), khung Coinbase/Kraken/ETH, replay, archiver | 🟡 | R2 |
 | `streaming/normalizer/` | Adapter từng sàn, chuẩn hóa + DLQ (có test); Flink job dạng khung | 🟡 | R2 |
@@ -34,7 +34,7 @@ Trạng thái hiện tại:
 | `batch/` | DDL Iceberg (Silver/Gold), cấu hình Spark, DAG mẫu, thuật toán taint tham chiếu (có test) | 🟡 | R4 |
 | `ml/` | Metric đánh giá: recall, precision, độ trễ (có test); khung training | 🟡 | R5 |
 | `serving/` | Index MongoDB, khung API FastAPI, khung sink, ghi chú dashboard | 🟡 | R5 |
-| `docs/` | Kiến trúc, contract, lộ trình, cài đặt local, kế hoạch cloud, 5 ADR | ✅ | Chung |
+| `docs/` | Kiến trúc, contract, lộ trình, cài đặt WSL2, 7 ADR | ✅ | Chung |
 | `team/` | 6 file context: 1 file chung + 5 file theo vai trò, dùng cho cả người và AI agent | ✅ | Chung |
 | `data/` | Dữ liệu tạm trên máy. **Không commit** (git-ignored) | n/a | n/a |
 
@@ -54,7 +54,7 @@ Trạng thái hiện tại:
                                                │                                │
                                                │   serving/sink (R5) ─▶ MongoDB ─▶ API ─▶ dashboard
  binance.vision, AWS blockchain, OFAC,         │
- darklist, pump dataset, (GDELT) ──────────────┴─▶ batch/airflow (R4) ─▶ Bronze (MinIO/GCS)
+ darklist, pump dataset, (GDELT) ──────────────┴─▶ batch/airflow (R4) ─▶ Bronze (MinIO)
                                                    Spark (R4) ─▶ Silver ─▶ Gold (Iceberg)
                                                    graph ─▶ wallet_risk ─▶ Redis + MongoDB
                                                    ml/ (R5): train, đánh giá trên các vụ pump thật ─▶ MLflow
@@ -89,8 +89,8 @@ Mỗi file vai trò có các mục:
 | P1 | kind | Dựng nền tảng, có dữ liệu thật đầu tiên | `make up` chạy được; dữ liệu Binance + OKX vào Kafka |
 | P2 | kind | **MVP end-to-end** | Replay một vụ pump thật thì cảnh báo hiện lên dashboard |
 | P3 | kind | On-chain và graph | API trả về đường đi từ một ví tới ví OFAC/darklist |
-| P4 | **GCP** | Lên cloud, tăng quy mô, tính năng nâng cao, đánh giá | 3–6 tháng dữ liệu; có báo cáo đánh giá; demo chịu lỗi |
-| P5 | GCP | Hoàn thiện | Báo cáo, slide, video demo dự phòng |
+| P4 | máy demo (`LAYOUT=ha`) | Tăng quy mô trong giới hạn máy, tính năng nâng cao, đánh giá | dữ liệu lớn nhất máy chịu được; có báo cáo đánh giá; demo chịu lỗi |
+| P5 | máy demo | Hoàn thiện | Báo cáo, slide, video demo dự phòng |
 
 Chi tiết ở [docs/roadmap.md](docs/roadmap.md).
 
@@ -130,7 +130,7 @@ Endpoint local:
 ## 6. Quy tắc quan trọng nhất
 
 1. **Contract là luật.** Các phần chỉ giao tiếp qua `contracts/` và `batch/ddl/`. Muốn đổi contract thì làm PR và người dùng contract đó phải duyệt. Thay đổi phá tương thích cần có ADR.
-2. **Local trước, cloud sau.** Không tạo tài nguyên cloud trước P4. Không hard-code host; mọi thứ đi qua `config/*.yaml`. Tuân thủ `data_budget` khi tải dữ liệu về máy.
+2. **Chỉ chạy trên máy cá nhân (WSL2 + kind), không dùng cloud.** Không hard-code host; mọi thứ đi qua `config/*.yaml`. Tuân thủ `data_budget` khi tải dữ liệu về máy.
 3. **Logic thuần, engine mỏng.** Logic nghiệp vụ viết bằng hàm Python có test. Flink, Spark và Airflow chỉ lo nối đầu vào, đầu ra.
 4. **Thời gian luôn là số nguyên micro giây UTC**, tên field kết thúc bằng `_ts_us`.
 5. **Live và replay không bao giờ trộn lẫn**: dùng topic `replay.*` và collection hoặc deployment riêng.
@@ -179,13 +179,13 @@ Ngưỡng của rule và chỉ tiêu (ví dụ recall ≥ 60%) chỉ là **mục
 | R4 | BAT-01: thử tải binance.vision, AWS ETH, OFAC; viết `docs/source-notes.md` |
 | R5 | MLS-02: thiết kế API và wireframe dashboard |
 
-**Câu hỏi cần hỏi giảng viên:** HDFS có bắt buộc không? Trường có hỗ trợ credit cloud không? Demo bằng replay có được tính là streaming không?
+**Câu hỏi cần hỏi giảng viên:** HDFS có bắt buộc không? Demo bằng replay có được tính là streaming không?
 
 ## 10. Tài liệu khác
 
 - [docs/data-contracts.md](docs/data-contracts.md): quy ước contract, reason code của alert, khóa Redis, collection Mongo
 - [docs/local-setup.md](docs/local-setup.md): cài đặt và xử lý lỗi thường gặp
-- [docs/cloud-migration.md](docs/cloud-migration.md): kế hoạch chuyển lên GCP và cách tiết kiệm chi phí
+- [docs/decisions/ADR-0007-local-only-wsl2.md](docs/decisions/ADR-0007-local-only-wsl2.md): vì sao chạy hoàn toàn trên WSL2, layout `single` và `ha`
 - [docs/decisions/](docs/decisions/): các quyết định kiến trúc (ADR)
 - README riêng trong từng thư mục `infra/`, `ingest/`, `streaming/`, `batch/`, `ml/`, `serving/`
 # Fraud Detection PaySim batch ETL

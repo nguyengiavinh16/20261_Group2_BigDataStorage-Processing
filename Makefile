@@ -1,13 +1,13 @@
-# CryptoGuard developer entry points. Run from WSL2/Linux/macOS shell.
+# CryptoGuard developer entry points. Run from the WSL2 Ubuntu shell (ADR-0007: no cloud).
 SHELL := /bin/bash
 PY ?= python3.11
 VENV ?= .venv
 ACT := source $(VENV)/bin/activate
 CLUSTER ?= cryptoguard
 
-.PHONY: help dev-install lint fmt test contracts gen-topics check-generated \
-        up up-stream up-batch up-serving up-monitoring status down \
-        image-% seed-samples
+.PHONY: help dev-install lint fmt test contracts gen-topics check-generated validate \
+        doctor secrets up up-stream up-batch up-serving up-mlflow up-monitoring up-trino up-all \
+        smoke dashboards chaos-% status down backup restore image-% seed-samples protect-main
 
 help:
 	@grep -E '^[a-zA-Z_%-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-18s %s\n",$$1,$$2}'
@@ -29,15 +29,29 @@ test: contracts ## Unit tests for all components (no cluster needed)
 contracts: ## Validate contracts/samples against contracts/schemas
 	$(ACT) && pytest -q contracts/tests
 
-gen-topics: ## Generate Strimzi KafkaTopic CRs from contracts/kafka-topics.yaml
-	$(ACT) && python infra/scripts/gen_topics.py --profile local --out infra/k8s/generated/topics.local.yaml
-	$(ACT) && python infra/scripts/gen_topics.py --profile cloud --out infra/k8s/generated/topics.cloud.yaml
+gen-topics: ## Generate Strimzi KafkaTopic CRs from contracts/kafka-topics.yaml (single + ha layouts)
+	$(ACT) && python infra/scripts/gen_topics.py --layout single --out infra/k8s/generated/topics.local.yaml
+	$(ACT) && python infra/scripts/gen_topics.py --layout ha --out infra/k8s/generated/topics.ha.yaml
 
 check-generated: gen-topics ## Fail if generated files are stale (used by CI)
-	git diff --exit-code infra/k8s/generated/
+	$(ACT) && python infra/grafana/build_dashboards.py
+	git diff --exit-code infra/k8s/generated/ infra/grafana/dashboards/
 
-# ---------- Local cluster (kind) ----------
-up: ## kind cluster + core (namespaces, Kafka, MinIO, Postgres)
+validate: ## Static checks of all K8s manifests (labels, images, resources, CRD schemas of pinned operators)
+	$(ACT) && python infra/scripts/validate_manifests.py
+
+# ---------- Local cluster (kind inside WSL2, no cloud: ADR-0007) ----------
+# LAYOUT=single (default, every laptop) | LAYOUT=ha (1 control plane + 3 workers, Kafka 3 brokers, demo machine)
+LAYOUT ?= single
+export LAYOUT
+
+doctor: ## Preflight check of this laptop (WSL2 memory, tools, Docker, ports, inotify)
+	bash infra/scripts/doctor.sh
+
+secrets: ## Create/refresh all K8s Secrets from .env (generates missing service-user keys)
+	bash infra/scripts/create-secrets.sh
+
+up: ## kind + core (secrets, Kafka, topics, MinIO + users, Postgres). LAYOUT=ha for 3 workers
 	bash infra/scripts/up-local.sh core
 
 up-stream: ## + Flink Kubernetes Operator
@@ -49,20 +63,49 @@ up-batch: ## + Spark Operator + Airflow
 up-serving: ## + MongoDB + Redis
 	bash infra/scripts/up-local.sh serving
 
-up-monitoring: ## + kube-prometheus-stack (Prometheus, Grafana)
+up-mlflow: ## + MLflow server (run make image-mlflow first)
+	bash infra/scripts/up-local.sh mlflow
+
+up-monitoring: ## + Prometheus, Grafana, PodMonitors, CryptoGuard dashboards
 	bash infra/scripts/up-local.sh monitoring
+
+up-trino: ## + Trino on the Iceberg catalog (optional)
+	bash infra/scripts/up-local.sh trino
+
+up-all: ## core + stream + batch + serving + monitoring (needs >= 12 GB in WSL2)
+	bash infra/scripts/up-local.sh all
+
+PROFILE ?= core
+smoke: ## Acceptance checks: make smoke PROFILE=core|stream|batch|serving|mlflow|monitoring|all [LAYOUT=ha]
+	bash infra/scripts/smoke-test.sh $(PROFILE)
+
+dashboards: ## Regenerate Grafana dashboards and load them into the cluster
+	$(ACT) && python infra/grafana/build_dashboards.py
+	bash infra/scripts/load-dashboards.sh
+
+chaos-%: ## Fault injection demo: make chaos-kafka-broker | chaos-flink-tm | chaos-collector | chaos-minio
+	bash infra/scripts/chaos.sh $*
 
 status: ## Pods across cg-* namespaces
 	kubectl get pods -A -l 'app.kubernetes.io/part-of=cryptoguard' -o wide || true
 	kubectl get pods -A | grep -E '^cg-' || true
 
-down: ## Delete the local kind cluster (data in PVCs is lost)
+down: ## Delete the local kind cluster (data in PVCs is lost: make backup first)
 	kind delete cluster --name $(CLUSTER)
 
+backup: ## Dump Postgres + MinIO data into backups/<timestamp>/ (copy it off the WSL disk)
+	bash infra/scripts/backup.sh backup
+
+restore: ## Restore into a fresh cluster: make restore BACKUP=backups/<timestamp>
+	bash infra/scripts/backup.sh restore $(BACKUP)
+
 # ---------- Images ----------
-# Usage: make image-ingest | image-streaming | image-batch | image-airflow | image-serving
+# Usage: make image-ingest | image-streaming | image-detector | image-batch | image-airflow | image-serving | image-mlflow
 image-%: ## Build image for a component and load it into kind
 	bash infra/scripts/build-image.sh $*
 
 seed-samples: ## Publish contracts/samples/*.jsonl into their Kafka topics (local)
 	$(ACT) && python infra/scripts/seed_samples.py
+
+protect-main: ## INF-01: branch protection on main (needs gh CLI as repo admin)
+	bash infra/scripts/github-protect-main.sh

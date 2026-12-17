@@ -1,0 +1,7 @@
+# Strimzi cluster operator (chart version: infra/versions.env STRIMZI_VERSION). Same file local and cloud.
+# Watches only its own namespace (cg-kafka): Kafka, KafkaNodePool, KafkaTopic, KafkaUser live there.
+watchNamespaces: []
+watchAnyNamespace: false
+resources:
+  requests: {cpu: 100m, memory: 384Mi}
+  limits: {memory: 512Mi}

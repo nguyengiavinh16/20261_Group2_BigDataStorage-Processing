@@ -1,0 +1,147 @@
+{
+  "uid": "cryptoguard-r5-o5-o7",
+  "title": "CryptoGuard R5 \u2014 O5 Market / O7 Data quality",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "tags": [
+    "cryptoguard",
+    "R5"
+  ],
+  "description": "Bounded Gold snapshot. hour/date labels are event time; Prometheus scrape time is not historical market time. Import using a Prometheus source that scrapes cg-api /metrics.",
+  "__inputs": [
+    {
+      "name": "DS_PROMETHEUS",
+      "label": "Prometheus",
+      "type": "datasource",
+      "pluginId": "prometheus",
+      "pluginName": "Prometheus"
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "O5 \u2014 Top symbol / exchange: latest volume_z",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(10, cg_market_volume_z)",
+          "instant": true,
+          "format": "time_series",
+          "legendFormat": "{{symbol}} {{exchange}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "O5 \u2014 Hourly volume_z (UTC event hour label)",
+      "type": "table",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "cg_market_volume_z_hourly",
+          "instant": true,
+          "format": "table",
+          "legendFormat": "{{symbol}} {{exchange}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-BlPu"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "gradient"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "title": "O7 \u2014 Valid records by source and event date",
+      "type": "table",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 0,
+        "y": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "cg_data_quality_records{result=\"records_valid\"}",
+          "instant": true,
+          "format": "table",
+          "legendFormat": "{{symbol}} {{exchange}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "O7 \u2014 Errors and duplicates by source / date",
+      "type": "table",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "cg_data_quality_records{result=~\"duplicates|schema_errors|dlq_count\"}",
+          "instant": true,
+          "format": "table",
+          "legendFormat": "{{symbol}} {{exchange}}"
+        }
+      ]
+    }
+  ],
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  }
+}

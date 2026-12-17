@@ -1,0 +1,25 @@
+# INF-06 smoke test: proves the Flink operator, the `flink` service account and image pulls work,
+# independently of R2/R3 code. Uses the StateMachineExample bundled in the official Flink image.
+#   kubectl apply -f infra/k8s/smoke/flink-smoke.flinkdeployment.yaml
+#   kubectl -n cg-stream get flinkdeployment cg-flink-smoke   # JOB STATUS RUNNING, LIFECYCLE STABLE
+#   kubectl -n cg-stream delete flinkdeployment cg-flink-smoke
+apiVersion: flink.apache.org/v1beta1
+kind: FlinkDeployment
+metadata:
+  name: cg-flink-smoke
+  namespace: cg-stream
+  labels: {app.kubernetes.io/part-of: cryptoguard, cg/task: INF-06}
+spec:
+  image: flink:1.20.5-scala_2.12-java17
+  flinkVersion: v1_20
+  serviceAccount: flink
+  flinkConfiguration:
+    taskmanager.numberOfTaskSlots: "1"
+  jobManager:
+    resource: {memory: "1024m", cpu: 0.25}
+  taskManager:
+    resource: {memory: "1024m", cpu: 0.25}
+  job:
+    jarURI: local:///opt/flink/examples/streaming/StateMachineExample.jar
+    parallelism: 1
+    upgradeMode: stateless

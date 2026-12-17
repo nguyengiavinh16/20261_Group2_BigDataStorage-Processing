@@ -1,0 +1,9 @@
+# Gold-only diagnostic, defined before executing the attached-data report.
+# pump-v2-candidate is an unapproved candidate; it is not a replacement for R3's rule.
+before_minutes: 10
+after_minutes: 30
+control_days_per_event: 1
+rule_candidates:
+  pump-v2-candidate:
+    price_change_pct_min: 5.0
+    taker_buy_ratio_min: 0.70
