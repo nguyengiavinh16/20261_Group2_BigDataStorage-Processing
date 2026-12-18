@@ -25,7 +25,7 @@ fi
 echo "== WSL2 (the whole cluster lives inside this VM, ADR-0007)"
 if grep -qi microsoft /proc/version 2>/dev/null; then
   pass "running inside WSL ($(uname -r))"
-  grep -qi "WSL2" /proc/version || uname -r | grep -qi "microsoft-standard" \
+  grep -qi "WSL2" /proc/version || grep -qi "microsoft-standard" <<<"$(uname -r)" \
     && pass "WSL version 2" || fail "WSL1 detected: wsl --set-version <distro> 2"
   vm_gib=$(awk '/MemTotal/ {print int($2/1024/1024)}' /proc/meminfo)
   if [ "$vm_gib" -ge 22 ]; then pass "WSL memory ${vm_gib} GiB (enough for LAYOUT=ha)"
@@ -85,7 +85,7 @@ fi
 
 echo "== Ports (must be free before 'make up', or already used by kind)"
 kind_running=0
-kind get clusters 2>/dev/null | grep -qx cryptoguard && kind_running=1
+grep -qx cryptoguard < <(kind get clusters 2>/dev/null) && kind_running=1
 for p in 32100 32000 32001 32002 30900 30901 30432 30017 30379 30500 30300 30808 30800 30880; do
   if (exec 3<>"/dev/tcp/127.0.0.1/$p") 2>/dev/null; then
     exec 3>&- 3<&-

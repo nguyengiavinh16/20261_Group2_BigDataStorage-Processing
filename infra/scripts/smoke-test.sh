@@ -55,13 +55,14 @@ metadata: {name: cg-smoke, namespace: cg-kafka, labels: {strimzi.io/cluster: cg-
 spec: {partitions: 1, replicas: 1, config: {retention.ms: 600000, min.insync.replicas: 1}}
 EOF
   kubectl -n cg-kafka wait kafkatopic/cg-smoke --for=condition=Ready --timeout=60s >/dev/null 2>&1
-  local msg="smoke-$RANDOM-$(date +%s)" pod
+  local msg pod
+  msg="smoke-$RANDOM-$(date +%s)"
   pod=$(kubectl -n cg-kafka get pod -l strimzi.io/broker-role=true -o jsonpath='{.items[0].metadata.name}')
   kubectl -n cg-kafka exec "$pod" -c kafka -- sh -c \
     "echo $msg | /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server cg-kafka-kafka-bootstrap:9092 --topic cg-smoke" >/dev/null 2>&1
-  if kubectl -n cg-kafka exec "$pod" -c kafka -- /opt/kafka/bin/kafka-console-consumer.sh \
+  if grep -q "$msg" < <(kubectl -n cg-kafka exec "$pod" -c kafka -- /opt/kafka/bin/kafka-console-consumer.sh \
       --bootstrap-server cg-kafka-kafka-bootstrap:9092 --topic cg-smoke --from-beginning \
-      --max-messages 50 --timeout-ms 20000 2>/dev/null | grep -q "$msg"; then
+      --max-messages 50 --timeout-ms 20000 2>/dev/null); then
     pass "Kafka produce/consume round trip (in-cluster)"
   else
     fail "Kafka produce/consume round trip (in-cluster)"
@@ -73,7 +74,7 @@ EOF
   local dbs
   dbs=$(kubectl -n cg-storage exec deploy/cg-postgres -- sh -c 'psql -U "$POSTGRES_USER" -tAc "select datname from pg_database"' 2>/dev/null)
   for db in iceberg_catalog mlflow airflow; do
-    echo "$dbs" | grep -qx "$db" && pass "Postgres database $db" || fail "Postgres database $db"
+    grep -qx "$db" <<<"$dbs" && pass "Postgres database $db" || fail "Postgres database $db"
   done
 
   check "MinIO ready" kubectl -n cg-storage rollout status deploy/cg-minio --timeout=10s
@@ -85,8 +86,8 @@ EOF
 "command":["sh","-ec","mc alias set s http://cg-minio.cg-storage:9000 \"\$AWS_ACCESS_KEY_ID\" \"\$AWS_SECRET_ACCESS_KEY\" >/dev/null; echo ok | mc pipe s/cg-lake/flink/_smoke/ok >/dev/null; mc rm s/cg-lake/flink/_smoke/ok >/dev/null; if echo no | mc pipe s/cg-lake/bronze/_smoke/denied >/dev/null 2>&1; then echo LEAK; exit 3; fi; echo LEAST_PRIVILEGE_OK"]}]}}
 EOF
 )
-  if kubectl -n cg-stream run cg-smoke-mc --rm -i --restart=Never --quiet --image "$MC_IMAGE" \
-      --overrides "$overrides" 2>/dev/null | grep -q LEAST_PRIVILEGE_OK; then
+  if grep -q LEAST_PRIVILEGE_OK < <(kubectl -n cg-stream run cg-smoke-mc --rm -i --restart=Never --quiet --image "$MC_IMAGE" \
+      --overrides "$overrides" 2>/dev/null); then
     pass "MinIO least privilege (cg-stream: flink/ write OK, bronze/ write DENIED)"
   else
     fail "MinIO least privilege (cg-stream)"
@@ -117,7 +118,7 @@ smoke_batch() {
   kubectl -n cg-batch delete sparkapplication cg-spark-pi --ignore-not-found >/dev/null
   kubectl apply -f "$ROOT/infra/k8s/smoke/spark-pi.sparkapplication.yaml" >/dev/null
   if wait_for 420 COMPLETED kubectl -n cg-batch get sparkapplication cg-spark-pi -o jsonpath='{.status.applicationState.state}' \
-     && kubectl -n cg-batch logs cg-spark-pi-driver 2>/dev/null | grep -q "Pi is roughly"; then
+     && grep -q "Pi is roughly" < <(kubectl -n cg-batch logs cg-spark-pi-driver 2>/dev/null); then
     pass "SparkApplication SparkPi COMPLETED"
   else
     fail "SparkApplication SparkPi COMPLETED"

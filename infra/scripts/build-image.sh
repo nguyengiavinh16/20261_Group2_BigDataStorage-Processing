@@ -38,7 +38,7 @@ docker build "${BUILD_ARGS[@]}" \
   --label "org.opencontainers.image.source=cryptoguard/$DOCKERFILE" \
   -t "$IMAGE" -f "$ROOT/$DOCKERFILE" "$ROOT"
 
-if kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
+if grep -qx "$CLUSTER" < <(kind get clusters 2>/dev/null); then
   kind load docker-image "$IMAGE" --name "$CLUSTER"
   echo "loaded $IMAGE into kind/$CLUSTER"
 fi

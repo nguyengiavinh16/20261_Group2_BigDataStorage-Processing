@@ -42,7 +42,7 @@ load_image() {  # make a locally built image available inside the kind nodes
 }
 
 ensure_cluster() {
-  if ! kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
+  if ! grep -qx "$CLUSTER" < <(kind get clusters 2>/dev/null); then
     local have; have=$(kind version | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | head -1)
     [ "$have" = "$KIND_VERSION" ] || warn "kind $have != pinned $KIND_VERSION (works, but report issues with the pinned one)"
     log "creating kind cluster $CLUSTER ($KIND_NODE_IMAGE, layout $LAYOUT)"
