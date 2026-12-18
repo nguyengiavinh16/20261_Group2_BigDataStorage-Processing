@@ -1,0 +1,165 @@
+{
+  "simulation": true,
+  "window": {
+    "settings": {
+      "window_minutes": 10,
+      "min_risk": 0.6,
+      "threshold_usd": 20000,
+      "max_boost": 0.05,
+      "max_age_days": 2,
+      "rule_version": "pump-v2-inflow-sim",
+      "enabled": true
+    },
+    "window_end_ts_us": 1794812460000000,
+    "decision_ts_us": 1794812465200000,
+    "replay_run_id": null
+  },
+  "original_wallet": {
+    "future_wallet": 1
+  },
+  "simulated_wallet_computed_at_ts_us": 1794812210000000,
+  "totals": [
+    {
+      "status": "pending",
+      "ingest_ts_us": 1794812063000000,
+      "usd": 0.0
+    },
+    {
+      "status": "confirmed",
+      "ingest_ts_us": 1794812210000000,
+      "usd": 25000.0
+    },
+    {
+      "status": "confirmed",
+      "ingest_ts_us": 1794812211000000,
+      "usd": 25000.0
+    },
+    {
+      "status": "retracted",
+      "ingest_ts_us": 1794812466200000,
+      "usd": 0.0
+    },
+    {
+      "status": "retracted",
+      "ingest_ts_us": 1794812467200000,
+      "usd": 0.0
+    }
+  ],
+  "counts_at_alert": {
+    "pending": 1,
+    "confirmed": 1,
+    "duplicate": 1,
+    "future_transfer": 2
+  },
+  "next_decision_ts_us": 1794812525200000,
+  "counts": {
+    "pending": 1,
+    "confirmed": 1,
+    "duplicate": 2,
+    "retracted": 1
+  },
+  "alerts": {
+    "off": {
+      "schema_version": "1.0",
+      "alert_id": "01f0af8d-274a-4986-aa68-319bf84abf89",
+      "case_id": "ABC-USDT:binance:1794812400000000",
+      "alert_type": "PUMP_SUSPECTED",
+      "symbol": "ABC-USDT",
+      "exchange": "binance",
+      "window_start_ts_us": 1794812400000000,
+      "window_end_ts_us": 1794812460000000,
+      "detected_at_ts_us": 1794812465200000,
+      "risk_score": 0.86,
+      "severity": "high",
+      "reasons": [
+        {
+          "code": "VOLUME_Z_HIGH",
+          "value": 5.6,
+          "threshold": 5.0,
+          "description": null
+        },
+        {
+          "code": "PRICE_SPIKE",
+          "value": 64.12,
+          "threshold": 15.0,
+          "description": null
+        },
+        {
+          "code": "TAKER_BUY_DOMINANT",
+          "value": 0.8,
+          "threshold": 0.75,
+          "description": null
+        }
+      ],
+      "evidence": {
+        "trade_count": 4120,
+        "volume_usd": 612000.0,
+        "baseline_volume_usd": 16100.0,
+        "volume_z": 5.6,
+        "open": 0.0301,
+        "close": 0.0494,
+        "price_change_pct": 64.12,
+        "taker_buy_ratio": 0.8,
+        "is_complete": true,
+        "baseline_source": "redis"
+      },
+      "rule_version": "pump-v1",
+      "model_version": null,
+      "replay_run_id": null
+    },
+    "on": {
+      "schema_version": "1.0",
+      "alert_id": "55cdd329-cfcb-4eda-b591-e9aa9eb6469b",
+      "case_id": "ABC-USDT:binance:1794812400000000",
+      "alert_type": "PUMP_SUSPECTED",
+      "symbol": "ABC-USDT",
+      "exchange": "binance",
+      "window_start_ts_us": 1794812400000000,
+      "window_end_ts_us": 1794812460000000,
+      "detected_at_ts_us": 1794812465200000,
+      "risk_score": 0.91,
+      "severity": "critical",
+      "reasons": [
+        {
+          "code": "VOLUME_Z_HIGH",
+          "value": 5.6,
+          "threshold": 5.0,
+          "description": null
+        },
+        {
+          "code": "PRICE_SPIKE",
+          "value": 64.12,
+          "threshold": 15.0,
+          "description": null
+        },
+        {
+          "code": "TAKER_BUY_DOMINANT",
+          "value": 0.8,
+          "threshold": 0.75,
+          "description": null
+        },
+        {
+          "code": "RISKY_INFLOW_TO_EXCHANGE",
+          "value": 25000.0,
+          "threshold": 20000,
+          "description": "Exchange-wide risky inflow to binance over 10 min. The transfers do not identify which asset, if any, was purchased."
+        }
+      ],
+      "evidence": {
+        "trade_count": 4120,
+        "volume_usd": 612000.0,
+        "baseline_volume_usd": 16100.0,
+        "volume_z": 5.6,
+        "open": 0.0301,
+        "close": 0.0494,
+        "price_change_pct": 64.12,
+        "taker_buy_ratio": 0.8,
+        "is_complete": true,
+        "baseline_source": "redis"
+      },
+      "rule_version": "pump-v2-inflow-sim",
+      "model_version": null,
+      "replay_run_id": null
+    }
+  }
+}

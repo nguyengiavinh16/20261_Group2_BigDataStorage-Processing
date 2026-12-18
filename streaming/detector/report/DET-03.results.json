@@ -1,0 +1,292 @@
+{
+  "baseline": {
+    "max_age_days": 3,
+    "min_windows": 2,
+    "cache_seconds": 60,
+    "cache_max_entries": 512,
+    "socket_timeout_seconds": 0.25,
+    "ema_alpha": 0.2,
+    "ema_min_windows": 5
+  },
+  "pump_rule": {
+    "version": "pump-v1",
+    "volume_z_min": 5.0,
+    "price_change_pct_min": 15.0,
+    "taker_buy_ratio_min": 0.75,
+    "min_trades": 20
+  },
+  "dump_rule": {
+    "version": "dump-v1",
+    "price_change_pct_max": -10.0
+  },
+  "events": [
+    {
+      "symbol": "GVT-BTC",
+      "days": [
+        "2020-09-15",
+        "2020-09-16",
+        "2020-09-17"
+      ],
+      "trades": 11340,
+      "windows": 1962,
+      "label_ts_us": 1600365540000000,
+      "label_features": {
+        "trade_count": 526,
+        "price_change_pct": 27.47580044676096,
+        "taker_buy_ratio": 0.818423633524089,
+        "volume_usd": 88970.66270330065
+      },
+      "policies": {
+        "populated": {
+          "sources": {
+            "snapshot": 1962
+          },
+          "lookup": {
+            "hit": 1962
+          },
+          "label_snapshot": {
+            "mean_volume_usd": 212.14718298898575,
+            "std_volume_usd": 379.6982445378712,
+            "n_windows": 14,
+            "as_of_date": "2020-09-15"
+          },
+          "label_source": "snapshot",
+          "label_mean_usd": 212.14718298898575,
+          "label_z": 233.7606686286875,
+          "z_hits_binance": 95,
+          "alerts_binance": 2,
+          "pumps_binance": 1,
+          "control_pumps": 0,
+          "detected": true,
+          "delay_s": 60.0
+        },
+        "zero_fill": {
+          "sources": {
+            "snapshot": 1962
+          },
+          "lookup": {
+            "hit": 1962
+          },
+          "label_snapshot": {
+            "mean_volume_usd": 49.501009364096674,
+            "std_volume_usd": 204.18372374287418,
+            "n_windows": 60,
+            "as_of_date": "2020-09-15"
+          },
+          "label_source": "snapshot",
+          "label_mean_usd": 49.501009364096674,
+          "label_z": 435.4958371016574,
+          "z_hits_binance": 179,
+          "alerts_binance": 2,
+          "pumps_binance": 1,
+          "control_pumps": 0,
+          "detected": true,
+          "delay_s": 60.0
+        },
+        "ema_only": {
+          "sources": {
+            "none": 10,
+            "ema": 1952
+          },
+          "lookup": {
+            "missing": 1962
+          },
+          "label_snapshot": null,
+          "label_source": "ema",
+          "label_mean_usd": 720.1639429747479,
+          "label_z": 100.98226381053973,
+          "z_hits_binance": 31,
+          "alerts_binance": 2,
+          "pumps_binance": 1,
+          "control_pumps": 0,
+          "detected": true,
+          "delay_s": 60.0
+        }
+      },
+      "missing_by_utc_hour": {},
+      "missing_cohort": {
+        "populated": {},
+        "zero_fill": {},
+        "ema_only": {}
+      },
+      "sources": [
+        {
+          "url": "https://raw.githubusercontent.com/SystemsLab-Sapienza/pump-and-dump-dataset/master/pump_telegram.csv",
+          "sha256": "7ca4d2ac21b02888a269af6dd8a56415074d86f1e5e51e5de314f536a6a3b593"
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/klines/BTCUSDT/1m/BTCUSDT-1m-2020-09-15.zip",
+          "sha256": "49270bb910985f1ce17a73bc7f796b87e52cd7106a5030001ed03248ca72bdae",
+          "bytes": 73520
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/trades/GVTBTC/GVTBTC-trades-2020-09-15.zip",
+          "sha256": "b68abf6cf9514c99df9eedf6a1a5ef10719f8e445892352fe49de7aa414fbae1",
+          "bytes": 22709
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/klines/BTCUSDT/1m/BTCUSDT-1m-2020-09-16.zip",
+          "sha256": "d8b64d4835ad848c9160714e785066ee00c700c1fcb5bb36ed29751110f73f34",
+          "bytes": 73603
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/trades/GVTBTC/GVTBTC-trades-2020-09-16.zip",
+          "sha256": "9ee0cac4a1cd571ef6dd28a46a93141e619bd66a3bdb22f16aca87322887b7a3",
+          "bytes": 39364
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/klines/BTCUSDT/1m/BTCUSDT-1m-2020-09-17.zip",
+          "sha256": "c7a48b42e546f0f56f3af17f971f177233386d4c6ebab737720982d62cdccad1",
+          "bytes": 73134
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/trades/GVTBTC/GVTBTC-trades-2020-09-17.zip",
+          "sha256": "2d1da149204997fdf9d24851ef8471d17102f166ac40dd7988b762c18268c63c",
+          "bytes": 100410
+        }
+      ]
+    },
+    {
+      "symbol": "GTO-BTC",
+      "days": [
+        "2020-11-01",
+        "2020-11-02",
+        "2020-11-03"
+      ],
+      "trades": 2712,
+      "windows": 662,
+      "label_ts_us": 1604419200000000,
+      "label_features": {
+        "trade_count": 119,
+        "price_change_pct": 5.405405405405411,
+        "taker_buy_ratio": 0.7377113316395705,
+        "volume_usd": 21079.921486682393
+      },
+      "policies": {
+        "populated": {
+          "sources": {
+            "snapshot": 594,
+            "ema": 68
+          },
+          "lookup": {
+            "hit": 594,
+            "missing": 68
+          },
+          "label_snapshot": {
+            "mean_volume_usd": 41.74884220366667,
+            "std_volume_usd": 80.54688774487336,
+            "n_windows": 9,
+            "as_of_date": "2020-11-01"
+          },
+          "label_source": "snapshot",
+          "label_mean_usd": 41.74884220366667,
+          "label_z": 261.1916268089174,
+          "z_hits_binance": 48,
+          "alerts_binance": 0,
+          "pumps_binance": 0,
+          "control_pumps": 0,
+          "detected": false,
+          "delay_s": null
+        },
+        "zero_fill": {
+          "sources": {
+            "snapshot": 638,
+            "ema": 24
+          },
+          "lookup": {
+            "hit": 638,
+            "missing": 24
+          },
+          "label_snapshot": {
+            "mean_volume_usd": 6.26232633055,
+            "std_volume_usd": 34.57453270167919,
+            "n_windows": 60,
+            "as_of_date": "2020-11-01"
+          },
+          "label_source": "snapshot",
+          "label_mean_usd": 6.26232633055,
+          "label_z": 609.5139258188254,
+          "z_hits_binance": 91,
+          "alerts_binance": 0,
+          "pumps_binance": 0,
+          "control_pumps": 0,
+          "detected": false,
+          "delay_s": null
+        },
+        "ema_only": {
+          "sources": {
+            "none": 10,
+            "ema": 652
+          },
+          "lookup": {
+            "missing": 662
+          },
+          "label_snapshot": null,
+          "label_source": "ema",
+          "label_mean_usd": 2094.5009303060892,
+          "label_z": 4.80099642571489,
+          "z_hits_binance": 15,
+          "alerts_binance": 0,
+          "pumps_binance": 0,
+          "control_pumps": 0,
+          "detected": false,
+          "delay_s": null
+        }
+      },
+      "missing_by_utc_hour": {
+        "1": 14,
+        "2": 22,
+        "8": 8,
+        "10": 24
+      },
+      "missing_cohort": {
+        "populated": {
+          "ema": 68
+        },
+        "zero_fill": {
+          "snapshot": 44,
+          "ema": 24
+        },
+        "ema_only": {
+          "ema": 68
+        }
+      },
+      "sources": [
+        {
+          "url": "https://raw.githubusercontent.com/SystemsLab-Sapienza/pump-and-dump-dataset/master/pump_telegram.csv",
+          "sha256": "7ca4d2ac21b02888a269af6dd8a56415074d86f1e5e51e5de314f536a6a3b593"
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/klines/BTCUSDT/1m/BTCUSDT-1m-2020-11-01.zip",
+          "sha256": "db9ef7d13a1fc48288ec3465a9714d59c1d8198911451232239cb2a848ae7020",
+          "bytes": 72328
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/trades/GTOBTC/GTOBTC-trades-2020-11-01.zip",
+          "sha256": "c9a240349e9ae65eb8a2fac6860f38ee8ad149e0bdb6ecd1cdff276e98a3af4f",
+          "bytes": 7208
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/klines/BTCUSDT/1m/BTCUSDT-1m-2020-11-02.zip",
+          "sha256": "34bf832176fce425470f3f05ac696b6e8d8b6a935197682f92b0cd391b3da047",
+          "bytes": 73295
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/trades/GTOBTC/GTOBTC-trades-2020-11-02.zip",
+          "sha256": "0738aab740ef842b86ec4b0b7b70070c02ac00e182b0c276c3698a3ebeaed2b9",
+          "bytes": 4991
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/klines/BTCUSDT/1m/BTCUSDT-1m-2020-11-03.zip",
+          "sha256": "145c495e39a5e9506a7dc67abefefd75a1b49177fbe50a61a5d0f5371ad3dd3f",
+          "bytes": 73819
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/trades/GTOBTC/GTOBTC-trades-2020-11-03.zip",
+          "sha256": "c6f19780e3da7ab06a6ddf4cacb1076399c7275e736f0c11cd5c91a587139b0a",
+          "bytes": 23519
+        }
+      ]
+    }
+  ]
+}

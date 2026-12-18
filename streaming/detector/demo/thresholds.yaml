@@ -1,0 +1,8 @@
+# DET-05 only. A inherits the local profile. Change one field relative to
+# the parent, then test the combined candidate E against C and D.
+pump:
+  B: {parent: A, price_change_pct_min: 10}
+  C: {parent: A, price_change_pct_min: 5}
+  D: {parent: A, taker_buy_ratio_min: 0.70}
+  E: {parent: C, taker_buy_ratio_min: 0.70}
+dump_alternatives_pct: [-5, -15]

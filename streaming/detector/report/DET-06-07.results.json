@@ -1,0 +1,205 @@
+{
+  "synthetic": true,
+  "scope": "local",
+  "kafka": [
+    {
+      "run": "det07-2771baf6d3-a",
+      "offsets": [
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 0,
+          "start": 0,
+          "end_exclusive": 2
+        },
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 2,
+          "start": 0,
+          "end_exclusive": 2
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 2,
+          "start": 0,
+          "end_exclusive": 8
+        }
+      ],
+      "case_ids": [
+        "BTC-USDT:ALL:1767261660000000",
+        "BTC-USDT:binance:1767261660000000"
+      ]
+    },
+    {
+      "run": "det07-2771baf6d3-b",
+      "offsets": [
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 0,
+          "start": 2,
+          "end_exclusive": 4
+        },
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 2,
+          "start": 2,
+          "end_exclusive": 4
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 2,
+          "start": 8,
+          "end_exclusive": 16
+        }
+      ],
+      "case_ids": [
+        "BTC-USDT:ALL:1767261660000000",
+        "BTC-USDT:binance:1767261660000000"
+      ]
+    },
+    {
+      "run": "live",
+      "offsets": [
+        {
+          "topic": "alerts.v1",
+          "partition": 0,
+          "start": 0,
+          "end_exclusive": 2
+        },
+        {
+          "topic": "alerts.v1",
+          "partition": 2,
+          "start": 0,
+          "end_exclusive": 2
+        },
+        {
+          "topic": "dlq.detector.v1",
+          "partition": 1,
+          "start": 0,
+          "end_exclusive": 1
+        },
+        {
+          "topic": "features.symbol_1m.v1",
+          "partition": 2,
+          "start": 0,
+          "end_exclusive": 8
+        }
+      ],
+      "case_ids": [
+        "BTC-USDT:ALL:1767261660000000",
+        "BTC-USDT:binance:1767261660000000"
+      ]
+    }
+  ],
+  "live_committed_offsets": {
+    "2": 28
+  },
+  "case_recovery": {
+    "checkpoint": "chk-8",
+    "resumed_at": 9,
+    "run": "synthetic-btc-pump-dump",
+    "alerts": [
+      {
+        "alert_type": "PUMP_SUSPECTED",
+        "case_id": "BTC-USDT:ALL:1767261660000000",
+        "alert_id": "0dfcd418-f987-4051-89cd-c4392172c40e"
+      },
+      {
+        "alert_type": "PUMP_SUSPECTED",
+        "case_id": "BTC-USDT:binance:1767261660000000",
+        "alert_id": "72d03dc1-9ca5-449f-954d-2b9eb4e2e7e4"
+      },
+      {
+        "alert_type": "DUMP_PHASE",
+        "case_id": "BTC-USDT:ALL:1767261660000000",
+        "alert_id": "0c7d2c8c-3480-41a9-9126-616d62253775"
+      },
+      {
+        "alert_type": "DUMP_PHASE",
+        "case_id": "BTC-USDT:binance:1767261660000000",
+        "alert_id": "291d04d0-f39f-4572-97af-c6ce483e2001"
+      }
+    ]
+  },
+  "measurements": [
+    {
+      "attempt": 1,
+      "added_delay_per_get_ms": 0,
+      "window_to_alert_ms": [
+        8814,
+        8818,
+        8820,
+        8825,
+        8829,
+        8831,
+        8833,
+        8837
+      ],
+      "final_kafka_lag": 0,
+      "backpressure_values": 0,
+      "peak_backpressure_ms_per_second": null,
+      "p50_ms": 8825,
+      "p95_ms": 8837,
+      "p99_ms": 8837
+    },
+    {
+      "attempt": 1,
+      "added_delay_per_get_ms": 100,
+      "window_to_alert_ms": [
+        9743,
+        9745,
+        9746,
+        9749,
+        9754,
+        9756,
+        9757,
+        9758
+      ],
+      "final_kafka_lag": 0,
+      "backpressure_values": 0,
+      "peak_backpressure_ms_per_second": null,
+      "p50_ms": 9749,
+      "p95_ms": 9758,
+      "p99_ms": 9758
+    },
+    {
+      "attempt": 2,
+      "added_delay_per_get_ms": 0,
+      "window_to_alert_ms": [
+        9357,
+        9361,
+        9365,
+        9370,
+        9376,
+        9380,
+        9383,
+        9385
+      ],
+      "final_kafka_lag": 0,
+      "backpressure_values": 432,
+      "peak_backpressure_ms_per_second": 0,
+      "p50_ms": 9370,
+      "p95_ms": 9385,
+      "p99_ms": 9385
+    },
+    {
+      "attempt": 2,
+      "added_delay_per_get_ms": 100,
+      "window_to_alert_ms": [
+        10339,
+        10344,
+        10346,
+        10349,
+        10350,
+        10352,
+        10355,
+        10356
+      ],
+      "final_kafka_lag": 0,
+      "backpressure_values": 440,
+      "peak_backpressure_ms_per_second": 0,
+      "p50_ms": 10349,
+      "p95_ms": 10356,
+      "p99_ms": 10356
+    }
+  ]
+}

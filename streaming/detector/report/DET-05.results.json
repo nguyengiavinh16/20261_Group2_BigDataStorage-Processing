@@ -1,0 +1,1131 @@
+{
+  "scope": "calibration only",
+  "exchange": "binance",
+  "baseline": {
+    "max_age_days": 3,
+    "min_windows": 2,
+    "cache_seconds": 60,
+    "cache_max_entries": 512,
+    "socket_timeout_seconds": 0.25,
+    "ema_alpha": 0.2,
+    "ema_min_windows": 5
+  },
+  "case_merge_minutes": 30,
+  "inputs": {
+    "GVT-BTC": {
+      "baseline_day": "2020-09-15",
+      "control_day": "2020-09-16",
+      "label_utc": "2020-09-17T17:59:00.000000Z",
+      "announcements_utc": [
+        "17:59",
+        "18:00"
+      ],
+      "archive_trades": {
+        "2020-09-15": 1783,
+        "2020-09-16": 3272,
+        "2020-09-17": 8068
+      },
+      "replayed_trades": 11340,
+      "features": 1962,
+      "baseline_sources": {
+        "snapshot": 1962
+      },
+      "at_label": {
+        "volume_z": 233.7606686286875,
+        "price_change_pct": 27.47580044676096,
+        "taker_buy_ratio": 0.818423633524089,
+        "trade_count": 526
+      },
+      "sources": [
+        {
+          "url": "https://raw.githubusercontent.com/SystemsLab-Sapienza/pump-and-dump-dataset/master/pump_telegram.csv",
+          "sha256": "7ca4d2ac21b02888a269af6dd8a56415074d86f1e5e51e5de314f536a6a3b593"
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/klines/BTCUSDT/1m/BTCUSDT-1m-2020-09-15.zip",
+          "sha256": "49270bb910985f1ce17a73bc7f796b87e52cd7106a5030001ed03248ca72bdae",
+          "bytes": 73520
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/trades/GVTBTC/GVTBTC-trades-2020-09-15.zip",
+          "sha256": "b68abf6cf9514c99df9eedf6a1a5ef10719f8e445892352fe49de7aa414fbae1",
+          "bytes": 22709
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/klines/BTCUSDT/1m/BTCUSDT-1m-2020-09-16.zip",
+          "sha256": "d8b64d4835ad848c9160714e785066ee00c700c1fcb5bb36ed29751110f73f34",
+          "bytes": 73603
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/trades/GVTBTC/GVTBTC-trades-2020-09-16.zip",
+          "sha256": "9ee0cac4a1cd571ef6dd28a46a93141e619bd66a3bdb22f16aca87322887b7a3",
+          "bytes": 39364
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/klines/BTCUSDT/1m/BTCUSDT-1m-2020-09-17.zip",
+          "sha256": "c7a48b42e546f0f56f3af17f971f177233386d4c6ebab737720982d62cdccad1",
+          "bytes": 73134
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/trades/GVTBTC/GVTBTC-trades-2020-09-17.zip",
+          "sha256": "2d1da149204997fdf9d24851ef8471d17102f166ac40dd7988b762c18268c63c",
+          "bytes": 100410
+        }
+      ]
+    },
+    "GTO-BTC": {
+      "baseline_day": "2020-11-01",
+      "control_day": "2020-11-02",
+      "label_utc": "2020-11-03T16:00:00.000000Z",
+      "announcements_utc": [
+        "16:00"
+      ],
+      "archive_trades": {
+        "2020-11-01": 591,
+        "2020-11-02": 416,
+        "2020-11-03": 2296
+      },
+      "replayed_trades": 2712,
+      "features": 662,
+      "baseline_sources": {
+        "snapshot": 594,
+        "ema": 68
+      },
+      "at_label": {
+        "volume_z": 261.1916268089174,
+        "price_change_pct": 5.405405405405411,
+        "taker_buy_ratio": 0.7377113316395705,
+        "trade_count": 119
+      },
+      "sources": [
+        {
+          "url": "https://raw.githubusercontent.com/SystemsLab-Sapienza/pump-and-dump-dataset/master/pump_telegram.csv",
+          "sha256": "7ca4d2ac21b02888a269af6dd8a56415074d86f1e5e51e5de314f536a6a3b593"
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/klines/BTCUSDT/1m/BTCUSDT-1m-2020-11-01.zip",
+          "sha256": "db9ef7d13a1fc48288ec3465a9714d59c1d8198911451232239cb2a848ae7020",
+          "bytes": 72328
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/trades/GTOBTC/GTOBTC-trades-2020-11-01.zip",
+          "sha256": "c9a240349e9ae65eb8a2fac6860f38ee8ad149e0bdb6ecd1cdff276e98a3af4f",
+          "bytes": 7208
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/klines/BTCUSDT/1m/BTCUSDT-1m-2020-11-02.zip",
+          "sha256": "34bf832176fce425470f3f05ac696b6e8d8b6a935197682f92b0cd391b3da047",
+          "bytes": 73295
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/trades/GTOBTC/GTOBTC-trades-2020-11-02.zip",
+          "sha256": "0738aab740ef842b86ec4b0b7b70070c02ac00e182b0c276c3698a3ebeaed2b9",
+          "bytes": 4991
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/klines/BTCUSDT/1m/BTCUSDT-1m-2020-11-03.zip",
+          "sha256": "145c495e39a5e9506a7dc67abefefd75a1b49177fbe50a61a5d0f5371ad3dd3f",
+          "bytes": 73819
+        },
+        {
+          "url": "https://data.binance.vision/data/spot/daily/trades/GTOBTC/GTOBTC-trades-2020-11-03.zip",
+          "sha256": "c6f19780e3da7ab06a6ddf4cacb1076399c7275e736f0c11cd5c91a587139b0a",
+          "bytes": 23519
+        }
+      ]
+    }
+  },
+  "trials": {
+    "A-10": {
+      "pump_rule": {
+        "version": "pump-v1",
+        "volume_z_min": 5.0,
+        "price_change_pct_min": 15.0,
+        "taker_buy_ratio_min": 0.75,
+        "min_trades": 20
+      },
+      "dump_rule": {
+        "version": "dump-v1",
+        "price_change_pct_max": -10.0
+      },
+      "pumps": 1,
+      "dumps": 1,
+      "detected_events": 1,
+      "n_events": 2,
+      "recall": 0.5,
+      "precision": 1.0,
+      "median_delay_s": 60.0,
+      "control_pumps": 0,
+      "events": {
+        "GVT-BTC": {
+          "delay_s": 60.0,
+          "control_pumps": 0,
+          "alerts": [
+            {
+              "type": "PUMP_SUSPECTED",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T17:59:00.000000Z",
+              "minutes_from_label": 0.0,
+              "price_change_pct": 27.47580044676096,
+              "risk": 0.9255,
+              "severity": "critical",
+              "rule": "pump-v1",
+              "reasons": [
+                "VOLUME_Z_HIGH",
+                "PRICE_SPIKE",
+                "TAKER_BUY_DOMINANT"
+              ]
+            },
+            {
+              "type": "DUMP_PHASE",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T18:00:00.000000Z",
+              "minutes_from_label": 1.0,
+              "price_change_pct": -16.355140186915875,
+              "risk": 0.9089,
+              "severity": "critical",
+              "rule": "dump-v1",
+              "reasons": [
+                "PRICE_DROP_AFTER_PUMP"
+              ]
+            }
+          ]
+        },
+        "GTO-BTC": {
+          "delay_s": null,
+          "control_pumps": 0,
+          "alerts": []
+        }
+      }
+    },
+    "A-5": {
+      "pump_rule": {
+        "version": "pump-v1",
+        "volume_z_min": 5.0,
+        "price_change_pct_min": 15.0,
+        "taker_buy_ratio_min": 0.75,
+        "min_trades": 20
+      },
+      "dump_rule": {
+        "version": "dump-v1-det05-5",
+        "price_change_pct_max": -5
+      },
+      "pumps": 1,
+      "dumps": 1,
+      "detected_events": 1,
+      "n_events": 2,
+      "recall": 0.5,
+      "precision": 1.0,
+      "median_delay_s": 60.0,
+      "control_pumps": 0,
+      "events": {
+        "GVT-BTC": {
+          "delay_s": 60.0,
+          "control_pumps": 0,
+          "alerts": [
+            {
+              "type": "PUMP_SUSPECTED",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T17:59:00.000000Z",
+              "minutes_from_label": 0.0,
+              "price_change_pct": 27.47580044676096,
+              "risk": 0.9255,
+              "severity": "critical",
+              "rule": "pump-v1",
+              "reasons": [
+                "VOLUME_Z_HIGH",
+                "PRICE_SPIKE",
+                "TAKER_BUY_DOMINANT"
+              ]
+            },
+            {
+              "type": "DUMP_PHASE",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T18:00:00.000000Z",
+              "minutes_from_label": 1.0,
+              "price_change_pct": -16.355140186915875,
+              "risk": 1.0,
+              "severity": "critical",
+              "rule": "dump-v1-det05-5",
+              "reasons": [
+                "PRICE_DROP_AFTER_PUMP"
+              ]
+            }
+          ]
+        },
+        "GTO-BTC": {
+          "delay_s": null,
+          "control_pumps": 0,
+          "alerts": []
+        }
+      }
+    },
+    "A-15": {
+      "pump_rule": {
+        "version": "pump-v1",
+        "volume_z_min": 5.0,
+        "price_change_pct_min": 15.0,
+        "taker_buy_ratio_min": 0.75,
+        "min_trades": 20
+      },
+      "dump_rule": {
+        "version": "dump-v1-det05-15",
+        "price_change_pct_max": -15
+      },
+      "pumps": 1,
+      "dumps": 1,
+      "detected_events": 1,
+      "n_events": 2,
+      "recall": 0.5,
+      "precision": 1.0,
+      "median_delay_s": 60.0,
+      "control_pumps": 0,
+      "events": {
+        "GVT-BTC": {
+          "delay_s": 60.0,
+          "control_pumps": 0,
+          "alerts": [
+            {
+              "type": "PUMP_SUSPECTED",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T17:59:00.000000Z",
+              "minutes_from_label": 0.0,
+              "price_change_pct": 27.47580044676096,
+              "risk": 0.9255,
+              "severity": "critical",
+              "rule": "pump-v1",
+              "reasons": [
+                "VOLUME_Z_HIGH",
+                "PRICE_SPIKE",
+                "TAKER_BUY_DOMINANT"
+              ]
+            },
+            {
+              "type": "DUMP_PHASE",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T18:00:00.000000Z",
+              "minutes_from_label": 1.0,
+              "price_change_pct": -16.355140186915875,
+              "risk": 0.7726,
+              "severity": "high",
+              "rule": "dump-v1-det05-15",
+              "reasons": [
+                "PRICE_DROP_AFTER_PUMP"
+              ]
+            }
+          ]
+        },
+        "GTO-BTC": {
+          "delay_s": null,
+          "control_pumps": 0,
+          "alerts": []
+        }
+      }
+    },
+    "B-10": {
+      "pump_rule": {
+        "version": "pump-v1-det05-B",
+        "volume_z_min": 5.0,
+        "price_change_pct_min": 10,
+        "taker_buy_ratio_min": 0.75,
+        "min_trades": 20
+      },
+      "dump_rule": {
+        "version": "dump-v1",
+        "price_change_pct_max": -10.0
+      },
+      "pumps": 1,
+      "dumps": 1,
+      "detected_events": 1,
+      "n_events": 2,
+      "recall": 0.5,
+      "precision": 1.0,
+      "median_delay_s": 60.0,
+      "control_pumps": 0,
+      "events": {
+        "GVT-BTC": {
+          "delay_s": 60.0,
+          "control_pumps": 0,
+          "alerts": [
+            {
+              "type": "PUMP_SUSPECTED",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T17:59:00.000000Z",
+              "minutes_from_label": 0.0,
+              "price_change_pct": 27.47580044676096,
+              "risk": 0.9395,
+              "severity": "critical",
+              "rule": "pump-v1-det05-B",
+              "reasons": [
+                "VOLUME_Z_HIGH",
+                "PRICE_SPIKE",
+                "TAKER_BUY_DOMINANT"
+              ]
+            },
+            {
+              "type": "DUMP_PHASE",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T18:00:00.000000Z",
+              "minutes_from_label": 1.0,
+              "price_change_pct": -16.355140186915875,
+              "risk": 0.9089,
+              "severity": "critical",
+              "rule": "dump-v1",
+              "reasons": [
+                "PRICE_DROP_AFTER_PUMP"
+              ]
+            }
+          ]
+        },
+        "GTO-BTC": {
+          "delay_s": null,
+          "control_pumps": 0,
+          "alerts": []
+        }
+      }
+    },
+    "B-5": {
+      "pump_rule": {
+        "version": "pump-v1-det05-B",
+        "volume_z_min": 5.0,
+        "price_change_pct_min": 10,
+        "taker_buy_ratio_min": 0.75,
+        "min_trades": 20
+      },
+      "dump_rule": {
+        "version": "dump-v1-det05-5",
+        "price_change_pct_max": -5
+      },
+      "pumps": 1,
+      "dumps": 1,
+      "detected_events": 1,
+      "n_events": 2,
+      "recall": 0.5,
+      "precision": 1.0,
+      "median_delay_s": 60.0,
+      "control_pumps": 0,
+      "events": {
+        "GVT-BTC": {
+          "delay_s": 60.0,
+          "control_pumps": 0,
+          "alerts": [
+            {
+              "type": "PUMP_SUSPECTED",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T17:59:00.000000Z",
+              "minutes_from_label": 0.0,
+              "price_change_pct": 27.47580044676096,
+              "risk": 0.9395,
+              "severity": "critical",
+              "rule": "pump-v1-det05-B",
+              "reasons": [
+                "VOLUME_Z_HIGH",
+                "PRICE_SPIKE",
+                "TAKER_BUY_DOMINANT"
+              ]
+            },
+            {
+              "type": "DUMP_PHASE",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T18:00:00.000000Z",
+              "minutes_from_label": 1.0,
+              "price_change_pct": -16.355140186915875,
+              "risk": 1.0,
+              "severity": "critical",
+              "rule": "dump-v1-det05-5",
+              "reasons": [
+                "PRICE_DROP_AFTER_PUMP"
+              ]
+            }
+          ]
+        },
+        "GTO-BTC": {
+          "delay_s": null,
+          "control_pumps": 0,
+          "alerts": []
+        }
+      }
+    },
+    "B-15": {
+      "pump_rule": {
+        "version": "pump-v1-det05-B",
+        "volume_z_min": 5.0,
+        "price_change_pct_min": 10,
+        "taker_buy_ratio_min": 0.75,
+        "min_trades": 20
+      },
+      "dump_rule": {
+        "version": "dump-v1-det05-15",
+        "price_change_pct_max": -15
+      },
+      "pumps": 1,
+      "dumps": 1,
+      "detected_events": 1,
+      "n_events": 2,
+      "recall": 0.5,
+      "precision": 1.0,
+      "median_delay_s": 60.0,
+      "control_pumps": 0,
+      "events": {
+        "GVT-BTC": {
+          "delay_s": 60.0,
+          "control_pumps": 0,
+          "alerts": [
+            {
+              "type": "PUMP_SUSPECTED",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T17:59:00.000000Z",
+              "minutes_from_label": 0.0,
+              "price_change_pct": 27.47580044676096,
+              "risk": 0.9395,
+              "severity": "critical",
+              "rule": "pump-v1-det05-B",
+              "reasons": [
+                "VOLUME_Z_HIGH",
+                "PRICE_SPIKE",
+                "TAKER_BUY_DOMINANT"
+              ]
+            },
+            {
+              "type": "DUMP_PHASE",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T18:00:00.000000Z",
+              "minutes_from_label": 1.0,
+              "price_change_pct": -16.355140186915875,
+              "risk": 0.7726,
+              "severity": "high",
+              "rule": "dump-v1-det05-15",
+              "reasons": [
+                "PRICE_DROP_AFTER_PUMP"
+              ]
+            }
+          ]
+        },
+        "GTO-BTC": {
+          "delay_s": null,
+          "control_pumps": 0,
+          "alerts": []
+        }
+      }
+    },
+    "C-10": {
+      "pump_rule": {
+        "version": "pump-v1-det05-C",
+        "volume_z_min": 5.0,
+        "price_change_pct_min": 5,
+        "taker_buy_ratio_min": 0.75,
+        "min_trades": 20
+      },
+      "dump_rule": {
+        "version": "dump-v1",
+        "price_change_pct_max": -10.0
+      },
+      "pumps": 1,
+      "dumps": 1,
+      "detected_events": 1,
+      "n_events": 2,
+      "recall": 0.5,
+      "precision": 1.0,
+      "median_delay_s": 60.0,
+      "control_pumps": 0,
+      "events": {
+        "GVT-BTC": {
+          "delay_s": 60.0,
+          "control_pumps": 0,
+          "alerts": [
+            {
+              "type": "PUMP_SUSPECTED",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T17:59:00.000000Z",
+              "minutes_from_label": 0.0,
+              "price_change_pct": 27.47580044676096,
+              "risk": 0.9395,
+              "severity": "critical",
+              "rule": "pump-v1-det05-C",
+              "reasons": [
+                "VOLUME_Z_HIGH",
+                "PRICE_SPIKE",
+                "TAKER_BUY_DOMINANT"
+              ]
+            },
+            {
+              "type": "DUMP_PHASE",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T18:00:00.000000Z",
+              "minutes_from_label": 1.0,
+              "price_change_pct": -16.355140186915875,
+              "risk": 0.9089,
+              "severity": "critical",
+              "rule": "dump-v1",
+              "reasons": [
+                "PRICE_DROP_AFTER_PUMP"
+              ]
+            }
+          ]
+        },
+        "GTO-BTC": {
+          "delay_s": null,
+          "control_pumps": 0,
+          "alerts": []
+        }
+      }
+    },
+    "C-5": {
+      "pump_rule": {
+        "version": "pump-v1-det05-C",
+        "volume_z_min": 5.0,
+        "price_change_pct_min": 5,
+        "taker_buy_ratio_min": 0.75,
+        "min_trades": 20
+      },
+      "dump_rule": {
+        "version": "dump-v1-det05-5",
+        "price_change_pct_max": -5
+      },
+      "pumps": 1,
+      "dumps": 1,
+      "detected_events": 1,
+      "n_events": 2,
+      "recall": 0.5,
+      "precision": 1.0,
+      "median_delay_s": 60.0,
+      "control_pumps": 0,
+      "events": {
+        "GVT-BTC": {
+          "delay_s": 60.0,
+          "control_pumps": 0,
+          "alerts": [
+            {
+              "type": "PUMP_SUSPECTED",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T17:59:00.000000Z",
+              "minutes_from_label": 0.0,
+              "price_change_pct": 27.47580044676096,
+              "risk": 0.9395,
+              "severity": "critical",
+              "rule": "pump-v1-det05-C",
+              "reasons": [
+                "VOLUME_Z_HIGH",
+                "PRICE_SPIKE",
+                "TAKER_BUY_DOMINANT"
+              ]
+            },
+            {
+              "type": "DUMP_PHASE",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T18:00:00.000000Z",
+              "minutes_from_label": 1.0,
+              "price_change_pct": -16.355140186915875,
+              "risk": 1.0,
+              "severity": "critical",
+              "rule": "dump-v1-det05-5",
+              "reasons": [
+                "PRICE_DROP_AFTER_PUMP"
+              ]
+            }
+          ]
+        },
+        "GTO-BTC": {
+          "delay_s": null,
+          "control_pumps": 0,
+          "alerts": []
+        }
+      }
+    },
+    "C-15": {
+      "pump_rule": {
+        "version": "pump-v1-det05-C",
+        "volume_z_min": 5.0,
+        "price_change_pct_min": 5,
+        "taker_buy_ratio_min": 0.75,
+        "min_trades": 20
+      },
+      "dump_rule": {
+        "version": "dump-v1-det05-15",
+        "price_change_pct_max": -15
+      },
+      "pumps": 1,
+      "dumps": 1,
+      "detected_events": 1,
+      "n_events": 2,
+      "recall": 0.5,
+      "precision": 1.0,
+      "median_delay_s": 60.0,
+      "control_pumps": 0,
+      "events": {
+        "GVT-BTC": {
+          "delay_s": 60.0,
+          "control_pumps": 0,
+          "alerts": [
+            {
+              "type": "PUMP_SUSPECTED",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T17:59:00.000000Z",
+              "minutes_from_label": 0.0,
+              "price_change_pct": 27.47580044676096,
+              "risk": 0.9395,
+              "severity": "critical",
+              "rule": "pump-v1-det05-C",
+              "reasons": [
+                "VOLUME_Z_HIGH",
+                "PRICE_SPIKE",
+                "TAKER_BUY_DOMINANT"
+              ]
+            },
+            {
+              "type": "DUMP_PHASE",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T18:00:00.000000Z",
+              "minutes_from_label": 1.0,
+              "price_change_pct": -16.355140186915875,
+              "risk": 0.7726,
+              "severity": "high",
+              "rule": "dump-v1-det05-15",
+              "reasons": [
+                "PRICE_DROP_AFTER_PUMP"
+              ]
+            }
+          ]
+        },
+        "GTO-BTC": {
+          "delay_s": null,
+          "control_pumps": 0,
+          "alerts": []
+        }
+      }
+    },
+    "D-10": {
+      "pump_rule": {
+        "version": "pump-v1-det05-D",
+        "volume_z_min": 5.0,
+        "price_change_pct_min": 15.0,
+        "taker_buy_ratio_min": 0.7,
+        "min_trades": 20
+      },
+      "dump_rule": {
+        "version": "dump-v1",
+        "price_change_pct_max": -10.0
+      },
+      "pumps": 1,
+      "dumps": 1,
+      "detected_events": 1,
+      "n_events": 2,
+      "recall": 0.5,
+      "precision": 1.0,
+      "median_delay_s": 60.0,
+      "control_pumps": 0,
+      "events": {
+        "GVT-BTC": {
+          "delay_s": 60.0,
+          "control_pumps": 0,
+          "alerts": [
+            {
+              "type": "PUMP_SUSPECTED",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T17:59:00.000000Z",
+              "minutes_from_label": 0.0,
+              "price_change_pct": 27.47580044676096,
+              "risk": 0.9255,
+              "severity": "critical",
+              "rule": "pump-v1-det05-D",
+              "reasons": [
+                "VOLUME_Z_HIGH",
+                "PRICE_SPIKE",
+                "TAKER_BUY_DOMINANT"
+              ]
+            },
+            {
+              "type": "DUMP_PHASE",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T18:00:00.000000Z",
+              "minutes_from_label": 1.0,
+              "price_change_pct": -16.355140186915875,
+              "risk": 0.9089,
+              "severity": "critical",
+              "rule": "dump-v1",
+              "reasons": [
+                "PRICE_DROP_AFTER_PUMP"
+              ]
+            }
+          ]
+        },
+        "GTO-BTC": {
+          "delay_s": null,
+          "control_pumps": 0,
+          "alerts": []
+        }
+      }
+    },
+    "D-5": {
+      "pump_rule": {
+        "version": "pump-v1-det05-D",
+        "volume_z_min": 5.0,
+        "price_change_pct_min": 15.0,
+        "taker_buy_ratio_min": 0.7,
+        "min_trades": 20
+      },
+      "dump_rule": {
+        "version": "dump-v1-det05-5",
+        "price_change_pct_max": -5
+      },
+      "pumps": 1,
+      "dumps": 1,
+      "detected_events": 1,
+      "n_events": 2,
+      "recall": 0.5,
+      "precision": 1.0,
+      "median_delay_s": 60.0,
+      "control_pumps": 0,
+      "events": {
+        "GVT-BTC": {
+          "delay_s": 60.0,
+          "control_pumps": 0,
+          "alerts": [
+            {
+              "type": "PUMP_SUSPECTED",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T17:59:00.000000Z",
+              "minutes_from_label": 0.0,
+              "price_change_pct": 27.47580044676096,
+              "risk": 0.9255,
+              "severity": "critical",
+              "rule": "pump-v1-det05-D",
+              "reasons": [
+                "VOLUME_Z_HIGH",
+                "PRICE_SPIKE",
+                "TAKER_BUY_DOMINANT"
+              ]
+            },
+            {
+              "type": "DUMP_PHASE",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T18:00:00.000000Z",
+              "minutes_from_label": 1.0,
+              "price_change_pct": -16.355140186915875,
+              "risk": 1.0,
+              "severity": "critical",
+              "rule": "dump-v1-det05-5",
+              "reasons": [
+                "PRICE_DROP_AFTER_PUMP"
+              ]
+            }
+          ]
+        },
+        "GTO-BTC": {
+          "delay_s": null,
+          "control_pumps": 0,
+          "alerts": []
+        }
+      }
+    },
+    "D-15": {
+      "pump_rule": {
+        "version": "pump-v1-det05-D",
+        "volume_z_min": 5.0,
+        "price_change_pct_min": 15.0,
+        "taker_buy_ratio_min": 0.7,
+        "min_trades": 20
+      },
+      "dump_rule": {
+        "version": "dump-v1-det05-15",
+        "price_change_pct_max": -15
+      },
+      "pumps": 1,
+      "dumps": 1,
+      "detected_events": 1,
+      "n_events": 2,
+      "recall": 0.5,
+      "precision": 1.0,
+      "median_delay_s": 60.0,
+      "control_pumps": 0,
+      "events": {
+        "GVT-BTC": {
+          "delay_s": 60.0,
+          "control_pumps": 0,
+          "alerts": [
+            {
+              "type": "PUMP_SUSPECTED",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T17:59:00.000000Z",
+              "minutes_from_label": 0.0,
+              "price_change_pct": 27.47580044676096,
+              "risk": 0.9255,
+              "severity": "critical",
+              "rule": "pump-v1-det05-D",
+              "reasons": [
+                "VOLUME_Z_HIGH",
+                "PRICE_SPIKE",
+                "TAKER_BUY_DOMINANT"
+              ]
+            },
+            {
+              "type": "DUMP_PHASE",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T18:00:00.000000Z",
+              "minutes_from_label": 1.0,
+              "price_change_pct": -16.355140186915875,
+              "risk": 0.7726,
+              "severity": "high",
+              "rule": "dump-v1-det05-15",
+              "reasons": [
+                "PRICE_DROP_AFTER_PUMP"
+              ]
+            }
+          ]
+        },
+        "GTO-BTC": {
+          "delay_s": null,
+          "control_pumps": 0,
+          "alerts": []
+        }
+      }
+    },
+    "E-10": {
+      "pump_rule": {
+        "version": "pump-v1-det05-E",
+        "volume_z_min": 5.0,
+        "price_change_pct_min": 5,
+        "taker_buy_ratio_min": 0.7,
+        "min_trades": 20
+      },
+      "dump_rule": {
+        "version": "dump-v1",
+        "price_change_pct_max": -10.0
+      },
+      "pumps": 2,
+      "dumps": 1,
+      "detected_events": 2,
+      "n_events": 2,
+      "recall": 1.0,
+      "precision": 1.0,
+      "median_delay_s": 60.0,
+      "control_pumps": 0,
+      "events": {
+        "GVT-BTC": {
+          "delay_s": 60.0,
+          "control_pumps": 0,
+          "alerts": [
+            {
+              "type": "PUMP_SUSPECTED",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T17:59:00.000000Z",
+              "minutes_from_label": 0.0,
+              "price_change_pct": 27.47580044676096,
+              "risk": 0.9395,
+              "severity": "critical",
+              "rule": "pump-v1-det05-E",
+              "reasons": [
+                "VOLUME_Z_HIGH",
+                "PRICE_SPIKE",
+                "TAKER_BUY_DOMINANT"
+              ]
+            },
+            {
+              "type": "DUMP_PHASE",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T18:00:00.000000Z",
+              "minutes_from_label": 1.0,
+              "price_change_pct": -16.355140186915875,
+              "risk": 0.9089,
+              "severity": "critical",
+              "rule": "dump-v1",
+              "reasons": [
+                "PRICE_DROP_AFTER_PUMP"
+              ]
+            }
+          ]
+        },
+        "GTO-BTC": {
+          "delay_s": 60.0,
+          "control_pumps": 0,
+          "alerts": [
+            {
+              "type": "PUMP_SUSPECTED",
+              "case_id": "GTO-BTC:binance:1604419200000000",
+              "window_utc": "2020-11-03T16:00:00.000000Z",
+              "minutes_from_label": 0.0,
+              "price_change_pct": 5.405405405405411,
+              "risk": 0.836,
+              "severity": "high",
+              "rule": "pump-v1-det05-E",
+              "reasons": [
+                "VOLUME_Z_HIGH",
+                "PRICE_SPIKE",
+                "TAKER_BUY_DOMINANT"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "E-5": {
+      "pump_rule": {
+        "version": "pump-v1-det05-E",
+        "volume_z_min": 5.0,
+        "price_change_pct_min": 5,
+        "taker_buy_ratio_min": 0.7,
+        "min_trades": 20
+      },
+      "dump_rule": {
+        "version": "dump-v1-det05-5",
+        "price_change_pct_max": -5
+      },
+      "pumps": 2,
+      "dumps": 2,
+      "detected_events": 2,
+      "n_events": 2,
+      "recall": 1.0,
+      "precision": 1.0,
+      "median_delay_s": 60.0,
+      "control_pumps": 0,
+      "events": {
+        "GVT-BTC": {
+          "delay_s": 60.0,
+          "control_pumps": 0,
+          "alerts": [
+            {
+              "type": "PUMP_SUSPECTED",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T17:59:00.000000Z",
+              "minutes_from_label": 0.0,
+              "price_change_pct": 27.47580044676096,
+              "risk": 0.9395,
+              "severity": "critical",
+              "rule": "pump-v1-det05-E",
+              "reasons": [
+                "VOLUME_Z_HIGH",
+                "PRICE_SPIKE",
+                "TAKER_BUY_DOMINANT"
+              ]
+            },
+            {
+              "type": "DUMP_PHASE",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T18:00:00.000000Z",
+              "minutes_from_label": 1.0,
+              "price_change_pct": -16.355140186915875,
+              "risk": 1.0,
+              "severity": "critical",
+              "rule": "dump-v1-det05-5",
+              "reasons": [
+                "PRICE_DROP_AFTER_PUMP"
+              ]
+            }
+          ]
+        },
+        "GTO-BTC": {
+          "delay_s": 60.0,
+          "control_pumps": 0,
+          "alerts": [
+            {
+              "type": "PUMP_SUSPECTED",
+              "case_id": "GTO-BTC:binance:1604419200000000",
+              "window_utc": "2020-11-03T16:00:00.000000Z",
+              "minutes_from_label": 0.0,
+              "price_change_pct": 5.405405405405411,
+              "risk": 0.836,
+              "severity": "high",
+              "rule": "pump-v1-det05-E",
+              "reasons": [
+                "VOLUME_Z_HIGH",
+                "PRICE_SPIKE",
+                "TAKER_BUY_DOMINANT"
+              ]
+            },
+            {
+              "type": "DUMP_PHASE",
+              "case_id": "GTO-BTC:binance:1604419200000000",
+              "window_utc": "2020-11-03T16:17:00.000000Z",
+              "minutes_from_label": 17.0,
+              "price_change_pct": -5.128205128205133,
+              "risk": 0.7564,
+              "severity": "high",
+              "rule": "dump-v1-det05-5",
+              "reasons": [
+                "PRICE_DROP_AFTER_PUMP"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "E-15": {
+      "pump_rule": {
+        "version": "pump-v1-det05-E",
+        "volume_z_min": 5.0,
+        "price_change_pct_min": 5,
+        "taker_buy_ratio_min": 0.7,
+        "min_trades": 20
+      },
+      "dump_rule": {
+        "version": "dump-v1-det05-15",
+        "price_change_pct_max": -15
+      },
+      "pumps": 2,
+      "dumps": 1,
+      "detected_events": 2,
+      "n_events": 2,
+      "recall": 1.0,
+      "precision": 1.0,
+      "median_delay_s": 60.0,
+      "control_pumps": 0,
+      "events": {
+        "GVT-BTC": {
+          "delay_s": 60.0,
+          "control_pumps": 0,
+          "alerts": [
+            {
+              "type": "PUMP_SUSPECTED",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T17:59:00.000000Z",
+              "minutes_from_label": 0.0,
+              "price_change_pct": 27.47580044676096,
+              "risk": 0.9395,
+              "severity": "critical",
+              "rule": "pump-v1-det05-E",
+              "reasons": [
+                "VOLUME_Z_HIGH",
+                "PRICE_SPIKE",
+                "TAKER_BUY_DOMINANT"
+              ]
+            },
+            {
+              "type": "DUMP_PHASE",
+              "case_id": "GVT-BTC:binance:1600365540000000",
+              "window_utc": "2020-09-17T18:00:00.000000Z",
+              "minutes_from_label": 1.0,
+              "price_change_pct": -16.355140186915875,
+              "risk": 0.7726,
+              "severity": "high",
+              "rule": "dump-v1-det05-15",
+              "reasons": [
+                "PRICE_DROP_AFTER_PUMP"
+              ]
+            }
+          ]
+        },
+        "GTO-BTC": {
+          "delay_s": 60.0,
+          "control_pumps": 0,
+          "alerts": [
+            {
+              "type": "PUMP_SUSPECTED",
+              "case_id": "GTO-BTC:binance:1604419200000000",
+              "window_utc": "2020-11-03T16:00:00.000000Z",
+              "minutes_from_label": 0.0,
+              "price_change_pct": 5.405405405405411,
+              "risk": 0.836,
+              "severity": "high",
+              "rule": "pump-v1-det05-E",
+              "reasons": [
+                "VOLUME_Z_HIGH",
+                "PRICE_SPIKE",
+                "TAKER_BUY_DOMINANT"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

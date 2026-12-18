@@ -1,0 +1,4 @@
+base,baseline_day,control_day,event_day,hour_utc,role,other_label_utc
+GVT,2020-09-15,2020-09-16,2020-09-17,17:59,regression,18:00
+GTO,2020-11-01,2020-11-02,2020-11-03,16:00,candidate,
+DNT,2020-02-25,2020-02-26,2020-02-27,16:00,reserve,

@@ -1,0 +1,1297 @@
+[
+  {
+    "trial": "E-5",
+    "symbol": "GVT-BTC",
+    "run_id": "det01-gvt-btc-2bf36b9c45fb",
+    "speed": 0,
+    "trades": 11340,
+    "features": 1962,
+    "alerts": 4,
+    "alert_rows": [
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 0,
+        "offset": 0,
+        "record": {
+          "schema_version": "1.0",
+          "alert_id": "09ead505-f641-4f48-b707-0f5992b21697",
+          "case_id": "GVT-BTC:binance:1600365540000000",
+          "alert_type": "PUMP_SUSPECTED",
+          "symbol": "GVT-BTC",
+          "exchange": "binance",
+          "window_start_ts_us": 1600365540000000,
+          "window_end_ts_us": 1600365600000000,
+          "detected_at_ts_us": 1797074944643167,
+          "risk_score": 0.9395,
+          "severity": "critical",
+          "reasons": [
+            {
+              "code": "VOLUME_Z_HIGH",
+              "value": 233.761,
+              "threshold": 5,
+              "description": null
+            },
+            {
+              "code": "PRICE_SPIKE",
+              "value": 27.476,
+              "threshold": 5,
+              "description": null
+            },
+            {
+              "code": "TAKER_BUY_DOMINANT",
+              "value": 0.8184,
+              "threshold": 0.7,
+              "description": null
+            }
+          ],
+          "evidence": {
+            "trade_count": 526,
+            "volume_usd": 88970.66270330065,
+            "baseline_volume_usd": 212.14718298898575,
+            "volume_z": 233.7606686286875,
+            "open": 0.0001343,
+            "close": 0.0001712,
+            "price_change_pct": 27.47580044676096,
+            "taker_buy_ratio": 0.818423633524089,
+            "is_complete": true,
+            "baseline_source": "redis"
+          },
+          "rule_version": "pump-v1-det05-E",
+          "model_version": null,
+          "replay_run_id": "det01-gvt-btc-2bf36b9c45fb"
+        }
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 0,
+        "offset": 1,
+        "record": {
+          "schema_version": "1.0",
+          "alert_id": "c8f0aa1c-022b-4f56-81a6-534256c306bb",
+          "case_id": "GVT-BTC:binance:1600365540000000",
+          "alert_type": "DUMP_PHASE",
+          "symbol": "GVT-BTC",
+          "exchange": "binance",
+          "window_start_ts_us": 1600365600000000,
+          "window_end_ts_us": 1600365660000000,
+          "detected_at_ts_us": 1797074944664073,
+          "risk_score": 1,
+          "severity": "critical",
+          "reasons": [
+            {
+              "code": "PRICE_DROP_AFTER_PUMP",
+              "value": -16.355,
+              "threshold": -5,
+              "description": null
+            }
+          ],
+          "evidence": {
+            "trade_count": 1776,
+            "volume_usd": 167012.51884822582,
+            "baseline_volume_usd": 572.1412374726445,
+            "volume_z": 162.58742556870996,
+            "open": 0.0001712,
+            "close": 0.0001432,
+            "price_change_pct": -16.355140186915875,
+            "taker_buy_ratio": 0.5529911792443936,
+            "is_complete": true,
+            "baseline_source": "redis"
+          },
+          "rule_version": "dump-v1-det05-5",
+          "model_version": null,
+          "replay_run_id": "det01-gvt-btc-2bf36b9c45fb"
+        }
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 1,
+        "offset": 0,
+        "record": {
+          "schema_version": "1.0",
+          "alert_id": "f973bb85-15e3-424f-a35a-d453777e9901",
+          "case_id": "GVT-BTC:ALL:1600365540000000",
+          "alert_type": "PUMP_SUSPECTED",
+          "symbol": "GVT-BTC",
+          "exchange": "ALL",
+          "window_start_ts_us": 1600365540000000,
+          "window_end_ts_us": 1600365600000000,
+          "detected_at_ts_us": 1797074944631174,
+          "risk_score": 0.9395,
+          "severity": "critical",
+          "reasons": [
+            {
+              "code": "VOLUME_Z_HIGH",
+              "value": 233.761,
+              "threshold": 5,
+              "description": null
+            },
+            {
+              "code": "PRICE_SPIKE",
+              "value": 27.476,
+              "threshold": 5,
+              "description": null
+            },
+            {
+              "code": "TAKER_BUY_DOMINANT",
+              "value": 0.8184,
+              "threshold": 0.7,
+              "description": null
+            }
+          ],
+          "evidence": {
+            "trade_count": 526,
+            "volume_usd": 88970.66270330065,
+            "baseline_volume_usd": 212.14718298898575,
+            "volume_z": 233.7606686286875,
+            "open": 0.0001343,
+            "close": 0.0001712,
+            "price_change_pct": 27.47580044676096,
+            "taker_buy_ratio": 0.818423633524089,
+            "is_complete": true,
+            "baseline_source": "redis"
+          },
+          "rule_version": "pump-v1-det05-E",
+          "model_version": null,
+          "replay_run_id": "det01-gvt-btc-2bf36b9c45fb"
+        }
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 1,
+        "offset": 1,
+        "record": {
+          "schema_version": "1.0",
+          "alert_id": "4f5bc457-b587-442e-b653-f01c5e892a28",
+          "case_id": "GVT-BTC:ALL:1600365540000000",
+          "alert_type": "DUMP_PHASE",
+          "symbol": "GVT-BTC",
+          "exchange": "ALL",
+          "window_start_ts_us": 1600365600000000,
+          "window_end_ts_us": 1600365660000000,
+          "detected_at_ts_us": 1797074944662932,
+          "risk_score": 1,
+          "severity": "critical",
+          "reasons": [
+            {
+              "code": "PRICE_DROP_AFTER_PUMP",
+              "value": -16.355,
+              "threshold": -5,
+              "description": null
+            }
+          ],
+          "evidence": {
+            "trade_count": 1776,
+            "volume_usd": 167012.51884822582,
+            "baseline_volume_usd": 572.1412374726445,
+            "volume_z": 162.58742556870996,
+            "open": 0.0001712,
+            "close": 0.0001432,
+            "price_change_pct": -16.355140186915875,
+            "taker_buy_ratio": 0.5529911792443936,
+            "is_complete": true,
+            "baseline_source": "redis"
+          },
+          "rule_version": "dump-v1-det05-5",
+          "model_version": null,
+          "replay_run_id": "det01-gvt-btc-2bf36b9c45fb"
+        }
+      }
+    ],
+    "send_seconds": 0.814,
+    "flink_seconds": 35.226,
+    "offsets": [
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 0,
+        "start": 0,
+        "end_exclusive": 2
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 1,
+        "start": 0,
+        "end_exclusive": 2
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 2,
+        "start": 0,
+        "end_exclusive": 0
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 0,
+        "start": 0,
+        "end_exclusive": 0
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 1,
+        "start": 0,
+        "end_exclusive": 11340
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 2,
+        "start": 0,
+        "end_exclusive": 0
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 0,
+        "start": 0,
+        "end_exclusive": 0
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 1,
+        "start": 0,
+        "end_exclusive": 0
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 2,
+        "start": 0,
+        "end_exclusive": 1962
+      }
+    ],
+    "parity": {
+      "features": true,
+      "alerts": true
+    }
+  },
+  {
+    "trial": "E-5",
+    "symbol": "GTO-BTC",
+    "run_id": "det01-gto-btc-fc8ca5ff7071",
+    "speed": 0,
+    "trades": 2712,
+    "features": 662,
+    "alerts": 4,
+    "alert_rows": [
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 1,
+        "offset": 2,
+        "record": {
+          "schema_version": "1.0",
+          "alert_id": "c71bf575-a3cd-4b7f-b0a0-30b573cab32d",
+          "case_id": "GTO-BTC:binance:1604419200000000",
+          "alert_type": "PUMP_SUSPECTED",
+          "symbol": "GTO-BTC",
+          "exchange": "binance",
+          "window_start_ts_us": 1604419200000000,
+          "window_end_ts_us": 1604419260000000,
+          "detected_at_ts_us": 1797074972896323,
+          "risk_score": 0.836,
+          "severity": "high",
+          "reasons": [
+            {
+              "code": "VOLUME_Z_HIGH",
+              "value": 261.192,
+              "threshold": 5,
+              "description": null
+            },
+            {
+              "code": "PRICE_SPIKE",
+              "value": 5.405,
+              "threshold": 5,
+              "description": null
+            },
+            {
+              "code": "TAKER_BUY_DOMINANT",
+              "value": 0.7377,
+              "threshold": 0.7,
+              "description": null
+            }
+          ],
+          "evidence": {
+            "trade_count": 119,
+            "volume_usd": 21079.921486682393,
+            "baseline_volume_usd": 41.74884220366667,
+            "volume_z": 261.1916268089174,
+            "open": 3.7e-7,
+            "close": 3.9e-7,
+            "price_change_pct": 5.405405405405411,
+            "taker_buy_ratio": 0.7377113316395705,
+            "is_complete": true,
+            "baseline_source": "redis"
+          },
+          "rule_version": "pump-v1-det05-E",
+          "model_version": null,
+          "replay_run_id": "det01-gto-btc-fc8ca5ff7071"
+        }
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 1,
+        "offset": 3,
+        "record": {
+          "schema_version": "1.0",
+          "alert_id": "4510e851-a284-442f-b7f7-53a9c721435e",
+          "case_id": "GTO-BTC:binance:1604419200000000",
+          "alert_type": "DUMP_PHASE",
+          "symbol": "GTO-BTC",
+          "exchange": "binance",
+          "window_start_ts_us": 1604420220000000,
+          "window_end_ts_us": 1604420280000000,
+          "detected_at_ts_us": 1797074972911884,
+          "risk_score": 0.7564,
+          "severity": "high",
+          "reasons": [
+            {
+              "code": "PRICE_DROP_AFTER_PUMP",
+              "value": -5.128,
+              "threshold": -5,
+              "description": null
+            }
+          ],
+          "evidence": {
+            "trade_count": 15,
+            "volume_usd": 3656.6593471233,
+            "baseline_volume_usd": 41.74884220366667,
+            "volume_z": 44.87958015671083,
+            "open": 3.9e-7,
+            "close": 3.7e-7,
+            "price_change_pct": -5.128205128205133,
+            "taker_buy_ratio": 0.002196521746562415,
+            "is_complete": true,
+            "baseline_source": "redis"
+          },
+          "rule_version": "dump-v1-det05-5",
+          "model_version": null,
+          "replay_run_id": "det01-gto-btc-fc8ca5ff7071"
+        }
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 2,
+        "offset": 0,
+        "record": {
+          "schema_version": "1.0",
+          "alert_id": "b077b938-46fa-498d-a3c9-9d7692b98ffb",
+          "case_id": "GTO-BTC:ALL:1604419200000000",
+          "alert_type": "PUMP_SUSPECTED",
+          "symbol": "GTO-BTC",
+          "exchange": "ALL",
+          "window_start_ts_us": 1604419200000000,
+          "window_end_ts_us": 1604419260000000,
+          "detected_at_ts_us": 1797074972894336,
+          "risk_score": 0.836,
+          "severity": "high",
+          "reasons": [
+            {
+              "code": "VOLUME_Z_HIGH",
+              "value": 261.192,
+              "threshold": 5,
+              "description": null
+            },
+            {
+              "code": "PRICE_SPIKE",
+              "value": 5.405,
+              "threshold": 5,
+              "description": null
+            },
+            {
+              "code": "TAKER_BUY_DOMINANT",
+              "value": 0.7377,
+              "threshold": 0.7,
+              "description": null
+            }
+          ],
+          "evidence": {
+            "trade_count": 119,
+            "volume_usd": 21079.921486682393,
+            "baseline_volume_usd": 41.74884220366667,
+            "volume_z": 261.1916268089174,
+            "open": 3.7e-7,
+            "close": 3.9e-7,
+            "price_change_pct": 5.405405405405411,
+            "taker_buy_ratio": 0.7377113316395705,
+            "is_complete": true,
+            "baseline_source": "redis"
+          },
+          "rule_version": "pump-v1-det05-E",
+          "model_version": null,
+          "replay_run_id": "det01-gto-btc-fc8ca5ff7071"
+        }
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 2,
+        "offset": 1,
+        "record": {
+          "schema_version": "1.0",
+          "alert_id": "0bd3746d-d5d9-46cb-87d7-f23949a022d2",
+          "case_id": "GTO-BTC:ALL:1604419200000000",
+          "alert_type": "DUMP_PHASE",
+          "symbol": "GTO-BTC",
+          "exchange": "ALL",
+          "window_start_ts_us": 1604420220000000,
+          "window_end_ts_us": 1604420280000000,
+          "detected_at_ts_us": 1797074972911017,
+          "risk_score": 0.7564,
+          "severity": "high",
+          "reasons": [
+            {
+              "code": "PRICE_DROP_AFTER_PUMP",
+              "value": -5.128,
+              "threshold": -5,
+              "description": null
+            }
+          ],
+          "evidence": {
+            "trade_count": 15,
+            "volume_usd": 3656.6593471233,
+            "baseline_volume_usd": 41.74884220366667,
+            "volume_z": 44.87958015671083,
+            "open": 3.9e-7,
+            "close": 3.7e-7,
+            "price_change_pct": -5.128205128205133,
+            "taker_buy_ratio": 0.002196521746562415,
+            "is_complete": true,
+            "baseline_source": "redis"
+          },
+          "rule_version": "dump-v1-det05-5",
+          "model_version": null,
+          "replay_run_id": "det01-gto-btc-fc8ca5ff7071"
+        }
+      }
+    ],
+    "send_seconds": 0.179,
+    "flink_seconds": 22.581,
+    "offsets": [
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 0,
+        "start": 2,
+        "end_exclusive": 2
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 1,
+        "start": 2,
+        "end_exclusive": 4
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 2,
+        "start": 0,
+        "end_exclusive": 2
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 0,
+        "start": 0,
+        "end_exclusive": 0
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 1,
+        "start": 11340,
+        "end_exclusive": 11340
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 2,
+        "start": 0,
+        "end_exclusive": 2712
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 0,
+        "start": 0,
+        "end_exclusive": 0
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 1,
+        "start": 0,
+        "end_exclusive": 662
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 2,
+        "start": 1962,
+        "end_exclusive": 1962
+      }
+    ],
+    "parity": {
+      "features": true,
+      "alerts": true
+    }
+  },
+  {
+    "trial": "E-10",
+    "symbol": "GVT-BTC",
+    "run_id": "det01-gvt-btc-2220c55a9346",
+    "speed": 0,
+    "trades": 11340,
+    "features": 1962,
+    "alerts": 4,
+    "alert_rows": [
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 0,
+        "offset": 2,
+        "record": {
+          "schema_version": "1.0",
+          "alert_id": "084de6d4-e2dd-4c03-a3a2-075233d62524",
+          "case_id": "GVT-BTC:binance:1600365540000000",
+          "alert_type": "PUMP_SUSPECTED",
+          "symbol": "GVT-BTC",
+          "exchange": "binance",
+          "window_start_ts_us": 1600365540000000,
+          "window_end_ts_us": 1600365600000000,
+          "detected_at_ts_us": 1797075009277380,
+          "risk_score": 0.9395,
+          "severity": "critical",
+          "reasons": [
+            {
+              "code": "VOLUME_Z_HIGH",
+              "value": 233.761,
+              "threshold": 5,
+              "description": null
+            },
+            {
+              "code": "PRICE_SPIKE",
+              "value": 27.476,
+              "threshold": 5,
+              "description": null
+            },
+            {
+              "code": "TAKER_BUY_DOMINANT",
+              "value": 0.8184,
+              "threshold": 0.7,
+              "description": null
+            }
+          ],
+          "evidence": {
+            "trade_count": 526,
+            "volume_usd": 88970.66270330065,
+            "baseline_volume_usd": 212.14718298898575,
+            "volume_z": 233.7606686286875,
+            "open": 0.0001343,
+            "close": 0.0001712,
+            "price_change_pct": 27.47580044676096,
+            "taker_buy_ratio": 0.818423633524089,
+            "is_complete": true,
+            "baseline_source": "redis"
+          },
+          "rule_version": "pump-v1-det05-E",
+          "model_version": null,
+          "replay_run_id": "det01-gvt-btc-2220c55a9346"
+        }
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 0,
+        "offset": 3,
+        "record": {
+          "schema_version": "1.0",
+          "alert_id": "a303a226-7692-49b9-80d9-356517d92498",
+          "case_id": "GVT-BTC:binance:1600365540000000",
+          "alert_type": "DUMP_PHASE",
+          "symbol": "GVT-BTC",
+          "exchange": "binance",
+          "window_start_ts_us": 1600365600000000,
+          "window_end_ts_us": 1600365660000000,
+          "detected_at_ts_us": 1797075011275947,
+          "risk_score": 0.9089,
+          "severity": "critical",
+          "reasons": [
+            {
+              "code": "PRICE_DROP_AFTER_PUMP",
+              "value": -16.355,
+              "threshold": -10,
+              "description": null
+            }
+          ],
+          "evidence": {
+            "trade_count": 1776,
+            "volume_usd": 167012.51884822582,
+            "baseline_volume_usd": 572.1412374726445,
+            "volume_z": 162.58742556870996,
+            "open": 0.0001712,
+            "close": 0.0001432,
+            "price_change_pct": -16.355140186915875,
+            "taker_buy_ratio": 0.5529911792443936,
+            "is_complete": true,
+            "baseline_source": "redis"
+          },
+          "rule_version": "dump-v1",
+          "model_version": null,
+          "replay_run_id": "det01-gvt-btc-2220c55a9346"
+        }
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 1,
+        "offset": 4,
+        "record": {
+          "schema_version": "1.0",
+          "alert_id": "0e9d940b-c7b6-40b1-9f4b-d2de92c27e42",
+          "case_id": "GVT-BTC:ALL:1600365540000000",
+          "alert_type": "PUMP_SUSPECTED",
+          "symbol": "GVT-BTC",
+          "exchange": "ALL",
+          "window_start_ts_us": 1600365540000000,
+          "window_end_ts_us": 1600365600000000,
+          "detected_at_ts_us": 1797075009275141,
+          "risk_score": 0.9395,
+          "severity": "critical",
+          "reasons": [
+            {
+              "code": "VOLUME_Z_HIGH",
+              "value": 233.761,
+              "threshold": 5,
+              "description": null
+            },
+            {
+              "code": "PRICE_SPIKE",
+              "value": 27.476,
+              "threshold": 5,
+              "description": null
+            },
+            {
+              "code": "TAKER_BUY_DOMINANT",
+              "value": 0.8184,
+              "threshold": 0.7,
+              "description": null
+            }
+          ],
+          "evidence": {
+            "trade_count": 526,
+            "volume_usd": 88970.66270330065,
+            "baseline_volume_usd": 212.14718298898575,
+            "volume_z": 233.7606686286875,
+            "open": 0.0001343,
+            "close": 0.0001712,
+            "price_change_pct": 27.47580044676096,
+            "taker_buy_ratio": 0.818423633524089,
+            "is_complete": true,
+            "baseline_source": "redis"
+          },
+          "rule_version": "pump-v1-det05-E",
+          "model_version": null,
+          "replay_run_id": "det01-gvt-btc-2220c55a9346"
+        }
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 1,
+        "offset": 5,
+        "record": {
+          "schema_version": "1.0",
+          "alert_id": "1f771be7-ad9c-4506-908c-8234d75d6248",
+          "case_id": "GVT-BTC:ALL:1600365540000000",
+          "alert_type": "DUMP_PHASE",
+          "symbol": "GVT-BTC",
+          "exchange": "ALL",
+          "window_start_ts_us": 1600365600000000,
+          "window_end_ts_us": 1600365660000000,
+          "detected_at_ts_us": 1797075011272895,
+          "risk_score": 0.9089,
+          "severity": "critical",
+          "reasons": [
+            {
+              "code": "PRICE_DROP_AFTER_PUMP",
+              "value": -16.355,
+              "threshold": -10,
+              "description": null
+            }
+          ],
+          "evidence": {
+            "trade_count": 1776,
+            "volume_usd": 167012.51884822582,
+            "baseline_volume_usd": 572.1412374726445,
+            "volume_z": 162.58742556870996,
+            "open": 0.0001712,
+            "close": 0.0001432,
+            "price_change_pct": -16.355140186915875,
+            "taker_buy_ratio": 0.5529911792443936,
+            "is_complete": true,
+            "baseline_source": "redis"
+          },
+          "rule_version": "dump-v1",
+          "model_version": null,
+          "replay_run_id": "det01-gvt-btc-2220c55a9346"
+        }
+      }
+    ],
+    "send_seconds": 0.788,
+    "flink_seconds": 39.895,
+    "offsets": [
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 0,
+        "start": 2,
+        "end_exclusive": 4
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 1,
+        "start": 4,
+        "end_exclusive": 6
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 2,
+        "start": 2,
+        "end_exclusive": 2
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 0,
+        "start": 0,
+        "end_exclusive": 0
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 1,
+        "start": 11340,
+        "end_exclusive": 22680
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 2,
+        "start": 2712,
+        "end_exclusive": 2712
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 0,
+        "start": 0,
+        "end_exclusive": 0
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 1,
+        "start": 662,
+        "end_exclusive": 662
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 2,
+        "start": 1962,
+        "end_exclusive": 3924
+      }
+    ],
+    "parity": {
+      "features": true,
+      "alerts": true
+    }
+  },
+  {
+    "trial": "E-10",
+    "symbol": "GTO-BTC",
+    "run_id": "det01-gto-btc-bc85313e189f",
+    "speed": 0,
+    "trades": 2712,
+    "features": 662,
+    "alerts": 2,
+    "alert_rows": [
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 1,
+        "offset": 6,
+        "record": {
+          "schema_version": "1.0",
+          "alert_id": "243683fd-7331-405c-bb7b-bd6ef0d692b1",
+          "case_id": "GTO-BTC:binance:1604419200000000",
+          "alert_type": "PUMP_SUSPECTED",
+          "symbol": "GTO-BTC",
+          "exchange": "binance",
+          "window_start_ts_us": 1604419200000000,
+          "window_end_ts_us": 1604419260000000,
+          "detected_at_ts_us": 1797075040522481,
+          "risk_score": 0.836,
+          "severity": "high",
+          "reasons": [
+            {
+              "code": "VOLUME_Z_HIGH",
+              "value": 261.192,
+              "threshold": 5,
+              "description": null
+            },
+            {
+              "code": "PRICE_SPIKE",
+              "value": 5.405,
+              "threshold": 5,
+              "description": null
+            },
+            {
+              "code": "TAKER_BUY_DOMINANT",
+              "value": 0.7377,
+              "threshold": 0.7,
+              "description": null
+            }
+          ],
+          "evidence": {
+            "trade_count": 119,
+            "volume_usd": 21079.921486682393,
+            "baseline_volume_usd": 41.74884220366667,
+            "volume_z": 261.1916268089174,
+            "open": 3.7e-7,
+            "close": 3.9e-7,
+            "price_change_pct": 5.405405405405411,
+            "taker_buy_ratio": 0.7377113316395705,
+            "is_complete": true,
+            "baseline_source": "redis"
+          },
+          "rule_version": "pump-v1-det05-E",
+          "model_version": null,
+          "replay_run_id": "det01-gto-btc-bc85313e189f"
+        }
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 2,
+        "offset": 2,
+        "record": {
+          "schema_version": "1.0",
+          "alert_id": "403a4c00-c623-4590-8de7-05bf0b661b79",
+          "case_id": "GTO-BTC:ALL:1604419200000000",
+          "alert_type": "PUMP_SUSPECTED",
+          "symbol": "GTO-BTC",
+          "exchange": "ALL",
+          "window_start_ts_us": 1604419200000000,
+          "window_end_ts_us": 1604419260000000,
+          "detected_at_ts_us": 1797075040516592,
+          "risk_score": 0.836,
+          "severity": "high",
+          "reasons": [
+            {
+              "code": "VOLUME_Z_HIGH",
+              "value": 261.192,
+              "threshold": 5,
+              "description": null
+            },
+            {
+              "code": "PRICE_SPIKE",
+              "value": 5.405,
+              "threshold": 5,
+              "description": null
+            },
+            {
+              "code": "TAKER_BUY_DOMINANT",
+              "value": 0.7377,
+              "threshold": 0.7,
+              "description": null
+            }
+          ],
+          "evidence": {
+            "trade_count": 119,
+            "volume_usd": 21079.921486682393,
+            "baseline_volume_usd": 41.74884220366667,
+            "volume_z": 261.1916268089174,
+            "open": 3.7e-7,
+            "close": 3.9e-7,
+            "price_change_pct": 5.405405405405411,
+            "taker_buy_ratio": 0.7377113316395705,
+            "is_complete": true,
+            "baseline_source": "redis"
+          },
+          "rule_version": "pump-v1-det05-E",
+          "model_version": null,
+          "replay_run_id": "det01-gto-btc-bc85313e189f"
+        }
+      }
+    ],
+    "send_seconds": 0.259,
+    "flink_seconds": 24.741,
+    "offsets": [
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 0,
+        "start": 4,
+        "end_exclusive": 4
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 1,
+        "start": 6,
+        "end_exclusive": 7
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 2,
+        "start": 2,
+        "end_exclusive": 3
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 0,
+        "start": 0,
+        "end_exclusive": 0
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 1,
+        "start": 22680,
+        "end_exclusive": 22680
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 2,
+        "start": 2712,
+        "end_exclusive": 5424
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 0,
+        "start": 0,
+        "end_exclusive": 0
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 1,
+        "start": 662,
+        "end_exclusive": 1324
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 2,
+        "start": 3924,
+        "end_exclusive": 3924
+      }
+    ],
+    "parity": {
+      "features": true,
+      "alerts": true
+    }
+  },
+  {
+    "trial": "A-10",
+    "symbol": "GVT-BTC",
+    "run_id": "det01-gvt-btc-4dc0e7cd708b",
+    "speed": 0,
+    "trades": 11340,
+    "features": 1962,
+    "alerts": 4,
+    "alert_rows": [
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 0,
+        "offset": 4,
+        "record": {
+          "schema_version": "1.0",
+          "alert_id": "864a31a5-3818-478a-9587-3ee68719b93c",
+          "case_id": "GVT-BTC:binance:1600365540000000",
+          "alert_type": "PUMP_SUSPECTED",
+          "symbol": "GVT-BTC",
+          "exchange": "binance",
+          "window_start_ts_us": 1600365540000000,
+          "window_end_ts_us": 1600365600000000,
+          "detected_at_ts_us": 1797075076492748,
+          "risk_score": 0.9255,
+          "severity": "critical",
+          "reasons": [
+            {
+              "code": "VOLUME_Z_HIGH",
+              "value": 233.761,
+              "threshold": 5,
+              "description": null
+            },
+            {
+              "code": "PRICE_SPIKE",
+              "value": 27.476,
+              "threshold": 15,
+              "description": null
+            },
+            {
+              "code": "TAKER_BUY_DOMINANT",
+              "value": 0.8184,
+              "threshold": 0.75,
+              "description": null
+            }
+          ],
+          "evidence": {
+            "trade_count": 526,
+            "volume_usd": 88970.66270330065,
+            "baseline_volume_usd": 212.14718298898575,
+            "volume_z": 233.7606686286875,
+            "open": 0.0001343,
+            "close": 0.0001712,
+            "price_change_pct": 27.47580044676096,
+            "taker_buy_ratio": 0.818423633524089,
+            "is_complete": true,
+            "baseline_source": "redis"
+          },
+          "rule_version": "pump-v1",
+          "model_version": null,
+          "replay_run_id": "det01-gvt-btc-4dc0e7cd708b"
+        }
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 0,
+        "offset": 5,
+        "record": {
+          "schema_version": "1.0",
+          "alert_id": "df3862c4-9a93-4726-86d5-da39452f8825",
+          "case_id": "GVT-BTC:binance:1600365540000000",
+          "alert_type": "DUMP_PHASE",
+          "symbol": "GVT-BTC",
+          "exchange": "binance",
+          "window_start_ts_us": 1600365600000000,
+          "window_end_ts_us": 1600365660000000,
+          "detected_at_ts_us": 1797075079270626,
+          "risk_score": 0.9089,
+          "severity": "critical",
+          "reasons": [
+            {
+              "code": "PRICE_DROP_AFTER_PUMP",
+              "value": -16.355,
+              "threshold": -10,
+              "description": null
+            }
+          ],
+          "evidence": {
+            "trade_count": 1776,
+            "volume_usd": 167012.51884822582,
+            "baseline_volume_usd": 572.1412374726445,
+            "volume_z": 162.58742556870996,
+            "open": 0.0001712,
+            "close": 0.0001432,
+            "price_change_pct": -16.355140186915875,
+            "taker_buy_ratio": 0.5529911792443936,
+            "is_complete": true,
+            "baseline_source": "redis"
+          },
+          "rule_version": "dump-v1",
+          "model_version": null,
+          "replay_run_id": "det01-gvt-btc-4dc0e7cd708b"
+        }
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 1,
+        "offset": 7,
+        "record": {
+          "schema_version": "1.0",
+          "alert_id": "6946c853-831f-425d-bd35-580a79af4091",
+          "case_id": "GVT-BTC:ALL:1600365540000000",
+          "alert_type": "PUMP_SUSPECTED",
+          "symbol": "GVT-BTC",
+          "exchange": "ALL",
+          "window_start_ts_us": 1600365540000000,
+          "window_end_ts_us": 1600365600000000,
+          "detected_at_ts_us": 1797075076483413,
+          "risk_score": 0.9255,
+          "severity": "critical",
+          "reasons": [
+            {
+              "code": "VOLUME_Z_HIGH",
+              "value": 233.761,
+              "threshold": 5,
+              "description": null
+            },
+            {
+              "code": "PRICE_SPIKE",
+              "value": 27.476,
+              "threshold": 15,
+              "description": null
+            },
+            {
+              "code": "TAKER_BUY_DOMINANT",
+              "value": 0.8184,
+              "threshold": 0.75,
+              "description": null
+            }
+          ],
+          "evidence": {
+            "trade_count": 526,
+            "volume_usd": 88970.66270330065,
+            "baseline_volume_usd": 212.14718298898575,
+            "volume_z": 233.7606686286875,
+            "open": 0.0001343,
+            "close": 0.0001712,
+            "price_change_pct": 27.47580044676096,
+            "taker_buy_ratio": 0.818423633524089,
+            "is_complete": true,
+            "baseline_source": "redis"
+          },
+          "rule_version": "pump-v1",
+          "model_version": null,
+          "replay_run_id": "det01-gvt-btc-4dc0e7cd708b"
+        }
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 1,
+        "offset": 8,
+        "record": {
+          "schema_version": "1.0",
+          "alert_id": "d13a8311-ab02-4469-81e2-1cc506837412",
+          "case_id": "GVT-BTC:ALL:1600365540000000",
+          "alert_type": "DUMP_PHASE",
+          "symbol": "GVT-BTC",
+          "exchange": "ALL",
+          "window_start_ts_us": 1600365600000000,
+          "window_end_ts_us": 1600365660000000,
+          "detected_at_ts_us": 1797075079269179,
+          "risk_score": 0.9089,
+          "severity": "critical",
+          "reasons": [
+            {
+              "code": "PRICE_DROP_AFTER_PUMP",
+              "value": -16.355,
+              "threshold": -10,
+              "description": null
+            }
+          ],
+          "evidence": {
+            "trade_count": 1776,
+            "volume_usd": 167012.51884822582,
+            "baseline_volume_usd": 572.1412374726445,
+            "volume_z": 162.58742556870996,
+            "open": 0.0001712,
+            "close": 0.0001432,
+            "price_change_pct": -16.355140186915875,
+            "taker_buy_ratio": 0.5529911792443936,
+            "is_complete": true,
+            "baseline_source": "redis"
+          },
+          "rule_version": "dump-v1",
+          "model_version": null,
+          "replay_run_id": "det01-gvt-btc-4dc0e7cd708b"
+        }
+      }
+    ],
+    "send_seconds": 0.713,
+    "flink_seconds": 37.851,
+    "offsets": [
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 0,
+        "start": 4,
+        "end_exclusive": 6
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 1,
+        "start": 7,
+        "end_exclusive": 9
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 2,
+        "start": 3,
+        "end_exclusive": 3
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 0,
+        "start": 0,
+        "end_exclusive": 0
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 1,
+        "start": 22680,
+        "end_exclusive": 34020
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 2,
+        "start": 5424,
+        "end_exclusive": 5424
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 0,
+        "start": 0,
+        "end_exclusive": 0
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 1,
+        "start": 1324,
+        "end_exclusive": 1324
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 2,
+        "start": 3924,
+        "end_exclusive": 5886
+      }
+    ],
+    "parity": {
+      "features": true,
+      "alerts": true
+    }
+  },
+  {
+    "trial": "A-10",
+    "symbol": "GTO-BTC",
+    "run_id": "det01-gto-btc-3c99097d373b",
+    "speed": 0,
+    "trades": 2712,
+    "features": 662,
+    "alerts": 0,
+    "alert_rows": [],
+    "send_seconds": 0.2,
+    "flink_seconds": 26.949,
+    "offsets": [
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 0,
+        "start": 6,
+        "end_exclusive": 6
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 1,
+        "start": 9,
+        "end_exclusive": 9
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 2,
+        "start": 3,
+        "end_exclusive": 3
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 0,
+        "start": 0,
+        "end_exclusive": 0
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 1,
+        "start": 34020,
+        "end_exclusive": 34020
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 2,
+        "start": 5424,
+        "end_exclusive": 8136
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 0,
+        "start": 0,
+        "end_exclusive": 0
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 1,
+        "start": 1324,
+        "end_exclusive": 1986
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 2,
+        "start": 5886,
+        "end_exclusive": 5886
+      }
+    ],
+    "parity": {
+      "features": true,
+      "alerts": true
+    }
+  }
+]
