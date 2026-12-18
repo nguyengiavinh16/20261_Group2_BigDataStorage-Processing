@@ -1,0 +1,31 @@
+# Kafka -> Bronze (MinIO) archiver (ING-08). Apply: kubectl apply -f ingest/k8s/archiver.yaml
+# Requires secret cg-ingest/cg-ingest-env (`make secrets`).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bronze-archiver
+  namespace: cg-ingest
+  labels: {app: archiver, app.kubernetes.io/part-of: cryptoguard}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: archiver}}
+  template:
+    metadata:
+      labels: {app: archiver, app.kubernetes.io/part-of: cryptoguard}
+    spec:
+      containers:
+        - name: archiver
+          image: cg-ingest:dev
+          imagePullPolicy: IfNotPresent
+          args: ["archiver.bronze_archiver", "--metrics-port", "9108"]
+          envFrom:
+            - secretRef:
+                name: cg-ingest-env
+          env:
+            - {name: CG_PROFILE, value: local}
+            - {name: CG_KAFKA__BOOTSTRAP_SERVERS, value: cg-kafka-kafka-bootstrap.cg-kafka:9092}
+            - {name: CG_STORAGE__ENDPOINT, value: http://cg-minio.cg-storage:9000}
+            - {name: AWS_REGION, value: us-east-1}
+          ports: [{name: metrics, containerPort: 9108}]
+          resources: {requests: {memory: 128Mi, cpu: 50m}, limits: {memory: 512Mi}}
