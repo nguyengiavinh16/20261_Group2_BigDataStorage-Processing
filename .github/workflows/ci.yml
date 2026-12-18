@@ -23,6 +23,8 @@ jobs:
         run: |
           pip install -r requirements-dev.txt
           pip install prometheus-client fastapi httpx
+          # Test-time deps of batch/ml/serving (Spark/Flink/xgboost tests skip themselves).
+          pip install boto3 pandas numpy pyarrow pymongo mongomock
       - name: Lint
         run: |
           ruff check .
