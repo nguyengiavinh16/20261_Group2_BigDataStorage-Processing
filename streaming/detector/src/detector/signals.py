@@ -4,8 +4,9 @@ from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from itertools import pairwise
-from math import isfinite
+from math import fsum, isfinite, log2
 
+from cryptoguard_common.timeutil import US_PER_SECOND
 from detector.baseline import ScoredFeature
 from detector.onchain import REASON, inflow_reason
 from detector.rules import RuleHit
@@ -66,8 +67,14 @@ class OptionalRules:
     cross_price_ratio_min: float
     cross_volume_ratio_min: float
     cross_boost: float
+    cross_min_trades: int
+    cross_min_volume_usd: float
     wash_min_trades: int
     wash_repeat_min: float
+    wash_min_volume_usd: float
+    wash_max_range_pct: float
+    wash_max_entropy_bits: float
+    wash_min_alternation: float
     model_score_min: float
     model_boost: float
 
@@ -76,70 +83,109 @@ class OptionalRules:
             value = getattr(self, name)
             if not _positive(value) or value <= 1:
                 raise ValueError(f"{name} must be finite and greater than one")
-        for name in ("cross_boost", "wash_repeat_min", "model_score_min", "model_boost"):
+        for name in (
+            "cross_boost",
+            "wash_repeat_min",
+            "wash_min_alternation",
+            "model_score_min",
+            "model_boost",
+        ):
             value = getattr(self, name)
             if not _positive(value) or value > 1:
                 raise ValueError(f"{name} must be in (0, 1]")
+        for name in (
+            "cross_min_volume_usd",
+            "wash_min_volume_usd",
+            "wash_max_range_pct",
+            "wash_max_entropy_bits",
+        ):
+            if not _positive(getattr(self, name)):
+                raise ValueError(f"{name} must be finite and positive")
+        if type(self.cross_min_trades) is not int or self.cross_min_trades < 1:
+            raise ValueError("cross_min_trades must be a positive integer")
         if type(self.wash_min_trades) is not int or self.wash_min_trades < 3:
             raise ValueError("wash_min_trades must permit at least two intervals")
 
 
-def _venue_minute(row: dict) -> bool:
+def _venue_minute(row: dict, min_trades: int, min_usd: float) -> bool:
+    minute_us = 60 * US_PER_SECOND
     return (
         row["exchange"] != "ALL"
         and row["window_seconds"] == 60
+        and row["window_start_ts_us"] % minute_us == 0
+        and row["window_end_ts_us"] - row["window_start_ts_us"] == minute_us
         and row["is_complete"]
-        and row["trade_count"] > 0
+        and row["trade_count"] >= min_trades
         and _positive(row["close"])
         and _positive(row["volume_usd"])
+        and row["volume_usd"] >= min_usd
     )
 
 
 def cross_venue(feature: dict, peers: Iterable[dict], rules: OptionalRules) -> Signal:
-    """DET-09. Compare price and USD volume to the same peer in the same minute."""
+    """DET-09. Require both ratios against a strict majority of liquid peers."""
     key = DecisionKey.from_feature(feature)
-    result = Signal(key, "cross", "cross-v1", 0.0, eligible=False)
-    if not _venue_minute(feature):
+    result = Signal(key, "cross", "cross-v2", 0.0, eligible=False)
+    if not _venue_minute(feature, rules.cross_min_trades, rules.cross_min_volume_usd):
         return result
-    matches = []
+
+    # One vote per venue. Conflicting snapshots have no authoritative ordering here.
+    votes = {}
     for row in peers:
         venue = row["exchange"]
-        if venue == key.exchange or not _venue_minute(row):
+        if venue in (key.exchange, "ALL"):
             continue
         if DecisionKey.from_feature(row) != replace(key, exchange=venue):
             continue
+        if not _venue_minute(row, rules.cross_min_trades, rules.cross_min_volume_usd):
+            votes[venue] = None
+            continue
         price = feature["close"] / row["close"]
         volume = feature["volume_usd"] / row["volume_usd"]
-        if not isfinite(price) or not isfinite(volume):
-            continue
-        result = replace(result, eligible=True)
-        if price >= rules.cross_price_ratio_min and volume >= rules.cross_volume_ratio_min:
-            matches.append((price, volume, venue))
-    if not matches:
+        ratios = (price, volume)
+        if not isfinite(price) or not isfinite(volume) or votes.setdefault(venue, ratios) != ratios:
+            votes[venue] = None
+
+    valid = {name: ratios for name, ratios in votes.items() if ratios is not None}
+    if not valid:
         return result
-    # Stable tie-break across input order. More peers never multiply the boost.
-    price, volume, venue = max(matches)
+    matches = [
+        (price, volume, venue)
+        for venue, (price, volume) in valid.items()
+        if price >= rules.cross_price_ratio_min and volume >= rules.cross_volume_ratio_min
+    ]
+    if 2 * len(matches) <= len(valid):
+        return replace(result, eligible=True)
+    # Report a conservative price ratio and that same peer's volume, never two extrema.
+    price, volume, venue = min(matches)
+    supporters = ", ".join(sorted(v for _, _, v in matches))
     reason = {
         "code": "CROSS_VENUE_DIVERGENCE",
         "value": price,
         "threshold": rules.cross_price_ratio_min,
         "description": (
             f"Close ratio vs {venue}. USD volume ratio {volume:.6g} "
-            f"(minimum {rules.cross_volume_ratio_min:.6g}) in the same minute."
+            f"(minimum {rules.cross_volume_ratio_min:.6g}). "
+            f"Both tests met for {len(matches)}/{len(valid)} peers ({supporters})."
         ),
     }
-    return replace(result, score=rules.cross_boost, reasons=(reason,))
+    return replace(result, eligible=True, score=rules.cross_boost, reasons=(reason,))
 
 
 def wash_stats(trades: Iterable[dict]) -> dict:
-    """DET-10. Modal size and positive interval shares in one deduplicated venue minute."""
-    quantities = Counter()
-    times = []
-    for trade in trades:
-        quantities[trade["qty"]] += 1
-        times.append(trade["event_ts_us"])
-    gaps = Counter(b - a for a, b in pairwise(sorted(times)) if b > a)
-    count = len(times)
+    """DET-10. Exact size entropy (bits), timing and side changes after deduplication."""
+    rows = sorted(trades, key=lambda t: (t["event_ts_us"], str(t.get("trade_id", ""))))
+    count = len(rows)
+    quantities = Counter(t["qty"] for t in rows)
+    entropy = fsum(n / count * log2(count / n) for n in quantities.values())
+    gaps = Counter()
+    changes = 0
+    for left, right in pairwise(rows):
+        gap = right["event_ts_us"] - left["event_ts_us"]
+        if gap > 0:
+            gaps[gap] += 1
+            # Simultaneous prints and unknown sides never supply alternation evidence.
+            changes += {left.get("taker_side"), right.get("taker_side")} == {"buy", "sell"}
 
     def repeated_share(frequencies: Counter, total: int) -> float:
         highest = max(frequencies.values(), default=0)
@@ -147,26 +193,45 @@ def wash_stats(trades: Iterable[dict]) -> dict:
 
     return {
         "trade_count": count,
+        "known_sides": sum(t.get("taker_side") in ("buy", "sell") for t in rows),
         "qty_repeat": repeated_share(quantities, count),
+        "qty_entropy_bits": entropy,
         "interval_repeat": repeated_share(gaps, count - 1),
+        "alternation": changes / max(1, count - 1),
     }
 
 
 def wash_trading(feature: dict, stats: dict | None, rules: OptionalRules) -> Signal:
     """Diagnostic only. Public prints cannot identify owners or establish self-trades."""
-    result = Signal(DecisionKey.from_feature(feature), "wash", "wash-v1", 0.0, eligible=False)
+    result = Signal(DecisionKey.from_feature(feature), "wash", "wash-v2", 0.0, eligible=False)
     if (
         not stats
-        or not _venue_minute(feature)
+        or not _venue_minute(feature, rules.wash_min_trades, rules.wash_min_volume_usd)
         or stats["trade_count"] != feature["trade_count"]
-        or stats["trade_count"] < rules.wash_min_trades
+        or stats["known_sides"] < rules.wash_min_trades
+        or not _positive(feature["low"])
+        or not _positive(feature["high"])
+        or feature["high"] < feature["low"]
     ):
         return result
+    # A flat close can conceal a round trip. Measure the full high-low excursion.
+    range_pct = (feature["high"] - feature["low"]) / feature["low"] * 100
     repeat = min(stats["qty_repeat"], stats["interval_repeat"])
-    if repeat < rules.wash_repeat_min:
+    if (
+        repeat < rules.wash_repeat_min
+        or stats["qty_entropy_bits"] > rules.wash_max_entropy_bits
+        or stats["alternation"] < rules.wash_min_alternation
+        or range_pct > rules.wash_max_range_pct
+    ):
         return replace(result, eligible=True)
-    evidence = {**stats, "threshold": rules.wash_repeat_min}
-    return replace(result, score=repeat, reasons=(evidence,), eligible=True)
+    evidence = {
+        **stats,
+        "volume_usd": feature["volume_usd"],
+        "range_pct": range_pct,
+        "threshold": rules.wash_repeat_min,
+    }
+    score = min(repeat, stats["alternation"])
+    return replace(result, score=score, reasons=(evidence,), eligible=True)
 
 
 def model_signal(

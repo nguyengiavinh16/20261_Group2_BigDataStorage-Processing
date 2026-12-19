@@ -29,6 +29,10 @@ from detector.window_data import TradeWindow
 @dataclass(frozen=True)
 class V2Settings:
     adaptive: bool
+    preset: str
+    e10_buy_ratio: float
+    e10_dump_pct: float
+    alert_id_ttl_seconds: int
     history_minutes: int
     min_samples: int
     mad_factor: float
@@ -53,6 +57,17 @@ def v2_settings(detector: dict) -> V2Settings | None:
         raise ValueError("detector.v2 and detector.v2.rules must be mappings")
     rules = OptionalRules(**(defaults.pop("rules") | overrides.get("rules", {})))
     settings = V2Settings(**(defaults | overrides | {"rules": rules}))
+    if settings.preset not in ("standard", "e10"):
+        raise ValueError("detector.v2.preset must be standard or e10")
+    if type(settings.alert_id_ttl_seconds) is not int or settings.alert_id_ttl_seconds < 0:
+        raise ValueError("alert_id_ttl_seconds must be a non-negative integer")
+    if (
+        type(settings.e10_buy_ratio) not in (int, float)
+        or not 0 < settings.e10_buy_ratio <= 1
+        or type(settings.e10_dump_pct) not in (int, float)
+        or not -100 < settings.e10_dump_pct < 0
+    ):
+        raise ValueError("invalid E-10 gates")
     for switch in ("adaptive", "cross", "wash", "wallet", "model"):
         if type(getattr(settings, switch)) is not bool:
             raise ValueError(f"detector.v2.{switch} must be boolean")
@@ -134,6 +149,14 @@ def decide(
         return Decision(progress, hit)
 
     feature, minute = scored.feature, scored.minute
+    ceiling = pump_rule["price_change_pct_min"]
+    if v2.preset == "e10":
+        pump_rule = pump_rule | {
+            "price_change_pct_min": v2.price_floor_pct,
+            "taker_buy_ratio_min": v2.e10_buy_ratio,
+            "version": "pump-v2-e10",
+        }
+        dump_rule = dump_rule | {"price_change_pct_max": v2.e10_dump_pct, "version": "dump-v2-e10"}
     context = None
     if minute is not None:
         history, context = roll(
@@ -147,6 +170,7 @@ def decide(
                 min_samples=v2.min_samples,
                 mad_factor=v2.mad_factor,
                 price_floor_pct=v2.price_floor_pct,
+                ceiling_pct=ceiling,
             )
             if tuned != pump_rule:
                 pump_rule = tuned | {"version": f"{pump_rule['version']}+mad-v2"}

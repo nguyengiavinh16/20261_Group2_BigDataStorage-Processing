@@ -102,13 +102,14 @@ def adaptive_rule(
     min_samples: int,
     mad_factor: float,
     price_floor_pct: float,
+    ceiling_pct: float | None = None,
 ) -> dict:
     """Estimate a bounded price trigger from prior complete, scored 1m returns.
 
     Pass the updated history from roll(). Disjoint half-open minutes ending at or
     before this minute's start are eligible. Baseline gating remains in the rule.
     """
-    ceiling = pump_rule["price_change_pct_min"]
+    ceiling = pump_rule["price_change_pct_min"] if ceiling_pct is None else ceiling_pct
     if type(min_samples) is not int or min_samples < 1:
         raise ValueError("min_samples must be a positive integer")
     if not isfinite(mad_factor) or mad_factor <= 0 or not 0 < price_floor_pct <= ceiling:

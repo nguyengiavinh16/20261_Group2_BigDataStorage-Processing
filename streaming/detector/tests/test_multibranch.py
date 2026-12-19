@@ -59,6 +59,9 @@ def test_pump_only_parity(variant):
 
 def test_optional_signals_share_the_same_window_and_keep_one_decision():
     cfg = V2 | {"v2": {"cross": True, "wash": True, "model": True, "wallet": True}}
+    # This regression fixture has a single OKX print. The default liquidity
+    # guard is tested separately, here opt into the original one-print comparison.
+    cfg["v2"]["rules"] = {"cross_min_trades": 1}
     features = replay_features(_data(), cfg, "one")
     observations = []
     alerts = replay_alerts(features, cfg, observe=lambda _, d: observations.append(d))
