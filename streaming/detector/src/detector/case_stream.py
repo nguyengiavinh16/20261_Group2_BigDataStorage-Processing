@@ -22,6 +22,7 @@ from detector.metrics import (
     LatencyHistogram,
     live_alert_latency_ms,
 )
+from detector.model_scoring import load_scorer
 from detector.multibranch import V2Settings, decide
 
 MIN_CASE_STATE_TTL_SECONDS = 24 * 60 * 60
@@ -66,6 +67,7 @@ class DetectCases(KeyedProcessFunction):
         self.progress = runtime_context.get_state(descriptor)
         self.metrics = runtime_context.get_metrics_group()
         self.outcomes = DecisionMetrics(self.metrics)
+        self.scorer = load_scorer() if self.v2 and self.v2.model else None
         if self.v2:
             history = ValueStateDescriptor("detector-v2-history", Types.PICKLED_BYTE_ARRAY())
             history.enable_time_to_live(ttl)
@@ -109,6 +111,7 @@ class DetectCases(KeyedProcessFunction):
             detected_at_ts_us=detected_at,
             v2=self.v2,
             history=history,
+            model=self.scorer.score(scored.feature) if self.scorer else None,
         )
         current, hit = result.progress, result.hit
         if result.history is not None:
