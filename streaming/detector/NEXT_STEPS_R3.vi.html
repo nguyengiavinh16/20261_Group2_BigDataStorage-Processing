@@ -227,7 +227,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
     <figcaption><strong>Đọc từ trên xuống.</strong> Khung xanh bao quanh một job R3. Nhánh chính hoạt động độc lập. Nét đứt là tín hiệu có thể tắt. R5 nhận feature 1 phút ngay cả khi không có cảnh báo.</figcaption>
   </figure>
   <h2 id="uu-tien">Thứ tự ưu tiên của R3</h2>
-  <p class="small">Đã chạy sáu việc đầu trên máy R3. Việc 7 còn phần kind và sửa lỗi biểu đồ ở R5. <a href="report/V2.vi.md">Báo cáo V2</a> · <a href="report/V2.local.json">Kết quả đo</a> · <a href="README.md">Cách chạy</a></p>
+  <p class="small">Đã thử E‑10 trên 6 vụ mới, phát lại mẫu R2, kiểm tra phục hồi và tích hợp model demo R5. <a href="report/V2.next.vi.md">Kết quả mới</a> · <a href="report/V2.next.json">Số liệu từng vụ</a> · <a href="report/V2.next.flink.json">Offset Kafka</a> · <a href="README.md">Cách chạy</a></p>
   <ol class="todo">
     <li><div><a href="#replay">Giữ mốc V1.</a> Lưu cấu hình, bộ mẫu và kết quả GVT/GTO. So trên cùng dữ liệu, cùng baseline.</div><em>Đã thử local</em></li>
     <li><div><a href="#quality">Chặn dữ liệu lỗi.</a> Kiểm tra timestamp trước watermark. Tách thiếu USD, thiếu nền và không đạt ngưỡng.</div><em>Đã thử local</em></li>
@@ -243,7 +243,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
     <div><b>Một job mỗi lần chạy</b>Live và replay dùng cùng mã, tách trạng thái, checkpoint và đầu ra. Không tạo job riêng cho mỗi nhánh.</div>
     <div><b>Chỉ trong R3</b>Giữ nguyên Kafka, schema v1 và cấu hình chung. Khung 5 phút và tín hiệu thử chỉ lưu nội bộ.</div>
   </div>
-  <div class="note"><strong>Mốc hiện tại.</strong> R3 <code>aed9bd1</code> đã vào <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/commit/d46ff0f17ce6e776c9bb6a91d526213de8510813">main</a>. Đối chiếu tích hợp tại <code>da9901d</code>. V2 <code>9306da3</code> giữ nguyên số feature. Chưa đạt tiêu chí bật mặc định.</div>
+  <div class="note"><strong>Giữ V1 mặc định.</strong> V2 E‑10 đạt recall 50% trên 6 vụ mới, dưới mục tiêu 60%. Cần kiểm tra trên kind, đo live, chốt dữ liệu R2/R4 và xác nhận biểu đồ R5. <a href="report/V2.vi.md">Mốc V2 trước</a> · <a href="report/V2.local.json">Đo lần đầu</a></div>
   <footer class="foot"><span>Phạm vi thay đổi <code>streaming/detector/</code> · <a href="#ban-giao">Điều kiện bật và quay lại V1</a></span><a href="#replay">Mốc V1 →</a></footer>
 </section>
 <section id="replay" aria-labelledby="d3">
@@ -301,8 +301,8 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
   <footer class="foot"><span>Test liên quan · <a href="tests/test_features.py">feature</a> · <a href="tests/test_baseline.py">baseline</a> · <a href="tests/test_windows.py">cửa sổ</a> · <a href="../../contracts/schemas/symbol_features_1m.v1.schema.json">schema</a></span><a href="#onchain">Dòng tiền →</a></footer>
 </section>
 <section id="onchain" aria-labelledby="d5">
-  <div class="kicker"><b>04 / 11</b> DET-08 · Mô phỏng V1 và hướng ghép vào V2</div>
-  <h2 id="d5">DET-08 đã qua mô phỏng ngoại tuyến</h2>
+  <div class="kicker"><b>04 / 11</b> DET-08 · Nhánh ETH trong cùng job</div>
+  <h2 id="d5">Đã thử dòng tiền vào sàn qua Kafka và Redis</h2>
   <p class="lede">Đã thử <a href="../../contracts/samples/onchain_transfer.valid.jsonl">giao dịch mẫu</a> và <a href="../../contracts/samples/wallet_risk.valid.jsonl">điểm ví mẫu</a> với hai khóa Redis trong bộ nhớ. <a href="report/DET-08.vi.md">Báo cáo DET-08</a> · <a href="report/DET-08.results.json">Hai cảnh báo JSON</a> · <a href="src/detector/inflow_simulation.py">Chạy lại mô phỏng</a></p>
   <div class="flow"><span>Transfer<br>đã xác nhận</span><i>→</i><span>Ví nhận<br>thuộc sàn nào?</span><i>→</i><span>Ví gửi<br>có điểm rủi ro?</span><i>→</i><span>Tổng USD<br>theo sàn</span><i>→</i><span>Lý do trên<br>cảnh báo</span></div>
   <h3>Tính đóng góp theo từng giao dịch</h3>
@@ -314,7 +314,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
   <h3>Thử trên cảnh báo pump có sẵn</h3>
   <ul>
     <li><a href="src/detector/onchain.py">Logic giao dịch</a> và <a href="src/detector/wallet_lookup.py">tra ví</a> dùng chung cho Python và <a href="src/detector/onchain_stream.py">PyFlink</a>. Mỗi lượt xử lý một thời điểm quyết định. Flink tách trạng thái theo giao dịch và sàn, sau đó xóa khi đóng lượt.</li>
-    <li><a href="src/detector/case_stream.py">case_stream.py</a> thêm <code>RISKY_INFLOW_TO_EXCHANGE</code> sau khi gán case và trước khi tạo Alert v1. Giữ mã case, lý do gốc và nguồn baseline. Điểm tối đa là 1. Severity được tính lại.</li>
+    <li><a href="src/detector/live_inflow.py">V2 live</a> đọc ETH khi bật <code>CG_DETECTOR__V2__WALLET=true</code>. Tại lúc nhận feature, chốt tổng đã biết theo sàn. <a href="tests/test_live_inflow.py">Thử hai lần xác nhận</a> chỉ tăng điểm một lần. Thu hồi thay đổi tổng cho quyết định sau.</li>
     <li>Thử với điểm ví từ 0,60, dữ liệu tối đa 2 ngày và tổng từ 20.000 USD. Bỏ qua ALL, replay và dump. Thiếu giá, ví, Redis hoặc xác nhận thì giữ cảnh báo gốc và đếm nguyên nhân.</li>
   </ul>
   <div class="note"><strong>Binance · 25.000 USD.</strong> Khi tắt, điểm là 0,86 (high). Khi bật, điểm là 0,91 (critical). Cùng một case, từ 3 lên 4 lý do. Dòng tiền vào sàn không cho biết ví đã mua coin nào.</div>
@@ -344,7 +344,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
     <li><strong>Đo tải mô phỏng.</strong> Lượt 2 có p95 là 9,385 giây ở nhóm thường và 10,356 giây khi tăng thời gian đọc Redis. Mỗi nhóm chỉ có 8 cảnh báo. <a href="report/DET-06-07.results.json">Số đo và offset</a>. Đo lại live sau ING-06.</li>
   </ol>
   <h3>V2 · Thử phục hồi và Redis chậm tại máy R3</h3>
-  <p><a href="tests/test_v2_recovery.py">Phục hồi từ checkpoint 8.</a> Hai lượt cùng mã case có đủ 4 quyết định. Lỗi sau khi ghi dump và trước checkpoint kế tiếp tạo 5 bản ghi với 5 UUID, gồm 1 bản trùng theo khóa nghiệp vụ.</p>
+  <p><a href="tests/test_v2_recovery.py">Phục hồi từ checkpoint.</a> Cả hai lần thử đều ghi 5 lần cho 4 quyết định. Khi bật lưu cảnh báo gốc, còn 4 UUID và R5 đếm đúng 2 cảnh báo mỗi lượt. Redis lỗi hoặc hết hạn sau 24 giờ có thể tạo UUID mới.</p>
   <p><a href="tests/test_v2_latency.py">Tải mô phỏng.</a> Từ lệnh đẩy watermark tới cảnh báo, p95 của 90 mẫu là 3,056 giây. Khi cộng 100 ms mỗi lần GET, p95 là 3,209 giây. 10 cảnh báo cuối mỗi lượt phải chờ hết dữ liệu. Chưa đo p95 live thật.</p>
   <div class="note coord"><strong>Cùng R1.</strong> Hai manifest đang trỏ Redis DB 0. Dùng Redis replay riêng. Thử thay TaskManager trên kind với MinIO, parallelism 1, checkpoint 30 giây, watermark 5 giây và cho trễ 30 giây.</div>
   <footer class="foot"><span>Mẫu · <a href="../../contracts/samples/onchain_transfer.valid.jsonl">giao dịch</a> · <a href="../../contracts/samples/wallet_risk.valid.jsonl">điểm ví</a> · <a href="../k8s/detector.flinkdeployment.yaml">live</a> · <a href="../k8s/detector-replay.flinkdeployment.yaml">replay</a></span><a href="#evaluation">Đánh giá →</a></footer>
@@ -372,7 +372,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
     <li><strong>Ngày đối chứng.</strong> Không có pump trong hai ngày, mỗi ngày một cặp. Chưa đủ để xác nhận ≤ 5 cảnh báo sai/ngày/10 cặp.</li>
     <li><strong>Live.</strong> Dùng ING-06 khi có luồng thật để đo p95 từ cuối cửa sổ đến lúc phát hiện, mục tiêu &lt; 10 giây và không có backpressure kéo dài.</li>
   </ul>
-  <div class="note coord"><strong>V2 · Đã khóa ngưỡng trước DNT.</strong> V2 và A-10 chỉ bắt GVT. E-10 bắt GVT, GTO và DNT. Cả ba không cảnh báo pump vào các ngày đối chứng. DNT có 779 lệnh ở phút công bố, tăng 12,68%, mua 71,84%. Chỉ 7 phút trước đó đủ điều kiện, dưới mức 12 của MAD. <a href="report/V2.vi.md">Chưa đủ dữ liệu nghiệm thu O6.</a></div>
+  <div class="note coord"><strong>6 vụ mới, 123.058 giao dịch.</strong> V2 chuẩn bắt 2/6 vụ, precision 80%, trễ trung vị 270 giây. V2 E‑10 bắt DLT, NAV và EVX, precision 75%, trễ 180 giây. Hai pump ngày đối chứng không khớp nhãn. GVT, GTO và DNT được tính riêng. <a href="report/V2.next.json">Xem từng mã.</a></div>
   <footer class="foot"><span>Định nghĩa · <a href="../../ml/src/cg_ml/evaluation/metrics.py">evaluate</a> · <a href="src/detector/rules.py">rule hiện tại</a> · <a href="../../team/03-realtime-detection.md">R3 §5, §9</a></span><a href="#dashboard-r5">Dashboard R5 →</a></footer>
 </section>
 <section id="dashboard-r5" aria-labelledby="dashboard-title">
@@ -410,7 +410,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
   </ol>
   <h3>Live giả lập và thử phục hồi</h3>
   <p>Dùng mẫu BTC-USDT với giờ hiện tại và baseline đúng giờ. So <code>/alerts</code>, <code>/cases/{case_id}</code> và <code>/symbols/{symbol}/features</code> với Kafka. Mở giao diện trước khi phát để kiểm tra mỗi cảnh báo xuất hiện một lần.</p>
-  <p>Gửi lại cùng UUID, sau đó thử phục hồi với UUID mới. Báo số trùng theo khóa nghiệp vụ cho R5. Xác nhận case vẫn đúng và các bộ sưu tập replay không đổi.</p>
+  <p>Đã đối chiếu bộ đếm R5 với cảnh báo được gửi lại. Trên kind cần xác nhận thêm MongoDB, REST và giao diện khi Redis hết hạn hoặc mất kết nối.</p>
   <div class="note warn"><strong>Chưa nghiệm thu giao diện.</strong> Feed live hiển thị 4 cảnh báo tương ứng 4 UUID từ WebSocket. API trả 46 nến GVT và 3 nến BTC nhưng trang chi tiết thiếu <code>context</code>. R5 cần kiểm tra cách xử lý bản gửi lại có UUID mới.</div>
   <footer class="foot"><span><a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/da9901d81f2820139f8797507f19e7a96b42c710/serving/src/cg_serving/api.py">REST và WebSocket</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/da9901d81f2820139f8797507f19e7a96b42c710/serving/src/cg_serving/repo.py">Phạm vi dữ liệu</a> · <a href="report/DET-05.flink.json">Mẫu Kafka</a></span><a href="#quyet-dinh">Phối hợp →</a></footer>
 </section>
@@ -431,7 +431,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
   <h3>Bằng chứng cần từ từng thành viên</h3>
   <ul>
     <li><strong>R4</strong> — Một tệp trade canonical, kết quả Gold 60 giây, bảng giá BTCUSDT và bản baseline cùng giờ UTC cho Binance và ALL. Đề xuất dùng GTO-BTC.</li>
-    <li><strong>R5</strong> — Xác nhận cách loại ALL trùng, đồng hồ dùng khi replay, phạm vi biểu đồ và cách xử lý UUID mới sau phục hồi. DET-11 chỉ dùng mẫu cho tới khi thống nhất đầu vào và phiên bản mô hình.</li>
+    <li><strong>R5</strong> — <a href="tests/test_model_scoring.py">DET-11</a> đã nạp XGBoost từ MLflow trong worker. GTO Binance đạt 0,9973 so với ngưỡng 0,5. Model demo đã học GTO. Cần phiên bản được kiểm định độc lập trước khi bật live.</li>
     <li><strong>R1</strong> — Khung giờ thử kind tách biệt, tình trạng Kafka, Redis, Flink Operator và quyền ghi checkpoint vào MinIO. Dùng giao dịch mô phỏng của R3 cho lần thử đầu tiên.</li>
   </ul>
   <footer class="foot"><span>Đối chiếu · <a href="src/detector/baseline.py">R3 Redis</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/da9901d81f2820139f8797507f19e7a96b42c710/batch/src/cg_batch/silver.py#L73-L79">R4 Silver</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/da9901d81f2820139f8797507f19e7a96b42c710/batch/src/cg_batch/gold.py#L61-L101">R4 Gold</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/da9901d81f2820139f8797507f19e7a96b42c710/ml/src/cg_ml/evaluation/events.py#L60-L69">Nhãn R5</a></span><a href="#r2">Đầu vào R2 →</a></footer>
@@ -439,7 +439,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
 <section id="r2" aria-labelledby="r2-title">
   <div class="kicker"><b>10 / 11</b> Đầu vào thật · Chỉ chờ R2 ở các phép thử liên quan</div>
   <h2 id="r2-title">Bốn luồng cần đối chiếu với R2</h2>
-  <p class="lede">Code replay và normalizer đã có trên <code>main</code>. Kiểm tra riêng từng đầu ra khi có dữ liệu. Có trade live thì đo ngay, không cần đợi ETH. ING-08 lưu Bronze cho R4, không chặn thử nghiệm trực tiếp của R3.</p>
+  <p class="lede"><a href="tests/test_r2_handoff.py">Đã chạy collector và normalizer R2</a> tại <code>da9901d</code>. Phát lại 235 giao dịch Binance và OKX qua Kafka/Flink cho 6 feature khớp Python. Mẫu chỉ dài một phút. Đã thử 10 transfer pending, mô phỏng xác nhận và thu hồi.</p>
   <table class="third">
     <thead><tr><th>Ưu tiên</th><th>R2 cần bàn giao</th><th>R3 kiểm tra trước khi xác nhận</th></tr></thead>
     <tbody>
@@ -450,7 +450,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
     </tbody>
   </table>
   <div class="note warn"><strong>Replay chung còn thiếu USD.</strong> Trên <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/da9901d81f2820139f8797507f19e7a96b42c710/contracts/reference/symbol_map.csv">bảng symbol của main</a> đã có GTOBTC và DNTBTC, còn thiếu GVTBTC. <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/da9901d81f2820139f8797507f19e7a96b42c710/libs/common/src/cryptoguard_common/binance_vision.py#L39">Parser chung</a> để trống USD cho cặp BTC. Khi thử ngoại tuyến GTO, 2.712/2.712 giao dịch thiếu USD và 662/662 feature thiếu z-score. Đây là dữ liệu không đủ để chấm.</div>
-  <h3>Phần R3 có thể chuẩn bị ngay</h3>
+  <h3>Phần cần thống nhất trước khi chạy chung</h3>
   <p>Giữ mẫu GTO thiếu USD làm ca kiểm tra âm. Đối chiếu với mẫu đã quy đổi của R3 trên cùng giao dịch. Đề nghị R2 và R4 chốt nơi quy đổi, mốc giá và mapping GVT. R3 không tự sửa parser hoặc bảng symbol chung.</p>
   <footer class="foot"><span><a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/da9901d81f2820139f8797507f19e7a96b42c710/ingest/src/replay/binance_vision.py">Replay R2</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/da9901d81f2820139f8797507f19e7a96b42c710/streaming/normalizer/src/normalizer/job.py">Normalizer</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/da9901d81f2820139f8797507f19e7a96b42c710/streaming/normalizer/src/normalizer/gaps.py">Gap</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/da9901d81f2820139f8797507f19e7a96b42c710/streaming/normalizer/src/normalizer/onchain.py">ETH</a> · <a href="src/detector/validation.py">Kiểm tra R3</a></span><a href="#ban-giao">Điều kiện bật V2 →</a></footer>
 </section>
@@ -467,7 +467,7 @@ nav a[href="#r2"]:hover{box-shadow:inset 0 0 0 1px currentColor}
     <li>Bản sửa muộn thay thế đúng phút, không cộng hai lần. Giữ bằng chứng tại lúc quyết định và đo sai lệch so với feature cập nhật. Kiểm tra thứ tự đảo, phút trống, thiếu USD và biên 5 phút.</li>
   </ul>
   <h3 id="fusion">Tổng hợp và quản lý case · DET-05/06/08/09/10</h3>
-  <p>Giữ pump/dump làm nhánh chính. DET-09 chỉ so hai sàn đủ dữ liệu cùng phút. DET-10 dùng nhịp và khối lượng lặp làm tín hiệu nghi vấn. Không tính ALL như sàn thứ ba. Ví và ML mặc định tắt. Thiếu nhánh phụ không chặn pump. Kiểm tra từng nhánh riêng và tổ hợp, tránh cộng trùng bằng chứng 1 phút và 5 phút.</p>
+  <p>Giữ pump/dump làm nhánh chính. DET‑09 yêu cầu quá nửa các sàn đối chiếu đủ thanh khoản cùng xác nhận, loại ALL. DET‑10 theo dõi entropy khối lượng, nhịp lặp, đổi bên và biên độ hẹp. <a href="src/detector/venue_probe.py">Bảy tình huống mô phỏng</a> kiểm tra tăng điểm một lần và giới hạn của wash. Ví và ML mặc định tắt.</p>
   <p>Giới hạn điểm trong [0, 1], tính severity một lần. Dump chỉ nối case pump còn mở. Thử biên 30 và 31 phút. Giữ topic, schema, reason code và UUIDv4 hiện tại. Tín hiệu mới chỉ ghi trong báo cáo thử khi chưa được nhóm duyệt.</p>
   <div class="note"><strong>Điều kiện phát hành.</strong> Python 3.11, <code>make lint test</code> và test tích hợp theo <a href="README.md">README</a> phải đạt. Xác nhận khóa Kafka, schema, cách ly lượt và không mất cảnh báo sau phục hồi. Chỉ đề xuất bật khi không giảm độ phủ dữ liệu, đạt <a href="#evaluation">mục tiêu O6 và p95 live</a> trên tập đủ lớn. Lưu phiên bản, số trùng và test còn thiếu.</div>
   <div class="note warn"><strong>Quay lại V1</strong> nếu hồi quy, trộn lượt hoặc chưa đạt tiêu chí. Dừng lần chạy V2, chọn cấu hình V1 và checkpoint V1 tương thích. Kiểm tra offset và case trước khi tiếp tục. Không dùng state V2 chưa xác minh cho V1.</div>

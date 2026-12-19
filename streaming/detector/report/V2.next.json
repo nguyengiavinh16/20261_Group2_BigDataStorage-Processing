@@ -1,0 +1,220 @@
+{
+  "scope": "R3 offline replay on Binance BTC pairs and a separate synthetic venue probe",
+  "labels": {"url": "https://raw.githubusercontent.com/SystemsLab-Sapienza/pump-and-dump-dataset/master/pump_telegram.csv", "sha256": "7ca4d2ac21b02888a269af6dd8a56415074d86f1e5e51e5de314f536a6a3b593"},
+  "protocol": {
+    "runs": ["detector.v2_evaluation", "--holdout", "--cohort new1", "--cohort new2", "--cohort new3"],
+    "metric": "cg_ml.evaluation.metrics.evaluate on Binance only. One event per symbol at the first announcement. ALL and dumps excluded from pump metrics.",
+    "window_min": [-10, 30],
+    "delay_s": "Time to the end of the first matching minute, floored at zero. The median uses detected events only.",
+    "recall": "Detected events / labeled events",
+    "precision": "Matched pump alerts / pump alerts, null if none. Repeat alerts may match the same event.",
+    "false_alerts_per_day": "Unmatched pumps / unique control and event dates. All unmatched pumps here occurred on control dates.",
+    "caution": "Only the six fresh events are new. The pooled total includes prior examples. Label coverage may be incomplete."
+  },
+  "rules": {
+    "A-10": {
+      "pump_rule": {"version": "pump-v1", "volume_z_min": 5.0, "price_change_pct_min": 15.0, "taker_buy_ratio_min": 0.75, "min_trades": 20},
+      "dump_rule": {"version": "dump-v1", "price_change_pct_max": -10.0}
+    },
+    "E-10": {
+      "pump_rule": {"version": "pump-v1-det05-E", "volume_z_min": 5.0, "price_change_pct_min": 5, "taker_buy_ratio_min": 0.7, "min_trades": 20},
+      "dump_rule": {"version": "dump-v1", "price_change_pct_max": -10.0}
+    }
+  },
+  "combined": {
+    "adaptive": true,
+    "preset": "standard",
+    "e10_buy_ratio": 0.7,
+    "e10_dump_pct": -10.0,
+    "alert_id_ttl_seconds": 86400,
+    "history_minutes": 60,
+    "min_samples": 12,
+    "mad_factor": 6.0,
+    "price_floor_pct": 5.0,
+    "cross": true,
+    "wash": true,
+    "wallet": false,
+    "model": false,
+    "rules": {
+      "cross_price_ratio_min": 1.03,
+      "cross_volume_ratio_min": 2.0,
+      "cross_boost": 0.05,
+      "cross_min_trades": 3,
+      "cross_min_volume_usd": 100.0,
+      "wash_min_trades": 10,
+      "wash_repeat_min": 0.8,
+      "wash_min_volume_usd": 1000.0,
+      "wash_max_range_pct": 0.2,
+      "wash_max_entropy_bits": 0.8,
+      "wash_min_alternation": 0.8,
+      "model_score_min": 0.9,
+      "model_boost": 0.05
+    }
+  },
+  "v2-e10": {"inherits": "combined", "preset": "e10"},
+  "summary": {
+    "learning_regression": {
+      "symbols": ["GVT-BTC", "GTO-BTC"],
+      "event_count": 2,
+      "scored_dates": 4,
+      "trades": 14052,
+      "features": 2624,
+      "trials": {
+        "A-10": {"detected_events": 1, "pumps": 1, "matched_pumps": 1, "unmatched_pumps": 0, "dumps": 1, "recall": 0.5, "precision": 1.0, "median_delay_s": 60.0, "false_alerts_per_day": 0.0},
+        "E-10": {"detected_events": 2, "pumps": 2, "matched_pumps": 2, "unmatched_pumps": 0, "dumps": 1, "recall": 1.0, "precision": 1.0, "median_delay_s": 60.0, "false_alerts_per_day": 0.0},
+        "combined": {"detected_events": 1, "pumps": 1, "matched_pumps": 1, "unmatched_pumps": 0, "dumps": 1, "recall": 0.5, "precision": 1.0, "median_delay_s": 60.0, "false_alerts_per_day": 0.0},
+        "v2-e10": {"detected_events": 2, "pumps": 2, "matched_pumps": 2, "unmatched_pumps": 0, "dumps": 1, "recall": 1.0, "precision": 1.0, "median_delay_s": 60.0, "false_alerts_per_day": 0.0}
+      }
+    },
+    "prior_holdout": {
+      "symbols": ["DNT-BTC"],
+      "event_count": 1,
+      "scored_dates": 2,
+      "trades": 3879,
+      "features": 1026,
+      "trials": {
+        "A-10": {"detected_events": 0, "pumps": 0, "matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "recall": 0.0, "precision": null, "median_delay_s": null, "false_alerts_per_day": 0.0},
+        "E-10": {"detected_events": 1, "pumps": 1, "matched_pumps": 1, "unmatched_pumps": 0, "dumps": 0, "recall": 1.0, "precision": 1.0, "median_delay_s": 60.0, "false_alerts_per_day": 0.0},
+        "combined": {"detected_events": 0, "pumps": 0, "matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "recall": 0.0, "precision": null, "median_delay_s": null, "false_alerts_per_day": 0.0},
+        "v2-e10": {"detected_events": 1, "pumps": 1, "matched_pumps": 1, "unmatched_pumps": 0, "dumps": 0, "recall": 1.0, "precision": 1.0, "median_delay_s": 60.0, "false_alerts_per_day": 0.0}
+      }
+    },
+    "fresh": {
+      "symbols": ["SNM-BTC", "STPT-BTC", "CDT-BTC", "DLT-BTC", "NAV-BTC", "EVX-BTC"],
+      "event_count": 6,
+      "scored_dates": 12,
+      "trades": 123058,
+      "features": 15236,
+      "trials": {
+        "A-10": {"detected_events": 0, "pumps": 0, "matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "recall": 0.0, "precision": null, "median_delay_s": null, "false_alerts_per_day": 0.0},
+        "E-10": {"detected_events": 3, "pumps": 8, "matched_pumps": 6, "unmatched_pumps": 2, "dumps": 0, "recall": 0.5, "precision": 0.75, "median_delay_s": 180.0, "false_alerts_per_day": 0.16666666666666666},
+        "combined": {"detected_events": 2, "pumps": 5, "matched_pumps": 4, "unmatched_pumps": 1, "dumps": 0, "recall": 0.3333333333333333, "precision": 0.8, "median_delay_s": 270.0, "false_alerts_per_day": 0.08333333333333333},
+        "v2-e10": {"detected_events": 3, "pumps": 8, "matched_pumps": 6, "unmatched_pumps": 2, "dumps": 0, "recall": 0.5, "precision": 0.75, "median_delay_s": 180.0, "false_alerts_per_day": 0.16666666666666666}
+      }
+    },
+    "all": {
+      "symbols": ["GVT-BTC", "GTO-BTC", "DNT-BTC", "SNM-BTC", "STPT-BTC", "CDT-BTC", "DLT-BTC", "NAV-BTC", "EVX-BTC"],
+      "event_count": 9,
+      "scored_dates": 17,
+      "trades": 140989,
+      "features": 18886,
+      "trials": {
+        "A-10": {"detected_events": 1, "pumps": 1, "matched_pumps": 1, "unmatched_pumps": 0, "dumps": 1, "recall": 0.1111111111111111, "precision": 1.0, "median_delay_s": 60.0, "false_alerts_per_day": 0.0},
+        "E-10": {"detected_events": 6, "pumps": 11, "matched_pumps": 9, "unmatched_pumps": 2, "dumps": 1, "recall": 0.6666666666666666, "precision": 0.8181818181818182, "median_delay_s": 60.0, "false_alerts_per_day": 0.11764705882352941},
+        "combined": {"detected_events": 3, "pumps": 6, "matched_pumps": 5, "unmatched_pumps": 1, "dumps": 1, "recall": 0.3333333333333333, "precision": 0.8333333333333334, "median_delay_s": 180.0, "false_alerts_per_day": 0.058823529411764705},
+        "v2-e10": {"detected_events": 6, "pumps": 11, "matched_pumps": 9, "unmatched_pumps": 2, "dumps": 1, "recall": 0.6666666666666666, "precision": 0.8181818181818182, "median_delay_s": 60.0, "false_alerts_per_day": 0.11764705882352941}
+      }
+    }
+  },
+  "events": {
+    "GVT-BTC": {
+      "cohort": "GVT/GTO regression",
+      "label_utc": "2020-09-17T17:59:00Z",
+      "announcements_utc": ["17:59", "18:00"],
+      "at_label": {"price_change_pct": 27.4758, "volume_z": 233.760669, "trade_count": 526, "taker_buy_ratio": 0.818424},
+      "trials": {
+        "A-10": {"matched_pumps": 1, "unmatched_pumps": 0, "dumps": 1, "delay_s": 60.0, "pump_offsets_min": [0]},
+        "E-10": {"matched_pumps": 1, "unmatched_pumps": 0, "dumps": 1, "delay_s": 60.0, "pump_offsets_min": [0]},
+        "combined": {"matched_pumps": 1, "unmatched_pumps": 0, "dumps": 1, "delay_s": 60.0, "pump_offsets_min": [0]},
+        "v2-e10": {"matched_pumps": 1, "unmatched_pumps": 0, "dumps": 1, "delay_s": 60.0, "pump_offsets_min": [0]}
+      }
+    },
+    "GTO-BTC": {
+      "cohort": "GVT/GTO regression",
+      "label_utc": "2020-11-03T16:00:00Z",
+      "at_label": {"price_change_pct": 5.405405, "volume_z": 261.191627, "trade_count": 119, "taker_buy_ratio": 0.737711},
+      "trials": {
+        "A-10": {"matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "delay_s": null, "pump_offsets_min": []},
+        "E-10": {"matched_pumps": 1, "unmatched_pumps": 0, "dumps": 0, "delay_s": 60.0, "pump_offsets_min": [0]},
+        "combined": {"matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "delay_s": null, "pump_offsets_min": []},
+        "v2-e10": {"matched_pumps": 1, "unmatched_pumps": 0, "dumps": 0, "delay_s": 60.0, "pump_offsets_min": [0]}
+      }
+    },
+    "DNT-BTC": {
+      "cohort": "DNT holdout",
+      "label_utc": "2020-02-27T16:00:00Z",
+      "at_label": {"price_change_pct": 12.676056, "volume_z": 161.375459, "trade_count": 779, "taker_buy_ratio": 0.718436},
+      "trials": {
+        "A-10": {"matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "delay_s": null, "pump_offsets_min": []},
+        "E-10": {"matched_pumps": 1, "unmatched_pumps": 0, "dumps": 0, "delay_s": 60.0, "pump_offsets_min": [0]},
+        "combined": {"matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "delay_s": null, "pump_offsets_min": []},
+        "v2-e10": {"matched_pumps": 1, "unmatched_pumps": 0, "dumps": 0, "delay_s": 60.0, "pump_offsets_min": [0]}
+      }
+    },
+    "SNM-BTC": {
+      "cohort": "new1",
+      "label_utc": "2020-09-04T16:00:00Z",
+      "at_label": {"price_change_pct": 2.112676, "volume_z": 8.695654, "trade_count": 198, "taker_buy_ratio": 0.750009},
+      "trials": {
+        "A-10": {"matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "delay_s": null, "pump_offsets_min": []},
+        "E-10": {"matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "delay_s": null, "pump_offsets_min": []},
+        "combined": {"matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "delay_s": null, "pump_offsets_min": []},
+        "v2-e10": {"matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "delay_s": null, "pump_offsets_min": []}
+      }
+    },
+    "STPT-BTC": {
+      "cohort": "new1",
+      "label_utc": "2020-09-08T16:00:00Z",
+      "at_label": {"price_change_pct": 6.666667, "volume_z": 1064.309624, "trade_count": 1895, "taker_buy_ratio": 0.639555},
+      "trials": {
+        "A-10": {"matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "delay_s": null, "pump_offsets_min": []},
+        "E-10": {"matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "delay_s": null, "pump_offsets_min": []},
+        "combined": {"matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "delay_s": null, "pump_offsets_min": []},
+        "v2-e10": {"matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "delay_s": null, "pump_offsets_min": []}
+      }
+    },
+    "CDT-BTC": {
+      "cohort": "new2",
+      "label_utc": "2020-09-16T16:00:00Z",
+      "at_label": {"price_change_pct": 10.0, "volume_z": 50.111661, "trade_count": 268, "taker_buy_ratio": 0.428578},
+      "trials": {
+        "A-10": {"matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "delay_s": null, "pump_offsets_min": []},
+        "E-10": {"matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "delay_s": null, "pump_offsets_min": []},
+        "combined": {"matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "delay_s": null, "pump_offsets_min": []},
+        "v2-e10": {"matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "delay_s": null, "pump_offsets_min": []}
+      }
+    },
+    "DLT-BTC": {
+      "cohort": "new2",
+      "label_utc": "2020-11-08T15:00:00Z",
+      "at_label": {"price_change_pct": 0.348432, "volume_z": 296.686378, "trade_count": 427, "taker_buy_ratio": 0.783062},
+      "trials": {
+        "A-10": {"matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "delay_s": null, "pump_offsets_min": []},
+        "E-10": {"matched_pumps": 4, "unmatched_pumps": 0, "dumps": 0, "delay_s": 360.0, "pump_offsets_min": [5, 7, 10, 16]},
+        "combined": {"matched_pumps": 3, "unmatched_pumps": 0, "dumps": 0, "delay_s": 360.0, "pump_offsets_min": [5, 7, 16]},
+        "v2-e10": {"matched_pumps": 4, "unmatched_pumps": 0, "dumps": 0, "delay_s": 360.0, "pump_offsets_min": [5, 7, 10, 16]}
+      }
+    },
+    "NAV-BTC": {
+      "cohort": "new3",
+      "label_utc": "2020-12-20T19:00:00Z",
+      "at_label": {"price_change_pct": 14.910859, "volume_z": 898.28133, "trade_count": 371, "taker_buy_ratio": 0.854889},
+      "trials": {
+        "A-10": {"matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "delay_s": null, "pump_offsets_min": []},
+        "E-10": {"matched_pumps": 1, "unmatched_pumps": 1, "dumps": 0, "delay_s": 60.0, "pump_offsets_min": [-1924, 0]},
+        "combined": {"matched_pumps": 0, "unmatched_pumps": 1, "dumps": 0, "delay_s": null, "pump_offsets_min": [-1924]},
+        "v2-e10": {"matched_pumps": 1, "unmatched_pumps": 1, "dumps": 0, "delay_s": 60.0, "pump_offsets_min": [-1924, 0]}
+      }
+    },
+    "EVX-BTC": {
+      "cohort": "new3",
+      "label_utc": "2020-12-26T18:00:00Z",
+      "at_label": {"price_change_pct": 4.52454, "volume_z": 2330.922721, "trade_count": 879, "taker_buy_ratio": 0.806117},
+      "trials": {
+        "A-10": {"matched_pumps": 0, "unmatched_pumps": 0, "dumps": 0, "delay_s": null, "pump_offsets_min": []},
+        "E-10": {"matched_pumps": 1, "unmatched_pumps": 1, "dumps": 0, "delay_s": 180.0, "pump_offsets_min": [-1445, 2]},
+        "combined": {"matched_pumps": 1, "unmatched_pumps": 0, "dumps": 0, "delay_s": 180.0, "pump_offsets_min": [2]},
+        "v2-e10": {"matched_pumps": 1, "unmatched_pumps": 1, "dumps": 0, "delay_s": 180.0, "pump_offsets_min": [-1445, 2]}
+      }
+    }
+  },
+  "synthetic_venue_probe": {
+    "two_venues": {"control_risk": 0.8111, "risk": 0.8611, "alerts": 1, "cross": 0.05, "wash": 0.0},
+    "thin_peer": {"control_risk": 0.8111, "risk": 0.8111, "alerts": 1, "cross": null, "wash": 0.0},
+    "minority": {"control_risk": 0.8111, "risk": 0.8111, "alerts": 1, "cross": 0.0, "wash": 0.0},
+    "majority": {"control_risk": 0.8111, "risk": 0.8611, "alerts": 1, "cross": 0.05, "wash": 0.0},
+    "alternating": {"control_risk": null, "risk": null, "alerts": 0, "cross": null, "wash": 1.0},
+    "directional": {"control_risk": null, "risk": null, "alerts": 0, "cross": null, "wash": 0.0},
+    "round_trip": {"control_risk": null, "risk": null, "alerts": 0, "cross": null, "wash": 0.0}
+  }
+}
