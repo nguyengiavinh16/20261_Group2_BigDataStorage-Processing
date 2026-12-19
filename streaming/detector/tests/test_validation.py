@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from cryptoguard_common.contracts import validate
+from cryptoguard_common.timeutil import US_PER_SECOND
 from detector.validation import (
     SourceRecord,
     TradeInputError,
@@ -94,6 +95,46 @@ def test_dedup_key_scopes_replay_runs_and_preserves_trade(replay_record):
     assert trade_dedup_key(first) != trade_dedup_key(second)
 
 
+@pytest.mark.parametrize("mode", ["live", "replay"])
+@pytest.mark.parametrize("field", ["event_ts_us", "ingest_ts_us"])
+def test_timestamp_units_checked_before_watermark(replay_record, mode, field):
+    run = "run-1" if mode == "replay" else None
+    original = _update_payload(replay_record, replay_run_id=run)
+    timestamp = validate_trade(original, mode).trade[field]
+    # The JSON schema accepts both ns and integral floats. Canonical timestamps
+    # must remain integer microseconds at the receiver.
+    for bad_time in (timestamp * 1000, float(timestamp)):
+        poisoned = _update_payload(original, **{field: bad_time})
+        validate(json.loads(poisoned.record_value), "canonical_trade.v1")
+        with pytest.raises(TradeInputError, match=field) as exc:
+            validate_trade(poisoned, mode)
+        assert exc.value.replay_run_id == run
+        dlq = input_dlq_record(poisoned, exc.value, step="validation")
+        validate(dlq, "dlq_record.v1")
+        assert dlq["error_type"] == "INVALID_VALUE"
+    with pytest.raises(TradeInputError, match=field) as exc:
+        validate_trade(_update_payload(original, **{field: timestamp // 1000}), mode)
+    assert exc.value.error_type == "SCHEMA_VIOLATION"
+
+
+@pytest.mark.parametrize("mode", ["live", "replay"])
+def test_clock_bound_is_inclusive_and_allows_old_trades(replay_record, monkeypatch, mode):
+    original = json.loads(replay_record.record_value)
+    now = original["ingest_ts_us"] + 365 * 86400 * US_PER_SECOND
+    monkeypatch.setattr("detector.validation.now_us", lambda: now)
+    record = _update_payload(
+        replay_record, replay_run_id="run-1" if mode == "replay" else None, ingest_ts_us=now
+    )
+    assert validate_trade(record, mode).trade["event_ts_us"] == original["event_ts_us"]
+    end = now + 5 * US_PER_SECOND
+    boundary = _update_payload(record, event_ts_us=end, ingest_ts_us=end)
+    assert validate_trade(boundary, mode, max_future_seconds=5).trade["event_ts_us"] == end
+    for field in ("event_ts_us", "ingest_ts_us"):
+        with pytest.raises(TradeInputError, match=field) as exc:
+            validate_trade(_update_payload(record, **{field: end + 1}), mode, max_future_seconds=5)
+        assert exc.value.error_type == "INVALID_VALUE"
+
+
 @pytest.mark.parametrize("field", ["exchange", "native_symbol", "trade_id"])
 def test_inconsistent_identity_is_rejected_before_dedup(replay_record, field):
     changed = {"exchange": "okx", "native_symbol": "ETHUSDT", "trade_id": "999"}
@@ -123,8 +164,11 @@ def test_input_stream_routes_errors_and_deduplicates_per_run(replay_record):
     from detector.input_stream import prepare_trades
 
     other_run = _update_payload(replay_record, replay_run_id="another-run")
+    event_us = json.loads(replay_record.record_value)["event_ts_us"]
     incoming = [
         replace(replay_record, record_key=b"ETH-USDT", source_offset=0),
+        # Same ID as the following valid trade. Rejection must precede dedup.
+        replace(_update_payload(replay_record, event_ts_us=event_us * 1000), source_offset=5),
         replace(replay_record, source_offset=1),
         replace(replay_record, source_offset=2),
         replace(other_run, source_offset=3),
@@ -152,6 +196,7 @@ def test_input_stream_routes_errors_and_deduplicates_per_run(replay_record):
         0: "INVALID_VALUE",
         2: "DUPLICATE",
         4: "PARSE_ERROR",
+        5: "INVALID_VALUE",
     }
     for record in good.values():
         validate(record.trade, "canonical_trade.v1")

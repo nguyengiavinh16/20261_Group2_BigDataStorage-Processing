@@ -5,7 +5,7 @@ import math
 from dataclasses import dataclass
 
 from cryptoguard_common.contracts import ContractError, validate
-from cryptoguard_common.timeutil import now_us
+from cryptoguard_common.timeutil import US_PER_SECOND, now_us
 
 
 @dataclass(frozen=True)
@@ -24,9 +24,10 @@ class ValidatedTrade:
 
 
 class TradeInputError(ValueError):
-    def __init__(self, error_type: str, message: str):
+    def __init__(self, error_type: str, message: str, *, replay_run_id: str | None = None):
         super().__init__(message)
         self.error_type = error_type
+        self.replay_run_id = replay_run_id
 
 
 def _reject_constant(value: str) -> float:
@@ -40,7 +41,27 @@ def _finite_float(value: str) -> float:
     return parsed
 
 
-def validate_trade(record: SourceRecord, mode: str) -> ValidatedTrade:
+def validate_trade_timestamps(trade: dict, *, now_ts_us: int, max_future_seconds: int = 0) -> None:
+    """Check schema-valid times before deduplication and watermark generation.
+
+    The schema sets a lower bound but permits nanoseconds and integral JSON
+    floats. Never guess units or trust the producer's clock as the upper bound.
+    Historical trades are valid even if their replay takes place years later.
+    """
+    latest_us = now_ts_us + max_future_seconds * US_PER_SECOND
+    for field in ("event_ts_us", "ingest_ts_us"):
+        timestamp = trade[field]
+        if type(timestamp) is not int or timestamp > latest_us:
+            raise TradeInputError(
+                "INVALID_VALUE",
+                f"{field} must be integer UTC microseconds at or before {latest_us}",
+                replay_run_id=trade.get("replay_run_id"),
+            )
+
+
+def validate_trade(
+    record: SourceRecord, mode: str, *, max_future_seconds: int = 0
+) -> ValidatedTrade:
     """Return a canonical trade with its raw record, or a classified input error."""
     if record.record_value is None:
         raise TradeInputError("PARSE_ERROR", "Kafka value is null")
@@ -59,6 +80,8 @@ def validate_trade(record: SourceRecord, mode: str) -> ValidatedTrade:
         validate(trade, "canonical_trade.v1")
     except ContractError as exc:
         raise TradeInputError("SCHEMA_VIOLATION", str(exc)) from exc
+
+    validate_trade_timestamps(trade, now_ts_us=now_us(), max_future_seconds=max_future_seconds)
 
     try:
         key = record.record_key.decode("utf-8") if record.record_key is not None else None

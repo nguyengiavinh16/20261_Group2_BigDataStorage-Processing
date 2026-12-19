@@ -19,9 +19,10 @@ INPUT_DLQ = OutputTag("detector-input-dlq")
 
 
 class ValidateTrades(ProcessFunction):
-    def __init__(self, mode: str, replay_run_id: str | None = None):
+    def __init__(self, mode: str, replay_run_id: str | None = None, max_future_seconds: int = 0):
         self.mode = mode
         self.replay_run_id = replay_run_id
+        self.max_future_seconds = max_future_seconds
 
     def open(self, runtime_context):
         metrics = runtime_context.get_metrics_group()
@@ -40,11 +41,11 @@ class ValidateTrades(ProcessFunction):
             row.source_offset,
         )
         try:
-            trade = validate_trade(record, self.mode)
+            trade = validate_trade(record, self.mode, max_future_seconds=self.max_future_seconds)
         except TradeInputError as exc:
             self.invalid.inc()
             dlq = input_dlq_record(record, exc, step="validation")
-            log_rejection(self.logger, dlq)
+            log_rejection(self.logger, dlq, exc.replay_run_id or self.replay_run_id)
             yield INPUT_DLQ, dlq
         else:
             if (
@@ -90,9 +91,16 @@ class DeduplicateTrades(KeyedProcessFunction):
             yield record
 
 
-def prepare_trades(records, mode: str, ttl_seconds: int, *, replay_run_id: str | None = None):
+def prepare_trades(
+    records,
+    mode: str,
+    ttl_seconds: int,
+    *,
+    replay_run_id: str | None = None,
+    max_future_seconds: int = 0,
+):
     """Return unique canonical trades and an input DLQ stream, before event time."""
-    validated = records.process(ValidateTrades(mode, replay_run_id))
+    validated = records.process(ValidateTrades(mode, replay_run_id, max_future_seconds))
     malformed = validated.get_side_output(INPUT_DLQ)
     unique = validated.key_by(
         trade_dedup_key, key_type=Types.TUPLE([Types.STRING(), Types.STRING()])
