@@ -9,8 +9,34 @@ import yaml
 from cryptoguard_common.config import load_config
 from cryptoguard_common.contracts import validate
 from detector.job import main
+from detector.multibranch import v2_settings
 from detector.outputs import kafka_outputs
-from detector.source import baseline_redis_url, kafka_source_options, kafka_trade_source
+from detector.source import (
+    baseline_redis_url,
+    kafka_source_options,
+    kafka_trade_source,
+    transfer_options,
+)
+
+
+def test_only_opted_in_live_v2_can_read_eth():
+    config = load_config("local", env={})
+    live = kafka_source_options(config, "live")
+    live["properties.commit.offsets.on.checkpoint"] = "false"
+    assert transfer_options(live, "live", enabled=False) is None
+    assert transfer_options(live, "replay", enabled=True) is None
+    eth = transfer_options(live, "live", enabled=True)
+    assert eth["topic"] == "canonical.onchain_transfers.v1"
+    assert eth["properties.group.id"] != live["properties.group.id"]
+    assert eth["properties.commit.offsets.on.checkpoint"] == "false"
+    cfg = config["detector"] | {"pipeline": "v2"}
+    assert not v2_settings(cfg).inflow.enabled
+    active = v2_settings(cfg | {"v2": {"wallet": True, "inflow": {"threshold_usd": 25}}})
+    assert active.inflow.enabled and active.inflow.threshold_usd == 25
+    with pytest.raises(ValueError):
+        v2_settings(cfg | {"v2": {"wallet": True, "inflow": {"min_risk": -1}}})
+    with pytest.raises(ValueError):
+        v2_settings(cfg | {"v2": {"inflow": {"enabled": True}}})
 
 
 def test_modes_use_separate_topics_groups_and_offsets():

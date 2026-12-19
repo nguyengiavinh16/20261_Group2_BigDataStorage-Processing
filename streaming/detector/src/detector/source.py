@@ -68,6 +68,18 @@ def kafka_source_options(config: dict, mode: str) -> dict[str, str]:
     return options
 
 
+def transfer_options(
+    trade_options: dict[str, str], mode: str, *, enabled: bool
+) -> dict[str, str] | None:
+    """The ETH stream belongs to live V2 only. Preserve the preview offset policy."""
+    if mode != "live" or not enabled:
+        return None
+    return trade_options | {
+        "topic": topic("canonical.onchain_transfers.v1")["name"],
+        "properties.group.id": trade_options["properties.group.id"] + "-inflow",
+    }
+
+
 def kafka_trade_source(table_env, options: dict[str, str]):
     """Expose Kafka record bytes and source coordinates as a DataStream of Rows."""
     from pyflink.table import DataTypes, Schema, TableDescriptor

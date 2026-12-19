@@ -12,6 +12,14 @@ price_floor_pct: 5.0
 cross: false
 wash: false
 wallet: false
+# Experimental only. The live source is enabled by wallet, never by replay.
+inflow:
+  window_minutes: 10
+  min_risk: 0.60
+  threshold_usd: 20000
+  max_boost: 0.05
+  max_age_days: 2
+  rule_version: inflow-v2
 model: false
 rules:
   cross_min_trades: 3

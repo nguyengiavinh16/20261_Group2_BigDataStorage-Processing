@@ -8,7 +8,13 @@ from cryptoguard_common.config import load_config
 from detector.baseline import BaselineSettings, ScoredFeature
 from detector.multibranch import v2_settings
 from detector.outputs import attach_kafka_outputs, kafka_outputs
-from detector.source import MODES, baseline_redis_url, kafka_source_options, kafka_trade_source
+from detector.source import (
+    MODES,
+    baseline_redis_url,
+    kafka_source_options,
+    kafka_trade_source,
+    transfer_options,
+)
 
 DEFAULT_DEDUP_TTL_SECONDS = 600
 DEFAULT_WATERMARK_IDLE_TIMEOUT_SECONDS = 10
@@ -90,6 +96,7 @@ def main(argv: list[str] | None = None) -> None:
                 raise ValueError("flink.checkpoint_interval_seconds must be a positive integer")
         detector = config["detector"]
         v2 = v2_settings(detector)
+        eth_options = transfer_options(options, args.mode, enabled=bool(v2 and v2.wallet))
         replay_run_id = args.replay_run_id
         if replay_run_id is not None:
             if args.mode != "replay":
@@ -171,8 +178,20 @@ def main(argv: list[str] | None = None) -> None:
         windows.flat_map(BuildWindowFeatures(v2)).name("Build window features").disable_chaining()
     )
     scored = enrich_features(features, redis_url, baseline)
+    decisions = scored
+    if eth_options:
+        from detector.live_inflow import attach_live_inflow
+
+        decisions = attach_live_inflow(
+            scored,
+            kafka_trade_source(table_env, eth_options),
+            v2.inflow,
+            redis_url,
+            baseline.socket_timeout_seconds,
+            idle_timeout_seconds,
+        )
     alerts = case_alerts(
-        scored,
+        decisions,
         pump_rule,
         dump_rule,
         case_merge_minutes=case_merge_minutes,
