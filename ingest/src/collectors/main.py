@@ -12,6 +12,7 @@ from prometheus_client import start_http_server
 
 from collectors.base import DELIVERY_ERRORS
 from collectors.binance import BinanceCollector
+from collectors.binance_depth import BinanceDepthCollector
 from collectors.coinbase import CoinbaseCollector
 from collectors.eth_rpc import EthRpcCollector
 from collectors.kraken import KrakenCollector
@@ -25,6 +26,7 @@ ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
 
 COLLECTORS = {
     "binance": BinanceCollector,
+    "binance_depth": BinanceDepthCollector,
     "okx": OkxCollector,
     "coinbase": CoinbaseCollector,
     "kraken": KrakenCollector,
@@ -72,7 +74,11 @@ def stdout_sink(topic_name: str, key: str | None, envelope: dict) -> None:
 
 
 def _resolve_target(
-    source: str, cfg: dict, symbols_override: str | None
+    source: str,
+    cfg: dict,
+    symbols_override: str | None,
+    *,
+    require_registered_topic: bool = True,
 ) -> tuple[dict, list[str], str]:
     if source == "eth_rpc":
         topic_name = "raw.eth.transfers.v1"
@@ -86,6 +92,34 @@ def _resolve_target(
                 if info.tracked and addr != ZERO_ADDRESS
             )
         return cfg["ethereum"], symbols, topic_name
+
+    if source == "binance_depth":
+        topic_name = "raw.depth.binance.v1"
+        try:
+            topic(topic_name)
+        except KeyError as exc:
+            if require_registered_topic:
+                raise KeyError(
+                    f"topic {topic_name!r} is not in contracts/kafka-topics.yaml; "
+                    "open a contracts PR to register it (or pass --allow-unregistered-topic)"
+                ) from exc
+            get_logger("collector.binance_depth").warning(
+                f"topic {topic_name!r} is not yet registered in contracts/kafka-topics.yaml"
+            )
+        exchange = "binance"
+        watchlist = cfg["symbols"]["watchlist"]
+        if symbols_override:
+            symbols = [s.strip().upper() for s in symbols_override.split(",") if s.strip()]
+        else:
+            symbols = native_symbols(exchange, watchlist)
+            if not symbols and watchlist:
+                bases = {sym.split("-", 1)[0].upper() for sym in watchlist if "-" in sym}
+                symbols = sorted(
+                    native
+                    for (ex, native), info in symbol_map().items()
+                    if ex == exchange and info.base in bases and info.quote in USD_QUOTES
+                )
+        return dict(cfg["exchanges"][exchange]), symbols, topic_name
 
     topic_name = f"raw.trades.{source}.v1"
     topic(topic_name)
@@ -121,10 +155,27 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--symbols", type=str, default=None, help="Comma-separated native symbols / addresses"
     )
+    parser.add_argument(
+        "--depth-stream",
+        type=str,
+        default=None,
+        help="Binance depth stream suffix (e.g. depth20@1000ms or depth@100ms)",
+    )
+    parser.add_argument(
+        "--allow-unregistered-topic",
+        action="store_true",
+        help="Allow running binance_depth before raw.depth.binance.v1 is registered in contracts",
+    )
     args = parser.parse_args(argv)
 
     cfg = load_config()
-    source_cfg, symbols, topic_name = _resolve_target(args.source, cfg, args.symbols)
+    require_topic = not (args.stdout or args.allow_unregistered_topic)
+    source_cfg, symbols, topic_name = _resolve_target(
+        args.source, cfg, args.symbols, require_registered_topic=require_topic
+    )
+    if args.source == "binance_depth" and args.depth_stream:
+        source_cfg = dict(source_cfg)
+        source_cfg["depth_stream"] = args.depth_stream
     if not symbols:
         raise SystemExit(
             f"no symbols/contracts for {args.source}: extend contracts/reference/symbol_map.csv or token_registry.csv"

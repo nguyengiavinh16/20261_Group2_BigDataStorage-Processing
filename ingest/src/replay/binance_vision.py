@@ -17,6 +17,7 @@ import argparse
 import csv
 import heapq
 import io
+import itertools
 import json
 import tempfile
 import time
@@ -31,7 +32,15 @@ from cryptoguard_common.binance_vision import trade_row_to_canonical
 from cryptoguard_common.config import load_config
 from cryptoguard_common.contracts import replay_topic, validate
 from cryptoguard_common.log import get_logger
-from cryptoguard_common.timeutil import epoch_to_us, iso_to_us, now_us
+from cryptoguard_common.timeutil import US_PER_SECOND, epoch_to_us, iso_to_us, now_us
+from replay.synthetic import (
+    SyntheticEventSpec,
+    build_recall_sweep_specs,
+    generate_background_trades,
+    generate_synthetic_stream,
+    load_specs_from_json,
+    write_ground_truth,
+)
 
 
 def generate_run_id() -> str:
@@ -238,6 +247,8 @@ def replay_trades(
     flush_fn: Callable[[], int] | None = None,
     delivery_errors: int = 0,
     delivery_errors_fn: Callable[[], int] | None = None,
+    synthetic_labels: Sequence[dict] | None = None,
+    ground_truth_path: str | Path | None = None,
 ) -> dict:
     """Merge, pace, and publish CanonicalTrade v1 records strictly to replay.canonical.trades.v1."""
     log = get_logger("replay.binance_vision")
@@ -278,6 +289,10 @@ def replay_trades(
         delivery_errors_fn() if delivery_errors_fn is not None else delivery_errors
     ) + max(0, int(unflushed))
 
+    labels_list = list(synthetic_labels or ())
+    if ground_truth_path is not None:
+        write_ground_truth(labels_list, ground_truth_path)
+
     manifest = {
         "run_id": run_id,
         "topic": target_topic,
@@ -289,9 +304,12 @@ def replay_trades(
         "count": count,
         "skipped_bad_rows": (stats or {}).get("skipped_bad_rows", 0),
         "delivery_errors": total_delivery_errors,
+        "synthetic_events": len(labels_list),
         "first_event_ts_us": first_event_ts_us,
         "last_event_ts_us": last_event_ts_us,
     }
+    if ground_truth_path is not None:
+        manifest["ground_truth_path"] = str(ground_truth_path)
     if manifest_path is not None:
         out = Path(manifest_path)
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -332,10 +350,17 @@ def _kafka_publish(cfg: dict):
     return producer, publish, delivery_errors
 
 
+def _parse_intensities(raw: str) -> list[float]:
+    values = [float(item.strip()) for item in raw.split(",") if item.strip()]
+    if not values or any(v <= 0 for v in values):
+        raise ValueError(f"--inject-intensities must contain positive floats, got {raw!r}")
+    return values
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--symbol", action="append", required=True)
-    parser.add_argument("--date", action="append", required=True)
+    parser.add_argument("--date", action="append", default=[])
     parser.add_argument("--speed", type=float, default=None, help="default: config replay.speed")
     parser.add_argument(
         "--run-id",
@@ -350,7 +375,43 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--stdout", action="store_true")
     parser.add_argument("--manifest-out", type=str, default=None)
+    parser.add_argument(
+        "--inject-spec", type=str, default=None, help="JSON file of SyntheticEventSpec objects"
+    )
+    parser.add_argument("--inject-pumps", type=int, default=0)
+    parser.add_argument("--inject-wash", type=int, default=0)
+    parser.add_argument(
+        "--inject-intensities",
+        type=str,
+        default="0.8,1.2,1.6,2.0,3.0,5.0",
+        help="Comma-separated positive intensity multipliers",
+    )
+    parser.add_argument("--inject-duration-seconds", type=int, default=60)
+    parser.add_argument("--inject-gap-seconds", type=int, default=300)
+    parser.add_argument("--inject-base-price", type=float, default=None)
+    parser.add_argument("--inject-base-qty", type=float, default=1.0)
+    parser.add_argument("--inject-seed", type=int, default=42)
+    parser.add_argument(
+        "--inject-only",
+        action="store_true",
+        help="Emit synthetic (and optional background) trades without loading Bronze zips",
+    )
+    parser.add_argument(
+        "--inject-background-minutes",
+        type=int,
+        default=None,
+        help="Baseline background minutes before synthetic events (default: 10 in --inject-only, 0 otherwise)",
+    )
+    parser.add_argument(
+        "--ground-truth-out",
+        type=str,
+        default=None,
+        help="Write synthetic event ground-truth labels (.json or .jsonl)",
+    )
     args = parser.parse_args(argv)
+
+    if not args.date and not args.inject_only:
+        parser.error("Provide at least one --date or pass --inject-only")
 
     cfg = load_config()
     run_id = generate_run_id() if (not args.run_id or args.run_id == "auto") else args.run_id
@@ -358,6 +419,15 @@ def main(argv: list[str] | None = None) -> None:
     from_ts_us = parse_time_bound_us(args.from_ts)
     to_ts_us = parse_time_bound_us(args.to_ts)
     stats: dict[str, int] = {"skipped_bad_rows": 0}
+    upper_symbols = [s.upper() for s in args.symbol]
+    bg_minutes = (
+        args.inject_background_minutes
+        if args.inject_background_minutes is not None
+        else (10 if args.inject_only else 0)
+    )
+    has_injection = bool(
+        args.inject_spec or args.inject_pumps > 0 or args.inject_wash > 0 or args.inject_only
+    )
 
     producer = None
     publish = None
@@ -367,34 +437,129 @@ def main(argv: list[str] | None = None) -> None:
 
     with tempfile.TemporaryDirectory(prefix="cg-replay-") as tmp_dir:
         tmp_path = Path(tmp_dir)
-        s3_client = None if args.local_dir is not None else make_s3_client(cfg)
+        s3_client = (
+            None if (args.local_dir is not None or args.inject_only) else make_s3_client(cfg)
+        )
         streams: list[Iterator[dict]] = []
-        for sym in args.symbol:
-            for d in args.date:
-                zpath = resolve_zip_path(
-                    cfg,
-                    sym.upper(),
-                    d,
-                    tmp_dir=tmp_path,
-                    local_dir=args.local_dir,
-                    s3_client=s3_client,
-                )
-                streams.append(
-                    to_canonical(
-                        iter_zip_rows(zpath),
-                        sym.upper(),
-                        run_id,
-                        from_ts_us=from_ts_us,
-                        to_ts_us=to_ts_us,
-                        stats=stats,
+        if not args.inject_only:
+            for sym in upper_symbols:
+                for d in args.date:
+                    zpath = resolve_zip_path(
+                        cfg,
+                        sym,
+                        d,
+                        tmp_dir=tmp_path,
+                        local_dir=args.local_dir,
+                        s3_client=s3_client,
+                    )
+                    streams.append(
+                        to_canonical(
+                            iter_zip_rows(zpath),
+                            sym,
+                            run_id,
+                            from_ts_us=from_ts_us,
+                            to_ts_us=to_ts_us,
+                            stats=stats,
+                        )
+                    )
+
+        synthetic_labels: list[dict] = []
+        if has_injection:
+            anchor_ts_us = from_ts_us
+            anchor_price = args.inject_base_price
+            if streams and (anchor_ts_us is None or anchor_price is None):
+                first_trade = next(streams[0], None)
+                if first_trade is not None:
+                    streams[0] = itertools.chain([first_trade], streams[0])
+                    if anchor_ts_us is None:
+                        anchor_ts_us = first_trade["event_ts_us"] + 60 * US_PER_SECOND
+                    if anchor_price is None:
+                        anchor_price = float(first_trade["price"])
+
+            if anchor_ts_us is None:
+                # Default deterministic anchor for standalone --inject-only runs
+                anchor_ts_us = 1_767_225_600_000_000  # 2026-01-01T00:00:00Z
+            if anchor_price is None:
+                anchor_price = 100.0
+
+            bg_duration_s = max(0, bg_minutes * 60)
+            events_start_us = anchor_ts_us + bg_duration_s * US_PER_SECOND
+            if bg_duration_s > 0:
+                for sym_idx, sym in enumerate(upper_symbols):
+                    bg_trades = generate_background_trades(
+                        sym,
+                        start_ts_us=anchor_ts_us,
+                        duration_seconds=bg_duration_s,
+                        base_price=anchor_price,
+                        base_trade_qty=args.inject_base_qty,
+                        run_id=run_id,
+                        seed=args.inject_seed + sym_idx,
+                    )
+                    streams.append(iter(bg_trades))
+
+            specs: list[SyntheticEventSpec] = []
+            if args.inject_spec:
+                specs.extend(load_specs_from_json(args.inject_spec))
+            intensities = _parse_intensities(args.inject_intensities)
+            primary_sym = upper_symbols[0]
+            if args.inject_pumps > 0:
+                specs.extend(
+                    build_recall_sweep_specs(
+                        primary_sym,
+                        start_ts_us=events_start_us,
+                        count=args.inject_pumps,
+                        typology="pump_and_dump",
+                        intensities=intensities,
+                        base_price=anchor_price,
+                        base_trade_qty=args.inject_base_qty,
+                        duration_seconds=args.inject_duration_seconds,
+                        gap_seconds=args.inject_gap_seconds,
+                        seed=args.inject_seed,
                     )
                 )
+            if args.inject_wash > 0:
+                wash_start_us = events_start_us
+                if specs:
+                    last_spec = max(
+                        specs,
+                        key=lambda s: (
+                            s.start_ts_us
+                            + (s.duration_seconds + s.dump_duration_seconds) * US_PER_SECOND
+                        ),
+                    )
+                    wash_start_us = (
+                        last_spec.start_ts_us
+                        + (
+                            last_spec.duration_seconds
+                            + last_spec.dump_duration_seconds
+                            + args.inject_gap_seconds
+                        )
+                        * US_PER_SECOND
+                    )
+                specs.extend(
+                    build_recall_sweep_specs(
+                        primary_sym,
+                        start_ts_us=wash_start_us,
+                        count=args.inject_wash,
+                        typology="wash_trading",
+                        intensities=intensities,
+                        base_price=anchor_price,
+                        base_trade_qty=args.inject_base_qty,
+                        duration_seconds=args.inject_duration_seconds,
+                        gap_seconds=args.inject_gap_seconds,
+                        dump_duration_seconds=0,
+                        seed=args.inject_seed + 10_000,
+                    )
+                )
+            if specs:
+                syn_trades, synthetic_labels = generate_synthetic_stream(specs, run_id=run_id)
+                streams.append(iter(syn_trades))
 
         try:
             manifest = replay_trades(
                 streams,
                 run_id=run_id,
-                symbols=[s.upper() for s in args.symbol],
+                symbols=upper_symbols,
                 dates=args.date,
                 speed=speed,
                 publish=publish,
@@ -406,6 +571,8 @@ def main(argv: list[str] | None = None) -> None:
                 stats=stats,
                 flush_fn=(lambda: producer.flush(10.0)) if producer is not None else None,
                 delivery_errors_fn=lambda: delivery_errors[0],
+                synthetic_labels=synthetic_labels,
+                ground_truth_path=args.ground_truth_out,
             )
             print(json.dumps(manifest, indent=2))
         finally:

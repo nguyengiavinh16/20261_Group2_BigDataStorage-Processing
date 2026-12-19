@@ -17,7 +17,7 @@ Reference specification for live WebSocket collectors (`ingest/src/collectors/`)
 > **OKX `trades` vs `trades-all` & Port 443:**
 > - **MVP decision (`trades`):** MVP keeps `channel: "trades"` on `/ws/v5/public` so all public feeds share one unauthenticated public endpoint. Because `trades` aggregates simultaneous fills into buckets (`count` ≥ 1, observed ~19% fewer records than raw fills on BTC-USDT/ETH-USDT), R3/R4 should treat `quote_qty_usd` / volume as exact while noting that OKX trade *counts* represent aggregated trade buckets rather than individual fills. `OkxCollector` also supports `trades-all` automatically when configured with `/ws/v5/business` (`channel: "trades-all"`), if unaggregated tick-by-tick fills are needed in P4.
 > - **Port 8443 notice:** Live OKX capture emits `{"event":"notice","code":"64010","msg":"WebSocket port 8443 will be retired soon. Please migrate to port 443."}`. R1 owns `config/base.yaml` and should update `exchanges.okx.ws_url` to `wss://ws.okx.com/ws/v5/public`.
-> - **Order-book depth (ING-13):** Deferred to P4; requires a contracts PR adding `raw.depth.binance.v1` and `@depth@100ms` (with R3 approval).
+> - **Order-book depth (ING-13 / P4):** Implemented in R2 (`BinanceDepthCollector`, `futures_bronze.py`, `normalizer/depth.py`, `replay/book_depth.py`). Awaits an additive `contracts/kafka-topics.yaml` PR to register `raw.depth.binance.v1` and `replay.raw.depth.binance.v1` (with R3/R4 review).
 
 ### Official Documentation References
 - **Binance Spot WebSocket Streams (Trade Streams & Limits):** <https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#trade-streams> (`m`: *"Is the buyer the market maker?"* -> `true` means buyer rested on book, so aggressor/taker sold).
@@ -85,3 +85,31 @@ All samples were captured live from public WebSocket endpoints and kept under 20
 | `cg_archiver_objects_written_total` | `topic` | Counter | `archiver` | `.jsonl.gz` Bronze objects written to S3/MinIO |
 | `cg_archiver_records_written_total` | `topic` | Counter | `archiver` | Total records archived to Bronze |
 | `cg_archiver_flush_errors_total` | `topic` | Counter | `archiver` | Bronze object write failures before offset commit |
+
+---
+
+## 6. P4 Order Book Depth, Futures Derivatives & P2 Synthetic Replay
+
+### Binance Live Depth (`BinanceDepthCollector`, ING-13)
+- **Endpoint:** `wss://stream.binance.com:9443/stream?streams=<symbol>@<depth_stream>` (configurable via `--depth-stream` / `cfg["depth_stream"]`; default `depth20@1000ms`).
+- **Stream modes:**
+  - `depth20@1000ms` / `depth20@100ms` (partial book snapshot): payload contains `lastUpdateId`, `bids`, `asks` (no event timestamp `E`; stamped with `ingest_ts_us`). Matches R4 `cg_batch.orderbook`. `sequence_steps_of()` returns `[]` so jumping snapshot IDs never produce false gap alerts.
+  - `depth@100ms` (diff depth): payload contains `e="depthUpdate"`, `E`, `s`, `U`, `u`, `b`, `a`. `sequence_steps_of()` tracks `(u, u - U + 1)` so `GapTracker` detects only true missing updates (`next_U > prev_u + 1`).
+- **Topic note:** Targets `raw.depth.binance.v1` (`RawEnvelope v1`, `channel="depth"`). Must be registered in `contracts/kafka-topics.yaml` via PR before production cluster deployment; local `--stdout` or `--allow-unregistered-topic` works immediately.
+- **Normalizer (`streaming/normalizer/src/normalizer/depth.py`):** `adapt_binance_depth_ws` and `normalize_depth_envelope` emit summary metrics (`best_bid`, `best_ask`, `mid_price`, `spread_bps`, `bid_qty_5/20`, `ask_qty_5/20`, `bid_notional_5/20`, `ask_notional_5/20`, `imbalance_5/20`) plus `bids`/`asks` levels; invalid messages route to `dlq.normalizer.v1` (`DlqRecord v1`). `NormalizerPipeline.process_depth_raw()` adds TTL dedup on `event_id` and Prometheus counters.
+
+### Historical Depth & Derivatives Bronze Paths (`collectors/futures_bronze.py`)
+| Dataset | Public Source URL | Bronze Path | Normalizer |
+|---|---|---|---|
+| Binance UM `bookDepth` | `data.binance.vision/data/futures/um/daily/bookDepth/<SYM>/<SYM>-bookDepth-YYYY-MM-DD.zip` | `bronze/binance_vision/futures_um/bookDepth/<SYM>/<DATE>.zip` | `normalize_book_depth_rows` |
+| Binance UM `metrics` | `data.binance.vision/data/futures/um/daily/metrics/<SYM>/<SYM>-metrics-YYYY-MM-DD.zip` | `bronze/binance_vision/futures_um/metrics/<SYM>/<DATE>.zip` | `normalize_futures_metrics_row` |
+| Tardis `book_snapshot_25` | `datasets.tardis.dev/v1/<exchange>/book_snapshot_25/YYYY/MM/DD/<SYM>.csv.gz` | `bronze/tardis/book_snapshot_25/<exchange>/<SYM>/<DATE>.csv.gz` | `normalize_tardis_book25_row` |
+
+- `futures_bronze.py` enforces `cfg["data_budget"]["max_symbols"]` and `cfg["data_budget"]["max_days_history"]` unless `--override-budget` is passed, verifies `.CHECKSUM` SHA-256 digests for Binance Vision datasets, and skips already-downloaded files unless `--overwrite` is passed.
+- `# VERIFY:` confirm exact CSV headers and Tardis free 1st-of-month exchange slugs against live downloads before batch ingestion.
+- `replay/book_depth.py` streams `bookDepth` zips in ascending `(event_ts_us, event_id)` order strictly to a `replay.*` topic (`replay.raw.depth.binance.v1`), `--stdout`, or `--output-jsonl` (with optional `--wrap-envelope` producing `RawEnvelope v1`).
+
+### P2 Synthetic Event Injection (`replay/synthetic.py` + `replay/binance_vision.py`)
+- Generates deterministic, contract-validated `CanonicalTrade v1` events for `pump_and_dump` (price ramp, volume spike, taker-buy dominance, optional dump phase) and `wash_trading` (flat ±0.15% price, alternating sides, round lot sizes), plus calm `background` trades.
+- Integrated into `replay.binance_vision` via `--inject-spec`, `--inject-pumps`, `--inject-wash`, `--inject-intensities`, `--inject-only`, `--inject-background-minutes`, and `--ground-truth-out` (`.json` or `.jsonl`).
+- When mixed with real Bronze zips, synthetic streams auto-anchor to the first replayed trade's timestamp (+60s) and price unless `--from` / `--inject-base-price` are supplied, interleaving strictly by `(event_ts_us, event_id)` onto `replay.canonical.trades.v1` and recording `synthetic_events` in the replay manifest.

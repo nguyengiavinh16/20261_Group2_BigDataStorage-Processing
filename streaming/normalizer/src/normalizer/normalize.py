@@ -9,6 +9,7 @@ from cryptoguard_common.contracts import is_valid
 from cryptoguard_common.timeutil import now_us
 from normalizer.adapters import ADAPTERS, AdapterError, adapt_payload_items
 from normalizer.dedup import TtlDedupSet
+from normalizer.depth import normalize_depth_envelope
 from normalizer.gaps import EnvelopeSeqGapTracker, TradeGapTracker
 from normalizer.onchain import (
     adapt_eth_transfer,
@@ -388,6 +389,7 @@ def normalize_onchain_envelope(
 class NormalizerStats:
     emitted_trades: int = 0
     emitted_transfers: int = 0
+    emitted_depth: int = 0
     duplicates_dropped: int = 0
     dlq_emitted: int = 0
     seq_gaps_detected: int = 0
@@ -590,6 +592,42 @@ class NormalizerPipeline:
             if NORM_RECORDS is not None:
                 NORM_RECORDS.labels("eth_rpc").inc()
             accepted.append(tr)
+
+        for d in dlq:
+            self.stats.dlq_emitted += 1
+            if NORM_DLQ is not None:
+                NORM_DLQ.labels(d["error_type"]).inc()
+        return accepted, dlq
+
+    def process_depth_raw(
+        self,
+        raw_value: str,
+        *,
+        source_topic: str = "raw.depth.binance.v1",
+        partition: int | None = None,
+        offset: int | None = None,
+        key: str | None = None,
+        current_us: int | None = None,
+    ) -> tuple[list[dict], list[dict]]:
+        """Validate, normalize, and TTL-dedup one ``raw.depth.binance.v1`` envelope."""
+        snapshots, dlq = normalize_depth_envelope(
+            raw_value,
+            source_topic=source_topic,
+            partition=partition,
+            offset=offset,
+            key=key,
+        )
+        accepted: list[dict] = []
+        for snap in snapshots:
+            if self.dedup.is_duplicate(snap["event_id"], current_us=current_us):
+                self.stats.duplicates_dropped += 1
+                if NORM_DUPLICATES is not None:
+                    NORM_DUPLICATES.labels(snap["exchange"]).inc()
+                continue
+            self.stats.emitted_depth += 1
+            if NORM_RECORDS is not None:
+                NORM_RECORDS.labels(snap["exchange"]).inc()
+            accepted.append(snap)
 
         for d in dlq:
             self.stats.dlq_emitted += 1

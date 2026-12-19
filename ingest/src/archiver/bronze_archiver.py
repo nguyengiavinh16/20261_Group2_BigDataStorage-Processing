@@ -43,6 +43,7 @@ ARCHIVER_ERRORS = Counter(
 
 _TS_US_KEYS = (
     "event_ts_us",
+    "snapshot_ts_us",
     "block_ts_us",
     "window_start_ts_us",
     "detected_at_ts_us",
