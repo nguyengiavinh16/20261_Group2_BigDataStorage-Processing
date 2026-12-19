@@ -10,6 +10,7 @@ import yaml
 from detector.baseline import ScoredFeature
 from detector.cases import CaseProgress, advance_case, transition_case
 from detector.features import features_for_window
+from detector.model_scoring import Prediction
 from detector.onchain import enrich_pump
 from detector.rolling import adaptive_rule, roll, side_volumes
 from detector.rules import RuleHit, evaluate_scored_feature
@@ -139,7 +140,7 @@ def decide(
     detected_at_ts_us: int,
     v2: V2Settings | None,
     history: list[dict] | None = None,
-    model: tuple[float, str] | None = None,
+    model: Prediction | tuple[float, str] | None = None,
 ) -> Decision:
     """One key, one update. Late revisions refresh history even after an alert."""
     if v2 is None:
@@ -185,8 +186,12 @@ def decide(
     if v2.wallet:
         signals.append(wallet_signal(scored, detected_at_ts_us))
     if v2.model:
-        score, version = model or (None, None)
-        signals.append(model_signal(feature, score, version, v2.rules))
+        if isinstance(model, Prediction):
+            signals.append(model.signal(feature, v2.rules))
+        else:
+            # Explicit score/version tuples are retained for offline fixture tests.
+            score, version = model or (None, None)
+            signals.append(model_signal(feature, score, version, v2.rules))
 
     model_version = None
 
