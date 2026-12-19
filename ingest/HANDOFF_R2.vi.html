@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Bàn giao R2 CryptoGuard. Collectors đa sàn và ETH, normalizer PyFlink, replay, Bronze archiver, kiểm thử, vận hành và điều kiện nghiệm thu.">
+<title>CryptoGuard R2 · Bàn giao thu thập và chuẩn hóa luồng</title>
+<style>
+:root{
+ --bg:#f7f7f5;--paper:#fff;--soft:#f0f0ec;--ink:#1d1d1b;--muted:#5b5b56;--line:#dcdcd6;--accent:#2f5bd3;--pale:#e7edfe;
+ --src:#e9f0fb;--src-b:#7d9fd8;--q:#fdf3dc;--q-b:#d3a53c;--db:#e5f3e8;--db-b:#6aa977;--cpu:#f1e9fa;--cpu-b:#9a7cc9;--out:#fde9e4;--out-b:#d8846d;
+ --ok:#1e7043;--warn:#844f07;--bad:#ad3b26;--wire:#737d8d;--mono:"JetBrains Mono",Consolas,"Liberation Mono",monospace;
+ color-scheme:light
+}
+:root[data-theme=dark]{
+ --bg:#151515;--paper:#1f1f1e;--soft:#292927;--ink:#efefec;--muted:#b7b7b1;--line:#41413e;--accent:#97b5ff;--pale:#232e4b;
+ --src:#1e2a41;--src-b:#5e83bc;--q:#3c3017;--q-b:#b48b39;--db:#1c3524;--db-b:#508e61;--cpu:#2d2442;--cpu-b:#9070bf;--out:#422720;--out-b:#c37563;
+ --ok:#82d6a3;--warn:#f6c46d;--bad:#ffa997;--wire:#aeb8c5;color-scheme:dark
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;font:15.5px/1.65 "Be Vietnam Pro","Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);overflow-wrap:anywhere}
+a{color:var(--accent);text-underline-offset:3px}
+button,input{font:inherit;color:inherit;cursor:pointer}
+button{background:var(--paper);border:1px solid var(--line);border-radius:999px;font-size:13px;padding:6px 13px;line-height:1.4}
+button:hover,nav a:hover,summary:hover{color:var(--accent);border-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.wrap{max-width:1120px;padding-inline:18px;margin:auto}
+header{padding-block:40px 24px}
+.flex,.row,.tools,.links,.switch,.legend{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.row{justify-content:space-between;gap:12px}
+.eyebrow,.smallcap,.card .label,thead th{font-size:12px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;font-weight:650}
+.eyebrow code{letter-spacing:0;text-transform:none;font-size:12.5px}
+h1,h2,h3,h4{line-height:1.27;margin:0;letter-spacing:-.014em;text-wrap:balance}
+h1{font-size:clamp(27px,3.4vw,39px);margin:11px 0 12px}
+h2{font-size:clamp(22px,2.55vw,28px);margin-bottom:8px}
+h2 span{color:var(--accent);margin-right:10px}
+h3{font-size:19px;margin:24px 0 10px}
+h4{font-size:16px;margin:0 0 7px}
+p{margin:0 0 10px}
+p:last-child{margin-bottom:0}
+.lead{max-width:890px;color:var(--muted);font-size:16.5px}
+.sub{margin-bottom:18px;color:var(--muted);max-width:940px}
+.mini,figcaption,footer,.links{font-size:13px;color:var(--muted)}
+.links{gap:6px 17px;margin-top:13px}
+code,pre,.mono{font-family:var(--mono);font-size:.88em;letter-spacing:0}
+code{background:var(--soft);border-radius:4px;padding:1px 4px}
+.tag{display:inline-block;font-size:12px;font-weight:600;line-height:1.5;border:1px solid var(--line);border-radius:100px;padding:2px 9px;white-space:nowrap;letter-spacing:0;vertical-align:middle}
+.blue{background:var(--pale);border-color:var(--src-b);color:var(--accent)}
+.green{background:var(--db);border-color:var(--db-b);color:var(--ok)}
+.gold{background:var(--q);border-color:var(--q-b);color:var(--warn)}
+.red{background:var(--out);border-color:var(--out-b);color:var(--bad)}
+nav{position:sticky;top:0;background:var(--bg);border-block:1px solid var(--line);z-index:10}
+nav .wrap{display:flex;gap:6px;overflow-x:auto;padding-block:10px;scrollbar-width:thin}
+nav a{white-space:nowrap;text-decoration:none;border-radius:99px;color:var(--ink);background:var(--paper);border:1px solid var(--line);padding:5px 12px;font-size:13.5px}
+nav a[aria-current=true],button[aria-pressed=true]{background:var(--pale);border-color:var(--accent);color:var(--accent);font-weight:600}
+section{padding:38px 0;border-bottom:1px solid var(--line)}
+.grid,.chain,.trace{display:grid;gap:14px}
+.cols2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cols3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.cols4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.chain{grid-template-columns:1fr auto 1fr auto 1fr;gap:10px;margin:16px 0}
+header .chain{margin:19px 0 0}
+.chain b{display:block;font-size:15px;margin:0 0 4px}
+.arrow{align-self:center;justify-self:center;font-size:21px;line-height:1;color:var(--muted)}
+.card,details,.map,.lab,.tbl,.trace{background:var(--paper);border:1px solid var(--line);border-radius:12px;min-width:0}
+.card{font-size:14.5px;padding:16px 18px}
+.chain .card{padding:14px 16px;font-size:14px}
+.grid .card{line-height:1.58}
+.stat h4{font-size:28px;letter-spacing:-.035em;line-height:1.15;margin-bottom:6px;font-variant-numeric:tabular-nums}
+.stat{color:var(--muted);font-size:13.5px}
+.stat h4,.sub b{color:var(--ink)}
+.callout{padding:13px 16px;margin:14px 0;font-size:14.5px;background:var(--pale);border-radius:10px}
+.callout.warn{background:color-mix(in srgb,var(--q) 80%,var(--paper))}
+.callout.good{background:var(--db)}
+.callout:last-child{margin-bottom:0}
+.tbl{margin:10px 0;overflow:hidden}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.52;font-variant-numeric:tabular-nums}
+th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:10px 13px}
+thead th{background:var(--soft);letter-spacing:.035em}
+tbody tr:last-child>*{border:0}
+tbody th{font-weight:600}
+tbody tr:hover{background:color-mix(in srgb,var(--pale) 40%,var(--paper))}
+.matrix th:first-child{width:20%}
+.matrix td:nth-child(2){width:40%}
+figure{margin:0}
+.map,.lab{padding:18px 20px}
+.switch{gap:6px}
+.legend{gap:5px 17px;color:var(--muted);font-size:12.5px}
+.legend i{display:inline-block;vertical-align:-1px;margin-right:6px;border-radius:3px;border:1.4px solid var(--edge);width:12px;height:12px;background:var(--fill)}
+.src{--fill:var(--src);--edge:var(--src-b)}
+.queue{--fill:var(--q);--edge:var(--q-b)}
+.db{--fill:var(--db);--edge:var(--db-b)}
+.cpu{--fill:var(--cpu);--edge:var(--cpu-b)}
+.out{--fill:var(--out);--edge:var(--out-b)}
+.arch{position:relative;display:grid;grid-template-columns:27% 32% 27%;grid-template-rows:repeat(4,1fr);gap:5% 7%;height:468px;margin:24px 0 16px}
+.arch::before{content:"";position:absolute;inset:-8px 32% 0 32%;border-radius:15px;border:1px dashed var(--cpu-b);background:color-mix(in srgb,var(--cpu) 35%,var(--paper))}
+.arch svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.arch .line{stroke:var(--wire);stroke-width:1.6;fill:none;marker-end:url(#end)}
+.arch .dash{stroke-dasharray:5 4}
+.arch .node{background:var(--fill);border:1.4px solid var(--edge);border-radius:10px;position:relative;display:flex;justify-content:center;align-items:center;flex-direction:column;padding:6px;text-align:center;line-height:1.36;gap:3px;font-size:14px}
+.node strong{font-weight:650}
+.node small{font-size:12.5px;color:var(--muted)}
+.node code{font-size:12px;background:none;padding:0}
+.node .edge{font-size:11px;letter-spacing:.06em;font-weight:650;text-transform:uppercase;color:var(--muted)}
+.map[data-mode=cex] .only-eth,.map[data-mode=cex] .only-replay{display:none}
+.map[data-mode=eth] .only-cex,.map[data-mode=eth] .only-replay{display:none}
+.map[data-mode=replay] .only-cex,.map[data-mode=replay] .only-eth{display:none}
+.map[data-mode=replay] .optional{--edge:var(--line);--fill:var(--soft)}
+figcaption{padding-top:9px}
+.trace{grid-template-columns:1fr auto 1fr auto 1fr;gap:14px;padding:17px}
+.trace div{position:relative;padding-left:14px;border-left:3px solid var(--edge);font-size:14px}
+.trace b,.trace time{display:block}
+.trace time{font:600 13px var(--mono);color:var(--muted);margin:0 0 5px}
+.tone{border-left:4px solid var(--edge)}
+.lab .rule{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:16px}
+.rule div{border-radius:9px;padding:11px 13px;font-size:13px;background:var(--soft)}
+.rule strong{font-size:20px;display:block;font-variant-numeric:tabular-nums;margin:2px 0}
+.rule .yes{color:var(--ok);background:var(--db)}
+.rule .no{color:var(--bad);background:var(--out)}
+.rule .na{color:var(--warn);background:var(--q)}
+summary{cursor:pointer;font-size:14.5px;font-weight:600}
+details{margin:9px 0;padding:11px 15px}
+details>div{font-size:14px;margin:10px 0 3px}
+details summary::marker{color:var(--accent)}
+.switchboard{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.cmd{background:var(--soft);border:1px solid var(--line);padding:14px 104px 14px 14px;position:relative;margin:9px 0 12px;border-radius:9px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;line-height:1.54;font-size:12.9px;tab-size:2}
+pre code{font-size:inherit;padding:0}
+.copy{position:absolute;top:9px;right:9px;font-size:12px}
+.step{display:flex;gap:10px;align-items:baseline;margin:17px 0 5px;font-size:16px;font-weight:650}
+.step span{background:var(--accent);color:var(--bg);width:25px;height:25px;line-height:25px;border-radius:7px;text-align:center;font-size:13px;flex-shrink:0}
+ul{padding-left:20px;margin-block:7px}
+li{margin-bottom:4px}
+.role{border-top:4px solid var(--edge)}
+.roles h4{font-size:17px}
+.checks{list-style:none;padding:0;margin:0}
+.checks li{padding:9px 0;border-bottom:1px dashed var(--line);margin:0}
+.checks li:last-child{border:0}
+.checks label{display:flex;gap:10px;align-items:baseline;cursor:pointer}
+input[type=checkbox]{width:16px;height:16px;margin:0;flex:none;accent-color:var(--accent);vertical-align:middle;transform:translateY(2px)}
+.gloss{display:grid;grid-template-columns:1fr 1fr;gap:0 25px;margin:14px 0}
+.gloss div{padding:10px 0;border-bottom:1px dashed var(--line);font-size:14.5px}
+.gloss dt{font:600 14px var(--mono);margin-bottom:3px}
+.gloss dd{margin:0}
+footer{padding-block:22px 48px}
+footer .row{align-items:baseline}
+.back{white-space:nowrap}
+.bar{display:grid;grid-template-columns:44px 1fr 74px;gap:10px;align-items:center;margin:12px 0;font-size:13px}
+.bar span,.bar i{display:block;height:10px;border-radius:5px;background:var(--soft)}
+.bar i{background:var(--accent)}
+.bar strong{text-align:right;white-space:nowrap;font-weight:600}
+@media(max-width:950px){
+ .cols4{grid-template-columns:1fr 1fr}.cols3{grid-template-columns:1fr}
+ .node code{font-size:11.5px}.arch{height:510px}
+ .map,.lab{padding:15px}
+}
+@media(max-width:760px){
+ .wrap{padding-inline:15px}header{padding-top:24px}section{padding:29px 0}
+ .cols2,.chain,.trace,.gloss{grid-template-columns:minmax(0,1fr)}
+ .chain,.trace{gap:6px}.arrow{transform:rotate(90deg);font-size:18px}
+ .grid{gap:10px}.card{padding:14px}
+ .arch{display:flex;flex-direction:column;gap:0;height:auto;margin:14px 0 7px}
+ .arch::before,.arch svg{display:none}
+ .arch .node{padding:10px 6px;order:var(--n)}
+ .node code{font-size:12px}
+ .arch .node+.node{margin-top:19px}
+ .arch .node+.node::before{content:"↓";position:absolute;top:-20px;line-height:17px;color:var(--wire)}
+ .arch .aux{border-style:dashed;margin-inline:6%}
+ .arch .aux::before{content:attr(data-mobile)!important;font-size:11px;color:var(--muted)}
+ .lab .rule{grid-template-columns:1fr 1fr}
+ .cmd{padding:43px 12px 12px}.cmd .copy{top:6px}
+ .tbl table,.tbl tbody,.tbl tr,.tbl th,.tbl td{display:block;width:auto!important}
+ .tbl thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .tbl tbody th{padding:9px 12px;background:var(--soft);border:0}
+ .tbl tbody td{border:0;padding:8px 12px}
+ .tbl tbody td::before{content:attr(data-label);display:block;font-size:11.5px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+ .tbl tbody tr+tr{border-top:1px solid var(--line)}
+ nav a{font-size:13px}
+ .links{font-size:13.5px}.tag{font-size:11.5px}
+}
+@media(max-width:435px){.cols4{grid-template-columns:1fr 1fr}.stat h4{font-size:23px}.card.stat{padding:11px}.rule strong{font-size:17px}.lab .rule div{padding:10px 8px}.lab,.map{padding:12px}.switch button{padding:6px 10px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@page{size:A4;margin:12mm}
+@media print{
+ :root,:root[data-theme=dark]{--bg:#fff;--paper:#fff;--soft:#f0f0ec;--ink:#161616;--muted:#545454;--line:#d8d8d3;--accent:#2f5bd3;--pale:#e7edfe;--src:#e9f0fb;--src-b:#7d9fd8;--q:#fdf3dc;--q-b:#d3a53c;--db:#e5f3e8;--db-b:#6aa977;--cpu:#f1e9fa;--cpu-b:#9a7cc9;--out:#fde9e4;--out-b:#d8846d;--ok:#1e7043;--warn:#844f07;--bad:#ad3b26;--wire:#737d8d;color-scheme:light}
+ body{font-size:9.7pt;line-height:1.45;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .tools,nav,.switch,.copy,.screen,.back,.reset{display:none!important}
+ .wrap{max-width:none;padding-inline:0}header{padding:6px 0 12px}
+ section{padding:5px 0 12px;border:none}
+ section+section{break-before:page}
+ h1{font-size:22pt}h2{font-size:17pt}h3{font-size:12pt;margin:15px 0 7px}h4,.step{font-size:10.5pt}
+ h2,h3,h4,summary,.step{break-after:avoid}
+ .card,.callout,.grid,.trace,figure,details,tr,.cmd,.lab{break-inside:avoid}
+ .cols2,.gloss{grid-template-columns:1fr 1fr}.cols3{grid-template-columns:repeat(3,1fr)}.cols4,.lab .rule{grid-template-columns:repeat(4,1fr)}
+ .chain,.trace{grid-template-columns:1fr auto 1fr auto 1fr;gap:6px}.arrow{transform:none}
+ .card,.chain .card,.callout,.map,.lab,.trace,details{padding:9px 10px}
+ .chain .card,.card,.callout,details>div,summary,.trace div,.gloss div,.sub,.lead{font-size:9.4pt}
+ .gloss div{padding:7px 0}.stat h4{font-size:17pt}.grid{gap:8px}
+ .arch{display:grid;height:370px;margin:16px 0;gap:5% 7%}.arch svg,.arch::before{display:block}.arch .node{padding:2px 3px;font-size:9pt;gap:2px;order:initial;margin:0!important;border-style:solid}
+ .arch .node+.node::before{display:none}.node small,.node code,.node .edge{font-size:7.7pt}
+ .legend,.links,figcaption,.mini,footer,.eyebrow,.smallcap,.tag{font-size:8.2pt}
+ .tbl table{display:table!important;font-size:8.7pt;line-height:1.38}
+ .tbl tbody{display:table-row-group}.tbl thead{position:static;clip-path:none;width:auto;height:auto;display:table-header-group}
+ .tbl tr{display:table-row}.tbl th,.tbl tbody td,.tbl tbody th{display:table-cell;padding:6px 7px;border-bottom:1px solid var(--line);background:transparent}
+ .tbl tbody td::before{display:none}thead th{font-size:8pt}
+ .cmd{padding:8px 9px}pre{font-size:8pt}.cmd,.callout,details,.tbl{margin:7px 0}
+ footer{padding:8px 0 0}.sub{margin-bottom:10px}a{text-decoration:none}
+}
+</style>
+</head>
+<body id="top">
+
+<header class="wrap">
+ <div class="row">
+  <div class="eyebrow">CryptoGuard · Bàn giao R2 · 19/12/2026 · <code>giavinh</code></div>
+  <div class="tools"><button type="button" id="theme">◐ Giao diện</button><button type="button" id="print">In / PDF</button></div>
+ </div>
+ <h1>Từ luồng sàn và Ethereum đến dữ liệu chuẩn hóa</h1>
+ <p class="lead">R2 thu thập giao dịch live từ các sàn CEX và log ERC‑20 trên Ethereum, bọc nguyên trạng vào <code>RawEnvelope v1</code>, chuẩn hóa và lọc lỗi sang DLQ, lưu trữ mọi topic live xuống Bronze (MinIO) và phát lại lịch sử <code>binance.vision</code> vào topic replay tách biệt. Tài liệu này giúp bạn lần theo một bản ghi, chạy lại bộ kiểm thử và xác định đầu mối khi dữ liệu lệch.</p>
+ <div class="chain"><div class="card"><b>Đầu vào · Sàn, ETH và Bronze</b>WebSocket công khai từ Binance, OKX (và Coinbase, Kraken P4), JSON‑RPC Ethereum và tệp zip ngày của <code>binance.vision</code>.</div><span class="arrow" aria-hidden="true">→</span><div class="card"><b>Xử lý · R2</b>Collectors giữ nguyên payload. Normalizer (PyFlink hoặc <code>local_runner</code>) tách lỗi từng dòng, loại trùng theo TTL, theo dõi gap và xác nhận block.</div><span class="arrow" aria-hidden="true">→</span><div class="card"><b>Đầu ra · R3, R4 và R1</b>Topic <code>canonical.*</code> và <code>replay.*</code> cho R3, kho Bronze <code>.jsonl.gz</code> theo giờ UTC cho R4, DLQ và 15 metric Prometheus cho R1.</div></div>
+</header>
+
+<nav aria-label="Mục lục"><div class="wrap"><a href="#overview" aria-current="true">1 · Tổng quan</a>
+<a href="#architecture">2 · Sơ đồ</a>
+<a href="#rules">3 · Chuẩn hóa</a>
+<a href="#proof">4 · Kết quả</a>
+<a href="#handover">5 · Giao nhận</a>
+<a href="#run">6 · Chạy lại</a>
+<a href="#owners">7 · Trách nhiệm</a>
+<a href="#terms">8 · Thuật ngữ</a>
+<a href="#check">9 · Tự kiểm tra</a></div></nav>
+
+<main class="wrap">
+<section id="overview"><h2><span>1</span>R2 đã bàn giao được gì?</h2><p class="sub">Mốc mã <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/commit/9bb60246b6c53954a5a6dad44b95c54f4064fef1"><code>9bb6024</code></a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/compare/main...giavinh">So sánh <code>main...giavinh</code></a> (34 tệp, +4.890 / −237 dòng) · <span class="tag gold">Chưa merge main</span> <span class="tag green">47 test &amp; ruff đạt</span> <span class="tag green">6/6 manifest hợp lệ</span></p>
+<div class="callout"><b>Đủ điều kiện kiểm thử local, chờ chạy thật trên cụm <code>kind</code>.</b> Toàn bộ logic thuần, mẫu thật đã capture, K8s manifest và ADR‑0008 đều đã sẵn sàng trên nhánh <code>giavinh</code> (2 commit: <code>5998190</code>, <code>9bb6024</code>). Tại thời điểm lập tài liệu, nhánh chưa merge vào <code>main</code> và chưa có số đo soak test ≥ 1 giờ hay độ trễ live trên cluster.</div>
+<h3>Tóm tắt kết quả xác minh trên máy local</h3>
+<div class="grid cols4"><div class="card stat"><h4>306</h4>dòng mẫu thật đã thu từ 5 nguồn (67,3 KB, mỗi tệp &lt; 200 KB).</div>
+<div class="card stat"><h4>287</h4>bản ghi chuẩn hóa hợp lệ, 0 lỗi schema và 0 false gap.</div>
+<div class="card stat"><h4>47/47</h4>bài test xanh (contracts, ingest, normalizer) trong 1,26 giây.</div>
+<div class="card stat"><h4>15</h4>metric Prometheus trên cổng <code>:9108</code> và <code>:9249</code> (<code>:9109</code> local).</div></div>
+<p class="mini" style="margin-top:10px">Kiểm tra chạy bằng <code>pytest</code> (Python 3.10 trên môi trường hiện tại; tài liệu hướng dẫn dùng Python 3.11 theo <code>AGENTS.md</code>), <code>ruff check/format</code> sạch 24 tệp và <code>validate_manifests.py</code> 0 lỗi / 0 cảnh báo cho cả 6 manifest của R2.</p>
+<h3>Tiến độ các task từ ING‑01 đến ING‑13</h3>
+<div class="tbl"><table><thead><tr><th scope="col">Nhóm task</th><th scope="col">Đã kiểm tra</th><th scope="col">Trạng thái</th></tr></thead><tbody><tr><th scope="row">ING‑01 · Spike API &amp; mẫu thật</th><td data-label="Đã kiểm tra">Capture 5 nguồn vào <code>contracts/samples/captured/</code>, xác minh ngữ nghĩa <code>side</code> và đơn vị thời gian, hoàn thiện <code>docs/exchanges.md</code>.</td><td data-label="Trạng thái"><span class="tag green">Đạt local</span></td></tr>
+<tr><th scope="row">ING‑02 → 04 · Live collectors</th><td data-label="Đã kiểm tra"><code>BaseCollector</code> xoay kết nối 23h, backoff/jitter, bắt lỗi subscribe, <code>seq</code> theo từng luồng. Chưa chạy soak test ≥ 1 giờ và rút mạng trên <code>kind</code>.</td><td data-label="Trạng thái"><span class="tag blue">Đã thử local</span></td></tr>
+<tr><th scope="row">ING‑05 → 06 · Adapters &amp; PyFlink</th><td data-label="Đã kiểm tra">Adapters thuần cho 4 sàn, cô lập lỗi từng dòng, dedup TTL 10 phút, watermark 5s+30s, <code>normalizer/job.py</code> và <code>local_runner.py</code>. Chờ deploy PyFlink thật trên <code>kind</code>.</td><td data-label="Trạng thái"><span class="tag blue">Đã thử local</span></td></tr>
+<tr><th scope="row">ING‑07 → 09 · Replay, Bronze &amp; Metrics</th><td data-label="Đã kiểm tra">Replay <code>binance.vision</code> đọc stream disk, <code>heapq.merge</code>, pacing, khóa tiền tố <code>replay.</code>. <code>BronzeArchiver</code> (ADR‑0008) commit sau khi ghi. Đủ 15 metric. Chờ thử MinIO thật ≤ 15 phút.</td><td data-label="Trạng thái"><span class="tag blue">Đã thử local</span></td></tr>
+<tr><th scope="row">ING‑10 → 11 · Ethereum on‑chain</th><td data-label="Đã kiểm tra"><code>EthRpcCollector</code> đăng ký <code>logs</code> + <code>newHeads</code> (key <code>"new_head"</code>). Decoder xử lý decimals, <code>pending</code> → <code>confirmed</code> (12 block), reorg <code>retracted</code> và tái đưa vào block.</td><td data-label="Trạng thái"><span class="tag blue">Đã thử local</span></td></tr>
+<tr><th scope="row">ING‑12 → 13 · Mở rộng P4</th><td data-label="Đã kiểm tra">Coinbase &amp; Kraken đã có code, mẫu thật và test local (<code>collector-p4.yaml</code>). Depth stream <code>@depth@100ms</code> và replay <code>x100</code> hoãn sang P4.</td><td data-label="Trạng thái"><span class="tag gold">Một phần / P4</span></td></tr></tbody></table></div>
+<div class="links"><a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/docs/exchanges.md">Đặc tả sàn</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/ingest/README.md">README ingest</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/docs/decisions/ADR-0008-bronze-archiver.md">ADR‑0008 Archiver</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/team/02-ingestion-normalization.md">Phạm vi vai trò R2</a> <a href="#run">Đi thẳng đến cách chạy ↓</a></div>
+</section>
+
+<section id="architecture"><h2><span>2</span>Dữ liệu đi qua các thành phần R2 như thế nào?</h2><p class="sub">Đổi chế độ để xem tên topic, khóa phân vùng, nơi đi của dữ liệu lỗi và khi nào <code>BronzeArchiver</code> tạm tắt. Các nút chỉ thay đổi sơ đồ trong tài liệu.</p>
+<figure class="map" id="map" data-mode="cex" aria-label="Sơ đồ kiến trúc R2 với ba luồng vận hành">
+<div class="row"><div class="legend"><span><i class="src"></i>Nguồn ngoài</span><span><i class="queue"></i>Kafka</span><span><i class="cpu"></i>Xử lý · R2</span><span><i class="db"></i>Tham chiếu / kho</span><span><i class="out"></i>Đầu ra / DLQ</span></div><div class="switch" role="group" aria-label="Chế độ sơ đồ"><button type="button" data-value="cex" aria-pressed="true">Live CEX</button><button type="button" data-value="eth" aria-pressed="false">ETH On‑chain</button><button type="button" data-value="replay" aria-pressed="false">Replay</button></div></div>
+<div class="arch">
+<svg viewBox="0 0 1000 800" preserveAspectRatio="none" aria-hidden="true">
+ <defs><marker id="end" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="var(--wire)"/></marker></defs>
+ <path class="line" d="M274 85H335"/><path class="line" d="M664 85H725"/>
+ <path class="line dash" d="M274 295H335"/><path class="line" d="M664 295H725"/>
+ <path class="line dash" d="M274 505H335"/><path class="line" d="M664 505H725"/>
+ <path class="line dash" d="M274 715H335"/><path class="line dash" d="M664 715H725"/>
+ <path class="line" d="M500 174V204"/><path class="line" d="M500 384V414"/>
+ <path class="line dash" d="M865 384V414"/><path class="line dash" d="M865 594V624"/>
+</svg>
+<div class="node src" style="grid-area:1/1;--n:1" data-mobile=""><span class="edge"><span class="only-cex">WebSocket sàn</span><span class="only-eth">Ethereum RPC</span><span class="only-replay">Lịch sử zip</span></span><strong><span class="only-cex">Binance · OKX (+ CB, KRK)</span><span class="only-eth">logs Transfer &amp; newHeads</span><span class="only-replay">binance.vision CSV/zip</span></strong><small><span class="only-cex"><code>@trade</code> · <code>trades</code> · <code>matches</code></span><span class="only-eth"><code>publicnode.com</code></span><span class="only-replay">S3 MinIO hoặc <code>--local-dir</code></span></small></div>
+<div class="node cpu" style="grid-area:1/2;--n:2" data-mobile=""><span class="edge"><span class="only-cex">R2 · Collector (1 rep)</span><span class="only-eth">R2 · EthRpcCollector</span><span class="only-replay">R2 · Replay Tool</span></span><strong><span class="only-cex">Bọc RawEnvelope v1</span><span class="only-eth">Bọc RawEnvelope v1</span><span class="only-replay">Đọc stream &amp; merge</span></strong><small><span class="only-cex">Giữ nguyên payload · <code>seq</code>/stream</span><span class="only-eth">Key <code>token_address</code> / <code>"new_head"</code></span><span class="only-replay"><code>heapq.merge</code> · pacing <code>--speed</code></span></small></div>
+<div class="node queue" style="grid-area:1/3;--n:3" data-mobile=""><span class="edge"><span class="only-cex">Kafka · raw</span><span class="only-eth">Kafka · raw</span><span class="only-replay">Dòng lỗi CSV</span></span><strong><span class="only-cex">Raw theo từng sàn</span><span class="only-eth">Log &amp; block head thô</span><span class="only-replay">Cô lập bad row</span></strong><code><span class="only-cex">raw.trades.&lt;ex&gt;.v1</span><span class="only-eth">raw.eth.transfers.v1</span><span class="only-replay">skipped_bad_rows++</span></code></div>
+
+<div class="node db aux" style="grid-area:2/1;--n:4" data-mobile="Bảng tham chiếu R4"><span class="edge">contracts/reference/</span><strong><span class="only-cex">Ánh xạ mã cặp</span><span class="only-eth">Đăng ký token</span><span class="only-replay">Ánh xạ Binance</span></strong><code><span class="only-cex">symbol_map.csv</span><span class="only-eth">token_registry.csv</span><span class="only-replay">symbol_map.csv</span></code></div>
+<div class="node cpu" style="grid-area:2/2;--n:5" data-mobile=""><span class="edge"><span class="only-cex">R2 · Normalizer 01</span><span class="only-eth">R2 · Normalizer 01</span><span class="only-replay">R2 · Validate</span></span><strong><span class="only-cex">Adapter thuần &amp; schema</span><span class="only-eth">Decode ERC‑20 &amp; head</span><span class="only-replay">trade_row_to_canonical</span></strong><small><span class="only-cex">Cô lập lỗi từng trade</span><span class="only-eth">decimals · không đoán 18</span><span class="only-replay">Gán <code>replay_run_id</code> · ms/µs</span></small></div>
+<div class="node out aux" style="grid-area:2/3;--n:6" data-mobile="Nếu bản ghi lỗi"><span class="edge"><span class="only-cex">Bản ghi bị loại</span><span class="only-eth">Bản ghi bị loại</span><span class="only-replay">Đích replay</span></span><strong><span class="only-cex">Đẩy sang DLQ</span><span class="only-eth">Đẩy sang DLQ</span><span class="only-replay">Ghi manifest JSON</span></strong><code><span class="only-cex">dlq.normalizer.v1</span><span class="only-eth">dlq.normalizer.v1</span><span class="only-replay">--manifest-out</span></code></div>
+
+<div class="node src aux" style="grid-area:3/1;--n:7" data-mobile="Quản trị thời gian"><span class="edge"><span class="only-cex">Watermark &amp; TTL</span><span class="only-eth">Xác nhận &amp; reorg</span><span class="only-replay">Khóa an toàn</span></span><strong><span class="only-cex">5s + 30s · TTL 10 phút</span><span class="only-eth">12 block · TTL 30/60 phút</span><span class="only-replay">assert replay.*</span></strong><small><span class="only-cex">Key <code>exchange:native</code></span><span class="only-eth">Key Flink <code>"eth"</code></span><span class="only-replay">Không bao giờ ghi live</span></small></div>
+<div class="node cpu" style="grid-area:3/2;--n:8" data-mobile=""><span class="edge"><span class="only-cex">R2 · Normalizer 02</span><span class="only-eth">R2 · Normalizer 02</span><span class="only-replay">R2 · Publisher</span></span><strong><span class="only-cex">Dedup &amp; gap tracking</span><span class="only-eth">pending → confirmed</span><span class="only-replay">Kafka backpressure</span></strong><small><span class="only-cex"><code>event_id</code> · <code>seq</code> &amp; <code>trade_id</code></span><span class="only-eth"><code>removed=true</code> → <code>retracted</code></span><span class="only-replay"><code>speed=0</code> để test tải</span></small></div>
+<div class="node queue" style="grid-area:3/3;--n:9" data-mobile=""><span class="edge"><span class="only-cex">Kafka · key = symbol</span><span class="only-eth">Kafka · key = token</span><span class="only-replay">Kafka · key = symbol</span></span><strong><span class="only-cex">Giao dịch chuẩn hóa</span><span class="only-eth">Chuyển tiền chuẩn hóa</span><span class="only-replay">Luồng replay tách biệt</span></strong><code><span class="only-cex">canonical.trades.v1</span><span class="only-eth">canonical.onchain_transfers.v1</span><span class="only-replay">replay.canonical.trades.v1</span></code></div>
+
+<div class="node db aux optional" style="grid-area:4/1;--n:10" data-mobile="Quan sát hệ thống"><span class="edge">Metrics · R1</span><strong>Prometheus scrape</strong><small><span class="only-cex"><code>:9108</code> · <code>:9249</code></span><span class="only-eth"><code>:9108</code> · <code>:9249</code></span><span class="only-replay">log + manifest</span></small></div>
+<div class="node cpu aux optional" style="grid-area:4/2;--n:11" data-mobile="Lưu trữ lạnh Bronze"><span class="edge">R2 · BronzeArchiver</span><strong><span class="only-cex">Mọi topic không có replay.</span><span class="only-eth">Mọi topic không có replay.</span><span class="only-replay">Bỏ qua topic replay.*</span></strong><small><span class="only-cex">Commit offset sau khi ghi</span><span class="only-eth">Commit offset sau khi ghi</span><span class="only-replay">Không lưu xuống Bronze</span></small></div>
+<div class="node db optional" style="grid-area:4/3;--n:12" data-mobile=""><span class="edge"><span class="only-cex">Đích hạ nguồn</span><span class="only-eth">Đích hạ nguồn</span><span class="only-replay">Đích hạ nguồn</span></span><strong><span class="only-cex">R3 (hot) &amp; R4 (Bronze)</span><span class="only-eth">R3 (live) &amp; R4 (Bronze)</span><span class="only-replay">R3 (replay) &amp; R5 (eval)</span></strong><small><span class="only-cex"><code>dt=YYYY-MM-DD/hour=HH/</code></span><span class="only-eth"><code>dt=YYYY-MM-DD/hour=HH/</code></span><span class="only-replay">Đọc theo <code>replay_run_id</code></span></small></div>
+</div>
+<figcaption aria-live="polite"><span class="only-cex"><b>Live CEX.</b> Collector đọc WebSocket sàn với <code>replicas: 1</code>, không biến đổi payload. Normalizer chuẩn hóa, lọc lỗi sang <code>dlq.normalizer.v1</code> và xuất <code>canonical.trades.v1</code>.</span><span class="only-eth"><b>ETH On‑chain.</b> <code>EthRpcCollector</code> gửi <code>transfer_log</code> (key <code>token_address</code>) và <code>new_head</code> (key <code>"new_head"</code>). Normalizer gom vào key Flink <code>"eth"</code> để nâng trạng thái <code>pending</code> → <code>confirmed</code>.</span><span class="only-replay"><b>Replay.</b> Chạy thẳng từ file zip lịch sử ra <code>replay.canonical.trades.v1</code>, bỏ qua collector, normalizer và <code>BronzeArchiver</code> để không lẫn dữ liệu live.</span> Nét đứt chỉ luồng bổ trợ, giám sát hoặc lưu trữ.</figcaption>
+</figure>
+<h3>Đối chiếu nhanh ba luồng dữ liệu của R2</h3>
+<div class="tbl"><table><thead><tr><th scope="col">Thành phần</th><th scope="col">Live CEX</th><th scope="col">ETH On‑chain</th><th scope="col">Replay lịch sử</th></tr></thead><tbody><tr><th scope="row">Nguồn / topic vào</th><td data-label="Live CEX"><code>raw.trades.&lt;exchange&gt;.v1</code> (pattern regex trong Flink)</td><td data-label="ETH On‑chain"><code>raw.eth.transfers.v1</code> (cần cờ <code>--with-eth</code>)</td><td data-label="Replay lịch sử">Zip <code>binance.vision</code> từ MinIO hoặc <code>--local-dir</code></td></tr>
+<tr><th scope="row">Consumer group &amp; key</th><td data-label="Consumer group &amp; key"><code>cg-normalizer</code> · key <code>exchange:native_symbol</code></td><td data-label="Consumer group &amp; key"><code>cg-normalizer-eth</code> · key Flink <code>"eth"</code></td><td data-label="Consumer group &amp; key">Job batch một lần · Kafka key <code>symbol</code></td></tr>
+<tr><th scope="row">Đầu ra &amp; Bronze</th><td data-label="Đầu ra &amp; Bronze"><code>canonical.trades.v1</code> · archiver lưu <code>.jsonl.gz</code></td><td data-label="Đầu ra &amp; Bronze"><code>canonical.onchain_transfers.v1</code> · archiver lưu</td><td data-label="Đầu ra &amp; Bronze"><code>replay.canonical.trades.v1</code> · archiver bỏ qua</td></tr>
+<tr><th scope="row">Trạng thái &amp; lỗi</th><td data-label="Trạng thái &amp; lỗi">Dedup TTL 10 phút · lỗi &amp; late vào <code>dlq.normalizer.v1</code></td><td data-label="Trạng thái &amp; lỗi">Dedup 30 phút, pending 60 phút · lỗi vào DLQ</td><td data-label="Trạng thái &amp; lỗi">Bỏ qua dòng lỗi (<code>skipped_bad_rows</code>) · ghi manifest</td></tr></tbody></table></div>
+<div class="links"><a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/ingest/src/collectors/base.py">collectors/base.py</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/streaming/normalizer/src/normalizer/job.py">normalizer/job.py</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/ingest/src/replay/binance_vision.py">replay/binance_vision.py</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/ingest/src/archiver/bronze_archiver.py">archiver/bronze_archiver.py</a></div>
+</section>
+
+<section id="rules"><h2><span>3</span>Vì sao bản ghi được chuẩn hóa hay rơi vào DLQ?</h2><p class="sub">Collector tuyệt đối không diễn giải payload. Mọi bước kiểm tra schema, quy đổi chiều lệnh, phát hiện gap và loại trùng đều nằm ở các hàm Python thuần trong <code>normalizer/</code>.</p>
+<div class="grid cols2"><div class="card tone src"><h4>1 · Bao bì và đếm mất gói theo luồng</h4><code>RawEnvelope v1</code> giữ nguyên <code>payload</code> (kể cả chuỗi JSON hỏng). <code>seq</code> tăng theo từng bộ <code>(conn_id, stream_key)</code> nên kết nối nhiều cặp chia partition vẫn không sinh false gap.</div>
+<div class="card tone db"><h4>2 · Cô lập lỗi, watermark và dedup TTL</h4>Lỗi parse, schema, <code>UNKNOWN_SYMBOL</code> hay giá ≤ 0 được chuyển sang <code>dlq.normalizer.v1</code> kèm <code>source_topic/partition/offset/key</code>. Quá hạn watermark 5s + allowed lateness 30s → <code>LATE_EVENT</code>. Dedup <code>event_id</code> giữ TTL 10 phút (trade) và 30 phút (on‑chain).</div></div>
+<h3>Thử so cách chuẩn hóa trên mẫu thật đã thu</h3>
+<div class="lab" id="lab">
+ <div class="switchboard"><div><b>Trích trực tiếp từ <code>contracts/samples/captured/</code></b><div class="mini">Cùng schema đích <code>CanonicalTrade v1</code> hoặc <code>DlqRecord v1</code></div></div>
+ <div class="switch" role="group" aria-label="Chọn nguồn mẫu thật"><button type="button" data-value="binance" aria-pressed="true">Binance</button><button type="button" data-value="okx" aria-pressed="false">OKX</button><button type="button" data-value="coinbase" aria-pressed="false">Coinbase</button><button type="button" data-value="kraken" aria-pressed="false">Kraken v2</button><button type="button" data-value="dlq" aria-pressed="false">Lỗi / DLQ</button></div></div>
+ <div class="rule" id="ruleset"><div class="yes">event_id<strong>7044917263</strong>binance:BTCUSDT:…</div><div class="yes">taker_side<strong>buy</strong>m=false → buy</div><div class="yes">event_ts_us<strong>…68418000</strong>ms × 1.000</div><div class="yes">quote_qty_usd<strong>3.991,39</strong>USDT ∈ USD_QUOTES</div></div>
+ <div class="callout good" id="decision" role="status"><b>Binance đạt chuẩn.</b> Trường <code>m</code> cho biết người mua có phải maker không: <code>false</code> tức taker chủ động mua. Mã gốc <code>BTCUSDT</code> ánh xạ sang <code>BTC-USDT</code> qua <code>symbol_map.csv</code>.</div>
+ <p class="mini">Mọi số đo lấy từ đầu ra thật của <code>normalize_envelope()</code>. Riêng nút <i>Lỗi / DLQ</i> minh họa bản ghi <code>payload</code> hỏng / mã chưa có trong <code>symbol_map.csv</code> bị chuyển sang <code>dlq.normalizer.v1</code>.</p>
+</div>
+<p class="callout"><b>Quy đổi <code>quote_qty_usd</code>.</b> Hiện tại chỉ các quote thuộc <code>USD_QUOTES</code> (<code>USD</code>, <code>USDT</code>, <code>USDC</code>, <code>FDUSD</code>) mới được gán <code>quote_qty_usd = quote_qty</code>. Các cặp định giá bằng BTC (như <code>GTO-BTC</code>, <code>GVT-BTC</code>) giữ <code>quote_qty_usd = null</code> — R2 không tự đoán tỷ giá BTC/USD để giữ nguyên tính trung thực hợp đồng.</p>
+<h3>Vòng đời một giao dịch USDC từ mẫu Ethereum thật</h3>
+<figure>
+<div class="trace">
+<div class="src"><time>Block 26650790 · pending</time><b>Giải mã Transfer log</b><code>USDC</code> (<code>0xa0b8…eb48</code>, 6 decimals). <code>data=0x…0dee</code> = <code>3566</code> → <code>0,003566 USDC</code>. Chưa đủ 12 block nên giữ trong state <code>eth_pending_transfers</code>.</div>
+<span class="arrow" aria-hidden="true">→</span>
+<div class="db"><time>Block 26650801 · confirmed</time><b>Đủ 12 xác nhận</b>Khi <code>newHeads</code> tiến tới <code>head - block + 1 ≥ 12</code>, R2 phát tiếp bản <code>status="confirmed"</code> cùng <code>event_id</code> và dùng timestamp block đã cache.</div>
+<span class="arrow" aria-hidden="true">→</span>
+<div class="out"><time>Nếu reorg · removed=true</time><b>Thu hồi &amp; tái đưa vào block</b>R2 xóa khóa <code>pending</code> cũ, phát <code>status="retracted"</code>. Dedup khóa theo <code>event_id:block:status</code> nên nếu tx xuất hiện lại vẫn phát sạch.</div>
+</div><figcaption><code>event_id = eth:0x622d44324995bf74f82ce56aa724e271ec3c5579ddb6920225de1c0d6f59b834:0</code>. Với token lạ không có trong <code>token_registry.csv</code>, R2 để <code>token_symbol/amount/amount_usd = null</code> chứ không đoán 18 decimals.</figcaption>
+</figure>
+<details><summary>Khung nhiều trade (OKX, Kraken) và độ lệch số lệnh trên OKX <code>trades</code></summary><div><p><b>Cô lập lỗi từng phần tử:</b> <code>adapt_payload_items()</code> lặp từng item trong mảng <code>data[]</code> của OKX và Kraken. Nếu 1 trade lỗi (giá âm, thiếu trường, symbol lạ), chỉ item đó vào <code>dlq.normalizer.v1</code> kèm <code>item[idx]: …</code>; các trade hợp lệ cùng khung vẫn được phát sang <code>canonical.trades.v1</code>.</p><p><b>Gộp bucket của OKX:</b> Kênh <code>/ws/v5/public</code> (<code>trades</code>) gom nhiều khớp đồng thời thành bucket có <code>count ≥ 1</code> (quan sát thực tế ít hơn ~19% bản ghi so với tick thô), và <code>tradeId</code> nhảy đúng bằng <code>count</code> (ví dụ <code>1108372380</code> với <code>count="6"</code> → <code>1108372387</code>). <code>GapTracker</code> đã cộng bước <code>step = max(1, count)</code> để không báo mất gói giả. Nếu P4 cần từng khớp lẻ, chỉ cần đổi URL sang <code>/ws/v5/business</code> (tự chọn <code>trades-all</code>).</p></div></details>
+<div class="links"><a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/streaming/normalizer/src/normalizer/adapters.py">adapters.py</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/streaming/normalizer/src/normalizer/normalize.py">normalize.py</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/streaming/normalizer/src/normalizer/onchain.py">onchain.py</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/streaming/normalizer/src/normalizer/dedup.py">dedup.py</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/streaming/normalizer/src/normalizer/gaps.py">gaps.py</a></div>
+</section>
+
+<section id="proof"><h2><span>4</span>Đọc kết quả kiểm thử đúng phạm vi</h2><p class="sub">Toàn bộ adapter và collector được kiểm bằng 5 tệp JSONL thật thu trực tiếp từ endpoint công khai (mỗi tệp &lt; 200 KB) kết hợp các ca lỗi biên tổng hợp.</p>
+<div class="tbl"><table><thead><tr><th scope="col">Tệp mẫu thật</th><th scope="col">Số dòng / dung lượng</th><th scope="col">Data / Control</th><th scope="col">Bản ghi chuẩn hóa</th><th scope="col">Kiểm tra gap &amp; schema</th></tr></thead><tbody><tr><th scope="row"><code>binance.jsonl</code></th><td data-label="Số dòng / dung lượng">130 dòng · 22.093 B</td><td data-label="Data / Control">130 data / 0 ctrl</td><td data-label="Bản ghi chuẩn hóa">130 <code>CanonicalTrade</code></td><td data-label="Kiểm tra gap &amp; schema"><span class="tag green">0 lỗi · 0 gap</span></td></tr>
+<tr><th scope="row"><code>okx.jsonl</code></th><td data-label="Số dòng / dung lượng">108 dòng · 22.618 B</td><td data-label="Data / Control">105 data / 3 ctrl</td><td data-label="Bản ghi chuẩn hóa">105 <code>CanonicalTrade</code></td><td data-label="Kiểm tra gap &amp; schema"><span class="tag green">0 lỗi · count‑aware</span></td></tr>
+<tr><th scope="row"><code>coinbase.jsonl</code></th><td data-label="Số dòng / dung lượng">40 dòng · 11.326 B</td><td data-label="Data / Control">39 data / 1 ctrl</td><td data-label="Bản ghi chuẩn hóa">39 <code>CanonicalTrade</code></td><td data-label="Kiểm tra gap &amp; schema"><span class="tag green">0 lỗi · đảo side</span></td></tr>
+<tr><th scope="row"><code>kraken.jsonl</code></th><td data-label="Số dòng / dung lượng">15 dòng · 1.770 B</td><td data-label="Data / Control">2 data / 13 ctrl</td><td data-label="Bản ghi chuẩn hóa">3 <code>CanonicalTrade</code></td><td data-label="Kiểm tra gap &amp; schema"><span class="tag green">0 lỗi · multi‑trade</span></td></tr>
+<tr><th scope="row"><code>eth_rpc.jsonl</code></th><td data-label="Số dòng / dung lượng">13 dòng · 9.512 B</td><td data-label="Data / Control">11 data (1 head, 10 log) / 2 ctrl</td><td data-label="Bản ghi chuẩn hóa">10 <code>OnchainTransfer</code></td><td data-label="Kiểm tra gap &amp; schema"><span class="tag green">0 lỗi · USDT/USDC/WETH</span></td></tr></tbody></table></div>
+<p class="mini">Tổng cộng 306 dòng (67.319 B) → 287 bản ghi chuẩn hóa hợp lệ qua <code>cryptoguard_common.contracts.validate()</code>. Với <code>eth_rpc.jsonl</code>, 1 khung <code>new_head</code> chỉ cập nhật state block, không sinh record.</p>
+<h3>Phân bố mẫu đã xác minh và khoảng trống chưa thử</h3>
+<div class="grid cols2">
+ <figure class="card"><h4>Bản ghi chuẩn hóa theo nguồn</h4>
+ <div class="bar"><b>BIN</b><span><i style="width:100%"></i></span><strong>130 bản</strong></div>
+ <div class="bar"><b>OKX</b><span><i style="width:80.77%"></i></span><strong>105 bản</strong></div>
+ <div class="bar"><b>CB</b><span><i style="width:30%"></i></span><strong>39 bản</strong></div>
+ <div class="bar"><b>ETH</b><span><i style="width:7.69%"></i></span><strong>10 log</strong></div>
+ <div class="bar"><b>KRK</b><span><i style="width:2.31%"></i></span><strong>3 bản</strong></div>
+ <figcaption>Binance và OKX đủ ≥ 100 trade mỗi sàn theo tiêu chí ING‑01. Coinbase và Kraken (P4) đã có mẫu xác minh quy tắc <code>side</code>.</figcaption></figure>
+ <div class="card"><h4>Unit test local chưa chứng minh được gì?</h4><p>Cần nghiệm thu thêm trên cụm <code>kind</code> trước khi đóng P1–P3:</p>
+ <ul><li>Collector chạy liên tục <b>≥ 1 giờ</b> và tự reconnect khi rút mạng / kill pod.</li><li>Normalizer PyFlink trên cụm: dedup qua checkpoint, độ trễ <b>p95 &lt; 1 giây</b>.</li><li><code>BronzeArchiver</code> ghi tệp <code>.jsonl.gz</code> thật lên MinIO trong <b>≤ 15 phút</b>.</li><li>Replay tải <code>speed=0</code> / <code>x100</code> trên layout <code>ha</code> (3 worker).</li></ul></div>
+</div>
+<div class="callout warn"><b>Chưa thể ký xong tiêu chí cụm.</b> Con số 47/47 test xanh xác nhận logic thuần, contract schema, cấu hình Flink/Kafka và manifest K8s hợp lệ — chưa thay thế bài kiểm thử tích hợp end‑to‑end (<code>-m integration</code>) trên Kafka + MinIO + Flink thật.</div>
+<h3>Độ phủ hai bộ kiểm thử của R2</h3>
+<div class="tbl"><table><thead><tr><th scope="col">Bộ test</th><th scope="col">Số bài</th><th scope="col">Những kịch bản chính đã khóa</th></tr></thead><tbody><tr><th scope="row"><code>ingest/tests/test_collectors.py</code></th><td data-label="Số bài">11</td><td data-label="Những kịch bản chính đã khóa">Envelope hợp lệ contract; URL Binance; giữ JSON hỏng cho DLQ; OKX <code>pong</code> &amp; <code>count</code> gap; zero false gap trên stream thật; Coinbase/Kraken/ETH; <code>seq</code> theo từng stream; lỗi subscribe &amp; backoff khi đóng sạch; <code>BronzeArchiver</code> offline giữ buffer khi lỗi ghi; replay khóa <code>replay.</code> &amp; backpressure.</td></tr>
+<tr><th scope="row"><code>streaming/normalizer/tests/test_normalize.py</code></th><td data-label="Số bài">11</td><td data-label="Những kịch bản chính đã khóa">Sample thật cả 5 nguồn; mọi nhánh DLQ giữ tọa độ Kafka; dedup TTL &amp; gap tracking; cấu hình Kafka Table API/keys; vòng đời ETH (timestamp, 12 block, reorg, tái đưa vào block); cô lập lỗi từng item &amp; <code>LATE_EVENT</code>; metric Flink; <code>local_runner</code> flush trước commit.</td></tr></tbody></table></div>
+<div class="links"><a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/ingest/tests/test_collectors.py">test_collectors.py</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/streaming/normalizer/tests/test_normalize.py">test_normalize.py</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/tree/9bb60246b6c53954a5a6dad44b95c54f4064fef1/contracts/samples/captured">samples/captured/</a></div>
+</section>
+
+<section id="handover"><h2><span>5</span>Kiểm tra các điểm giao nhận</h2><p class="sub">Khi dữ liệu lệch giữa R2 và các vai trò khác, kiểm tra lần lượt từ bao bì Kafka, khóa phân vùng, trạng thái on‑chain đến đường dẫn Bronze.</p>
+<h3>R2 → R3 · Giao dịch thị trường và dòng tiền Ethereum</h3>
+<div class="grid cols2"><div class="card tone src"><h4>Giao dịch thị trường (<code>canonical.trades.v1</code>)</h4>Cùng bộ mẫu <b>235 trade</b> (130 Binance + 105 OKX) đã được R3 kiểm chứng chéo trong bài test handoff. Lưu ý hai điểm thiết kế: (1) <code>CanonicalTrade v1</code> chưa mang cờ khoảng trống (gap) ở cấp bản ghi — R3 xem qua <code>cg_normalizer_gaps_total</code>; (2) cặp quote BTC (như <code>GTO-BTC</code>, <code>GVT-BTC</code>) có <code>quote_qty_usd=null</code> vì R2 không tự quy đổi USD.</div>
+<div class="card tone src"><h4>Chuyển tiền Ethereum (<code>canonical.onchain_transfers.v1</code>)</h4>Một <code>event_id</code> có thể phát <b>nhiều sự kiện vòng đời</b>: <code>pending</code>, sau đó <code>confirmed</code> hoặc <code>retracted</code> (thậm chí xuất hiện lại nếu block đổi nhánh). R3 và R4 cần upsert theo <code>event_id</code> hoặc chỉ lọc <code>status == "confirmed"</code> (và xử lý <code>retracted</code> khi hoàn tác).</div></div>
+<details><summary>Ghi chú thứ tự partition của <code>new_head</code> và số lượng giao dịch OKX</summary><div><p>Trong <code>raw.eth.transfers.v1</code>, <code>transfer_log</code> được key theo <code>token_address</code>, còn <code>new_head</code> dùng key giả <code>"new_head"</code> để giữ thứ tự giữa các block head trên cùng partition (không đảm bảo thứ tự chéo với partition token). Khi vào PyFlink normalizer, <code>OnchainKeyedProcessFunction</code> gom toàn bộ dưới một key <code>"eth"</code> để cập nhật chung state <code>eth_head_block</code> và <code>eth_block_timestamps</code>.</p><p>Với OKX kênh <code>trades</code>, số dòng phát ra phản ánh bucket giao dịch gộp theo <code>count</code> (khối lượng USD chính xác, nhưng số lượng trade thấp hơn ~19% so với tick thô).</p></div></details>
+<h3>R2 → R4 · BronzeArchiver ghi an toàn theo giờ sự kiện (ADR‑0008)</h3>
+<p>Thay vì chạy Kafka Connect nặng ~1–1,5 GiB RAM, R2 chọn consumer Python nhẹ (<code>256Mi–512Mi</code>) đăng ký mọi topic live (trừ tiền tố <code>replay.</code>) và ghi tệp theo đường dẫn <code>bronze/kafka/&lt;topic&gt;/dt=YYYY-MM-DD/hour=HH/&lt;partition&gt;-&lt;first_offset&gt;.jsonl.gz</code>.</p>
+<figure><div class="chain"><div class="card tone db"><b>1 · Gom bucket theo event‑time</b>Đọc <code>event_ts_us</code> / <code>block_ts_us</code> / <code>window_start_ts_us</code> / <code>detected_at_ts_us</code> (dự phòng <code>ingest_ts_us</code> hoặc timestamp Kafka) để giao dịch qua nửa đêm UTC vào đúng thư mục <code>dt=</code>.</div><span class="arrow" aria-hidden="true">→</span><div class="card tone cpu"><b>2 · Ghi object rồi mới commit</b>Tắt auto‑commit (<code>earliest</code> mặc định). Chỉ gọi <code>commit(asynchronous=False)</code> sau khi <code>put_object</code> thành công. Lỗi ghi thì tăng <code>cg_archiver_flush_errors_total</code> và giữ nguyên buffer.</div><span class="arrow" aria-hidden="true">→</span><div class="card tone out"><b>3 · Phục hồi idempotent</b>Khi khởi động lại, archiver đọc lại offset chưa commit và ghi đè đúng tên tệp <code>&lt;partition&gt;-&lt;first_offset&gt;.jsonl.gz</code>, không sinh file trùng; Silver R4 dedup tiếp theo <code>event_id</code>.</div></div>
+<figcaption>Chi tiết quyết định kiến trúc và phương án thay thế: <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/docs/decisions/ADR-0008-bronze-archiver.md">ADR‑0008</a>.</figcaption></figure>
+<h3>R1 ↔ R2 · Khớp nối hạ tầng và thông báo từ OKX</h3>
+<details><summary>Trạng thái mục M1 trong <code>r1-interfaces.md</code> và cảnh báo cổng 8443</summary><div><p>Trên commit <code>9bb6024</code>, cả 4 hạng mục M1 đã được khớp trong manifest R2: <code>envFrom: cg-ingest-env</code> ở <code>archiver.yaml</code> và <code>replay.job.yaml</code>; <code>envFrom: cg-stream-env</code> và cổng <code>metrics: 9249</code> ở <code>normalizer.flinkdeployment.yaml</code>; cổng <code>metrics: 9108</code> cùng nhãn <code>app.kubernetes.io/part-of: cryptoguard</code> ở toàn bộ pod R2. Không có lỗi khi chạy <code>validate_manifests.py</code>.</p><p><b>Việc R1 cần cập nhật:</b> khi capture live OKX xuất hiện thông báo <code>{"event":"notice","code":"64010","msg":"WebSocket port 8443 will be retired soon. Please migrate to port 443."}</code>. Đề xuất R1 đổi <code>exchanges.okx.ws_url</code> trong <code>config/base.yaml</code> sang <code>wss://ws.okx.com/ws/v5/public</code> (cùng đổi file mẫu tương ứng nếu cần).</p></div></details>
+<div class="links"><a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/docs/decisions/ADR-0008-bronze-archiver.md">ADR‑0008</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/docs/integration/r1-interfaces.md">r1-interfaces.md</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/streaming/k8s/normalizer.flinkdeployment.yaml">normalizer.flinkdeployment.yaml</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/ingest/k8s/archiver.yaml">archiver.yaml</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/ingest/k8s/replay.job.yaml">replay.job.yaml</a></div>
+</section>
+
+<section id="run"><h2><span>6</span>Chạy lại trên máy local</h2><p class="sub">Dùng WSL2 hoặc Linux, Python 3.11 và thư mục gốc repo (commit <code>9bb6024</code>). Mọi lệnh dưới đây giữ nguyên ngân sách dữ liệu local trong <code>config/local.yaml</code>.</p>
+<div class="step"><span>1</span>Cài môi trường và chạy kiểm thử offline (không cần cụm)</div>
+<p class="mini">Nếu đã có <code>.venv</code> của dự án, chỉ cần kích hoạt và bỏ qua ba dòng tạo/cài đầu tiên.</p>
+<div class="cmd"><button type="button" class="copy">Sao chép</button><pre><code>python3.11 -m venv .venv-r2
+source .venv-r2/bin/activate
+python -m pip install -r requirements-dev.txt
+export CG_PROFILE=local
+export PYTHONPATH="$PWD/libs/common/src:$PWD/ingest/src:$PWD/streaming/normalizer/src"
+ruff check ingest streaming/normalizer
+python -m pytest -q contracts/tests ingest/tests streaming/normalizer/tests
+python infra/scripts/validate_manifests.py</code></pre></div>
+<p class="mini">Kỳ vọng: <code>All checks passed!</code>, <code>47 passed</code> và <code>0 error(s)</code> cho toàn bộ 6 manifest R2 (4 warning ở <code>serving/k8s/local.yaml</code> thuộc phạm vi R5).</p>
+
+<div class="step"><span>2</span>Thử collectors nhanh ra stdout (không cần Kafka)</div>
+<div class="cmd"><button type="button" class="copy">Sao chép</button><pre><code>python -m collectors.main --source binance --stdout --duration-seconds 15
+python -m collectors.main --source okx --stdout --duration-seconds 15
+python -m collectors.main --source eth_rpc --stdout --duration-seconds 30</code></pre></div>
+<p class="mini">Cần kết nối Internet ra WebSocket công khai. Cờ <code>--stdout</code> bỏ qua Kafka và HTTP server metric, chỉ in JSON <code>RawEnvelope v1</code> ra màn hình để soi định dạng.</p>
+
+<div class="step"><span>3</span>Chạy vòng phát triển trên host với Kafka local</div>
+<p class="mini">Khởi động hạ tầng core trước bằng <code>make up</code> (Kafka ở <code>localhost:32100</code>). Mở các cửa sổ shell riêng nếu muốn chạy đồng thời. Bỏ qua <code>--local-dir</code> nếu muốn ghi thẳng lên MinIO (<code>localhost:30900</code>).</p>
+<div class="cmd"><button type="button" class="copy">Sao chép</button><pre><code>make up
+export CG_PROFILE=local
+export PYTHONPATH="$PWD/libs/common/src:$PWD/ingest/src:$PWD/streaming/normalizer/src"
+# Terminal A: collector Binance / OKX
+python -m collectors.main --source binance --metrics-port 9108
+# Terminal B: normalizer bản Python nhẹ (thay thế PyFlink trên laptop)
+python -m normalizer.local_runner --with-eth --metrics-port 9109
+# Terminal C: Bronze archiver ghi cục bộ
+python -m archiver.bronze_archiver --local-dir /tmp/cg-bronze --metrics-port 9110</code></pre></div>
+<p class="mini">Muốn chạy bản PyFlink trên host thay cho <code>local_runner</code>, cài thêm Java 17, <code>streaming/requirements.txt</code> và truyền JAR Kafka qua <code>CG_FLINK_JARS</code> rồi chạy <code>python -m normalizer.job --with-eth --from-beginning</code>.</p>
+
+<div class="step"><span>4</span>Phát lại dữ liệu lịch sử <code>binance.vision</code></div>
+<div class="cmd"><button type="button" class="copy">Sao chép</button><pre><code># Chỉ định --local-dir để đọc zip cục bộ; bỏ --stdout để đẩy vào replay.canonical.trades.v1
+python -m replay.binance_vision \
+  --symbol BTCUSDT --date 2026-11-16 --speed 50 --run-id auto \
+  --local-dir /tmp/bronze-zips --manifest-out /tmp/replay-manifest.json --stdout</code></pre></div>
+<p class="mini">Dùng <code>--speed 0</code> để phát nhanh tối đa khi test tải, hoặc <code>--limit 1000</code> để cắt ngắn khi thử nhanh. Job luôn kiểm tra tiền tố <code>replay.</code> trước khi publish.</p>
+
+<details><summary>Triển khai toàn bộ R2 lên cụm <code>kind</code></summary><div><p>Build image cục bộ (nạp vào kind) và apply manifest sau khi <code>make up up-stream secrets</code> đã sẵn sàng:</p><div class="cmd"><button type="button" class="copy">Sao chép</button><pre><code>make image-ingest
+make image-streaming
+kubectl apply -f ingest/k8s/collector.yaml
+kubectl apply -f ingest/k8s/collector-eth.yaml
+kubectl apply -f ingest/k8s/archiver.yaml
+kubectl apply -f streaming/k8s/normalizer.flinkdeployment.yaml
+# Tùy chọn P4 (Coinbase + Kraken):
+# kubectl apply -f ingest/k8s/collector-p4.yaml
+kubectl -n cg-ingest logs deploy/collector-binance -f</code></pre></div></div></details>
+<div class="callout warn"><b>Giữ nguyên <code>replicas: 1</code> và <code>Recreate</code>.</b> Mọi collector (CEX, ETH) và <code>bronze-archiver</code> chạy 1 replica để tránh nhân đôi subscription hoặc đụng độ ghi. Không xóa kiểm tra <code>assert target_topic.startswith("replay.")</code> trong tool replay.</div>
+<div class="links"><a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/ingest/README.md">ingest/README.md</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/streaming/README.md">streaming/README.md</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/ingest/k8s/collector.yaml">collector.yaml</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/streaming/k8s/normalizer.flinkdeployment.yaml">normalizer.flinkdeployment.yaml</a></div>
+</section>
+
+<section id="owners"><h2><span>7</span>Ai nhận phần nào sau khi bàn giao?</h2><p class="sub">Chọn đầu mối theo lớp đang lệch. Khi gửi phản hồi cho R2, luôn đính kèm <code>source</code>, <code>event_id</code> (hoặc <code>replay_run_id</code>), <code>source_topic/partition/offset</code> và bản ghi DLQ nếu có.</p>
+<div class="roles"><div class="grid cols2"><div class="card role src"><h4>R1 · Hạ tầng</h4>Cập nhật <code>exchanges.okx.ws_url</code> khỏi cổng <code>8443</code> (notice <code>64010</code>) trong <code>config/base.yaml</code>. Scrape cổng <code>9108</code>/<code>9249</code> lên Grafana, hỗ trợ test rút mạng / kill pod cho ING‑02 và kiểm thử <code>LAYOUT=ha</code>.</div>
+<div class="card role queue"><h4>R3 · Phát hiện real‑time</h4>Xử lý đa sự kiện vòng đời ETH (<code>pending</code> / <code>confirmed</code> / <code>retracted</code>). Dùng metric gap của R2 khi đo chất lượng luồng. Xác nhận cách xử lý <code>quote_qty_usd=null</code> cho cặp BTC (cần R4 cấp giá BTCUSDT đóng nến).</div>
+<div class="card role db"><h4>R4 · Batch &amp; Lakehouse</h4>Duyệt thêm mã mới vào <code>contracts/reference/symbol_map.csv</code> (tránh <code>UNKNOWN_SYMBOL</code>). Xác nhận Job Spark đọc đúng layout <code>bronze/kafka/&lt;topic&gt;/dt=.../hour=.../*.jsonl.gz</code> và báo cáo O7 từ <code>dlq.normalizer.v1</code>.</div>
+<div class="card role out"><h4>R5 · ML, Serving &amp; Đánh giá</h4>Đảm bảo bộ lọc đánh giá đọc đúng <code>replay_run_id</code> do tool replay sinh ra trong manifest JSON. Hiển thị thống kê DLQ và chất lượng dữ liệu (O7) theo từng <code>error_type</code>.</div></div></div>
+<h3>R2 giữ trách nhiệm từ ING‑01 đến ING‑13</h3>
+<div class="tbl matrix"><table><thead><tr><th scope="col">Nhóm task</th><th scope="col">Mã nguồn nên mở</th><th scope="col">Khi cần kiểm tra</th></tr></thead><tbody><tr><th scope="row">ING‑01</th><td data-label="Mã nguồn nên mở"><a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/docs/exchanges.md">docs/exchanges.md</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/tree/9bb60246b6c53954a5a6dad44b95c54f4064fef1/contracts/samples/captured">samples/captured/</a></td><td data-label="Khi cần kiểm tra">Ngữ nghĩa <code>side</code>, đơn vị thời gian, giới hạn kết nối và thông báo đổi API sàn.</td></tr>
+<tr><th scope="row">ING‑02 → 04</th><td data-label="Mã nguồn nên mở"><a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/ingest/src/collectors/base.py">base.py</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/ingest/src/collectors/binance.py">binance.py</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/ingest/src/collectors/okx.py">okx.py</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/ingest/src/collectors/main.py">main.py</a></td><td data-label="Khi cần kiểm tra">Reconnect, xoay kết nối 23h, heartbeat OKX <code>ping/pong</code>, <code>seq</code> theo từng stream.</td></tr>
+<tr><th scope="row">ING‑05 → 06</th><td data-label="Mã nguồn nên mở"><a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/streaming/normalizer/src/normalizer/adapters.py">adapters.py</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/streaming/normalizer/src/normalizer/normalize.py">normalize.py</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/streaming/normalizer/src/normalizer/job.py">job.py</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/streaming/normalizer/src/normalizer/local_runner.py">local_runner.py</a></td><td data-label="Khi cần kiểm tra">Chuyển đổi schema, DLQ, dedup TTL 10 phút, watermark và wire PyFlink Table API.</td></tr>
+<tr><th scope="row">ING‑07 → 09</th><td data-label="Mã nguồn nên mở"><a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/ingest/src/replay/binance_vision.py">binance_vision.py</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/ingest/src/archiver/bronze_archiver.py">bronze_archiver.py</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/streaming/normalizer/src/normalizer/metrics.py">metrics.py</a></td><td data-label="Khi cần kiểm tra">Pacing replay, manifest, flush/commit Bronze và 15 metric chất lượng.</td></tr>
+<tr><th scope="row">ING‑10 → 11</th><td data-label="Mã nguồn nên mở"><a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/ingest/src/collectors/eth_rpc.py">eth_rpc.py</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/streaming/normalizer/src/normalizer/onchain.py">onchain.py</a></td><td data-label="Khi cần kiểm tra">Log ERC‑20 Transfer, <code>newHeads</code>, decimals, 12 block confirmation và reorg.</td></tr>
+<tr><th scope="row">ING‑12</th><td data-label="Mã nguồn nên mở"><a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/ingest/src/collectors/coinbase.py">coinbase.py</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/ingest/src/collectors/kraken.py">kraken.py</a> · <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/ingest/k8s/collector-p4.yaml">collector-p4.yaml</a></td><td data-label="Khi cần kiểm tra">Đảo chiều maker của Coinbase, ký hiệu ISO <code>BTC/USD</code> trên Kraken v2.</td></tr></tbody></table></div>
+<details><summary>Biến môi trường và cờ CLI quan trọng của R2</summary><div><div class="tbl"><table><thead><tr><th scope="col">Tên</th><th scope="col">Mặc định</th><th scope="col">Cách dùng</th></tr></thead><tbody><tr><th scope="row"><code>CG_PROFILE</code></th><td data-label="Mặc định">local</td><td data-label="Cách dùng">Nạp <code>config/base.yaml</code> phủ bằng <code>config/local.yaml</code>.</td></tr>
+<tr><th scope="row"><code>CG_KAFKA__BOOTSTRAP_SERVERS</code></th><td data-label="Mặc định"><code>localhost:32100</code></td><td data-label="Cách dùng">Trong cụm đổi thành <code>cg-kafka-kafka-bootstrap.cg-kafka:9092</code>.</td></tr>
+<tr><th scope="row"><code>CG_STORAGE__*</code></th><td data-label="Mặc định">MinIO local</td><td data-label="Cách dùng"><code>ENDPOINT</code>, <code>BUCKET</code>, <code>ACCESS_KEY</code>, <code>SECRET_KEY</code> qua Secret <code>cg-ingest-env</code>.</td></tr>
+<tr><th scope="row"><code>--with-eth</code></th><td data-label="Mặc định">Tắt</td><td data-label="Cách dùng">Bật nhánh tiêu thụ <code>raw.eth.transfers.v1</code> ở <code>normalizer.job</code> và <code>local_runner</code>.</td></tr>
+<tr><th scope="row"><code>--from-beginning / --from-latest</code></th><td data-label="Mặc định">earliest (local/archiver)</td><td data-label="Cách dùng">Đặt offset khởi tạo khi consumer group chưa có lịch sử commit.</td></tr>
+<tr><th scope="row"><code>--speed / --run-id</code></th><td data-label="Mặc định">50.0 / auto</td><td data-label="Cách dùng">Tốc độ replay (<code>0</code> = nhanh nhất có thể) và mã lượt ghi vào mọi record.</td></tr>
+<tr><th scope="row"><code>--local-dir</code></th><td data-label="Mặc định">S3/MinIO</td><td data-label="Cách dùng">Dùng thư mục máy cục bộ cho archiver hoặc replay, không cần <code>boto3</code>.</td></tr>
+<tr><th scope="row"><code>--metrics-port</code></th><td data-label="Mặc định">9108 / 9109</td><td data-label="Cách dùng">Cổng HTTP Prometheus cho collector/archiver (<code>9108</code>) và <code>local_runner</code> (<code>9109</code>). Đặt <code>0</code> để tắt.</td></tr></tbody></table></div></div></details>
+<div class="callout"><b>Trước khi mở PR merge vào <code>main</code></b>, R2 cần đổi tiêu đề commit rõ ràng (theo Conventional Commits + task ID), xác nhận chạy lại trên <code>kind</code> với Kafka + MinIO thật, cập nhật trạng thái tick <code>[x]</code> trong <code>team/02-ingestion-normalization.md</code> và đính kèm ảnh chụp Grafana / log soak test.</div>
+<p class="mini">Task <b>ING‑13</b> (<code>@depth@100ms</code> cho spoofing DET‑12 và test tải replay <code>x100</code>) hoãn sang P4 vì cần PR contract thêm topic <code>raw.depth.binance.v1</code>. Xem <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/team/02-ingestion-normalization.md">bảng công việc R2</a>.</p>
+</section>
+
+<section id="terms"><h2><span>8</span>Thuật ngữ và cách đọc chỉ số</h2><p class="sub">Bảng tra nhanh khi đọc log JSON, bản tin DLQ, tệp Bronze hoặc Grafana dashboard của R2.</p>
+<dl class="gloss">
+<div><dt>RawEnvelope v1</dt><dd>Lớp vỏ chung do collector bọc quanh thông điệp gốc từ sàn/RPC. Giữ nguyên <code>payload</code> để sau này chạy lại từ Bronze.</dd></div>
+<div><dt>conn_id · seq</dt><dd><code>conn_id</code> đổi sau mỗi lần reconnect; <code>seq</code> tăng dần từ 0 theo từng bộ <code>(conn_id, stream_key)</code> để phát hiện mất gói giữa collector và Kafka.</dd></div>
+<div><dt>taker_side</dt><dd>Chiều của bên chủ động khớp lệnh. Binance <code>m=true</code> là <code>sell</code>; Coinbase báo maker nên phải đảo chiều; OKX và Kraken báo thẳng taker.</dd></div>
+<div><dt>event_id</dt><dd>Khóa định danh tất định: <code>&lt;exchange&gt;:&lt;native_symbol&gt;:&lt;trade_id&gt;</code> cho CEX, <code>eth:&lt;tx_hash&gt;:&lt;log_index&gt;</code> cho on‑chain.</dd></div>
+<div><dt>count (OKX)</dt><dd>Số khớp lệnh lẻ được gộp trong một bản tin kênh <code>trades</code>. Dùng làm bước nhảy <code>step</code> khi kiểm tra gap của <code>tradeId</code>.</dd></div>
+<div><dt>DLQ · error_type</dt><dd><code>dlq.normalizer.v1</code> chứa mọi bản ghi bị loại kèm lý do (<code>PARSE_ERROR</code>, <code>SCHEMA_VIOLATION</code>, <code>UNKNOWN_SYMBOL</code>, <code>INVALID_VALUE</code>, <code>LATE_EVENT</code>, <code>OTHER</code>).</dd></div>
+<div><dt>watermark · allowed_lateness</dt><dd>Mốc tiến độ theo thời gian sự kiện (mặc định trễ 5 giây, cho phép đến muộn thêm 30 giây). Quá hạn sẽ chuyển sang DLQ <code>LATE_EVENT</code>.</dd></div>
+<div><dt>StateTtlConfig</dt><dd>Cơ chế tự xóa state quá hạn trong PyFlink: 10 phút cho dedup trade, 30 phút cho dedup on‑chain và 60 phút cho pending/block timestamp.</dd></div>
+<div><dt>pending · confirmed · retracted</dt><dd>Ba trạng thái vòng đời <code>OnchainTransfer v1</code>: mới thấy (&lt; 12 block), đã đủ 12 xác nhận, hoặc bị gỡ do chain reorg (<code>removed=true</code>).</dd></div>
+<div><dt>new_head</dt><dd>Khóa phân vùng giả cho thông báo block mới từ <code>eth_subscribe("newHeads")</code>, dùng để tính xác nhận và cache timestamp block.</dd></div>
+<div><dt>replay_run_id · manifest</dt><dd>Mã duy nhất gắn trên mọi bản tin replay. Manifest JSON lưu danh sách symbol, date, speed, <code>count</code>, <code>skipped_bad_rows</code> và <code>delivery_errors</code>.</dd></div>
+<div><dt>at‑least‑once · Bronze</dt><dd>Chỉ commit offset Kafka sau khi object <code>.jsonl.gz</code> đã ghi thành công lên MinIO. Crash sẽ phát lại và ghi đè idempotent cùng key.</dd></div>
+</dl>
+<h3>Bốn nhóm metric Prometheus (tổng cộng 15 metric)</h3>
+<div class="tbl"><table><thead><tr><th scope="col">Nhóm &amp; cổng</th><th scope="col">Danh sách metric</th><th scope="col">Cách đọc khi gặp sự cố</th></tr></thead><tbody><tr><th scope="row">Collector<br><span class="mini"><code>:9108</code> · 7 metric</span></th><td data-label="Danh sách metric"><code>cg_collector_messages_total{source}</code>, <code>_control_messages_total{source}</code>, <code>_reconnects_total{source,reason}</code>, <code>_gaps_total{source}</code>, <code>_delivery_errors_total{source}</code>, <code>_connected{source}</code>, <code>_last_message_ts_seconds{source}</code></td><td data-label="Cách đọc khi gặp sự cố">Nếu <code>_connected=0</code> hoặc <code>_last_message_ts_seconds</code> đứng yên, kiểm tra <code>_reconnects_total</code> theo nhãn <code>reason</code>.</td></tr>
+<tr><th scope="row">Normalizer<br><span class="mini"><code>:9249</code> / <code>:9109</code> · 4 metric</span></th><td data-label="Danh sách metric"><code>cg_normalizer_records_total{exchange}</code>, <code>_dlq_total{error_type}</code>, <code>_duplicates_total{exchange}</code>, <code>_gaps_total{exchange,kind}</code></td><td data-label="Cách đọc khi gặp sự cố"><code>_dlq_total</code> tăng theo <code>UNKNOWN_SYMBOL</code> → thiếu dòng ở <code>symbol_map.csv</code>. <code>_gaps_total</code> tách rõ <code>kind="seq"</code> (collector) và <code>"trade_id"</code> (sàn).</td></tr>
+<tr><th scope="row">Độ trễ ingest<br><span class="mini"><code>:9249</code> / <code>:9109</code> · 1 histogram</span></th><td data-label="Danh sách metric"><code>cg_normalizer_ingest_lag_ms</code> (9 bucket từ 10 ms đến 15.000 ms + <code>+Inf</code>)</td><td data-label="Cách đọc khi gặp sự cố">Đo <code>ingest_ts_us - event_ts_us</code> để đánh giá p50/p95 mục tiêu &lt; 1 giây ở local.</td></tr>
+<tr><th scope="row">Archiver<br><span class="mini"><code>:9108</code> · 3 metric</span></th><td data-label="Danh sách metric"><code>cg_archiver_objects_written_total{topic}</code>, <code>_records_written_total{topic}</code>, <code>_flush_errors_total{topic}</code></td><td data-label="Cách đọc khi gặp sự cố">Nếu <code>_flush_errors_total</code> tăng, kiểm tra quyền MinIO của user <code>cg-ingest</code> và kết nối endpoint S3 trước khi commit bị kẹt.</td></tr></tbody></table></div>
+</section>
+
+<section id="check"><h2><span>9</span>Tự kiểm tra trước khi nhận bàn giao</h2><p class="sub">Mở từng câu để kiểm chứng nhanh các điểm dễ hiểu nhầm. Bảng đánh dấu cuối trang giúp người nhận rà soát từng bước.</p>
+<details><summary>Tại sao <code>tradeId</code> của OKX nhảy 7 đơn vị (1108372380 → 1108372387) nhưng không báo mất gói?</summary><div>Vì OKX kênh <code>trades</code> gom nhiều lệnh khớp cùng lúc thành một bucket có trường <code>count</code> (ví dụ <code>count="6"</code> ở khung đầu). <code>GapTracker</code> tính <code>gap = tid - prev - max(1, count)</code> nên bước nhảy hợp lệ không sinh cảnh báo giả.</div></details>
+<details><summary>Tại sao một số giao dịch replay của R3 có <code>quote_qty_usd = null</code>?</summary><div>Chỉ các cặp có quote thuộc <code>USD_QUOTES</code> (USD/USDT/USDC/FDUSD) mới được gán <code>quote_qty_usd = quote_qty</code>. Các cặp định giá bằng BTC (như GTO‑BTC, GVT‑BTC) phải để <code>null</code> theo đúng contract, tránh tự suy diễn tỷ giá trong normalizer/replay.</div></details>
+<details><summary>Một khung dữ liệu OKX có 5 trade nhưng 1 trade bị giá âm thì 4 trade kia có mất không?</summary><div>Không. <code>adapt_payload_items()</code> cô lập lỗi theo từng item: 4 trade hợp lệ vẫn đi vào <code>canonical.trades.v1</code>, chỉ item lỗi đi vào <code>dlq.normalizer.v1</code> với thông điệp <code>item[idx]: …</code> và giữ nguyên tọa độ Kafka.</div></details>
+<details><summary>Cùng một <code>event_id</code> trên <code>canonical.onchain_transfers.v1</code> xuất hiện 2–3 lần có phải lỗi trùng lặp?</summary><div>Không. Đó là chuyển đổi vòng đời hợp lệ: <code>pending</code> → <code>confirmed</code> (hoặc <code>retracted</code> nếu reorg). Normalizer dedup theo khóa <code>event_id:block_number:status</code> để không nuốt sự kiện chuyển trạng thái.</div></details>
+<details><summary><code>BronzeArchiver</code> bị crash đúng giữa lúc ghi MinIO và commit Kafka thì sao?</summary><div>Vì auto‑commit tắt và <code>commit()</code> chỉ chạy sau khi <code>put_object</code> xong, bản tin chưa commit sẽ được đọc lại khi pod lên. Tên object chứa <code>&lt;partition&gt;-&lt;first_offset&gt;</code> nên ghi lại sẽ đè idempotent; Silver R4 tiếp tục dedup theo <code>event_id</code>.</div></details>
+<details><summary>Chạy replay có làm lẫn dữ liệu vào topic live hoặc kích hoạt cảnh báo giả trên dashboard live không?</summary><div>Không. <code>replay_trades()</code> khóa cứng <code>assert target_topic.startswith("replay.")</code> và luôn phát vào <code>replay.canonical.trades.v1</code>. <code>BronzeArchiver</code> cũng chủ động lọc bỏ mọi topic bắt đầu bằng <code>replay.</code>.</div></details>
+<div class="card" style="margin-top:18px">
+<div class="row"><h4 style="margin:0">Phiếu xác nhận của người nhận</h4><div class="flex"><span id="count" class="tag blue" aria-live="polite">0/5</span><button type="button" class="reset" id="clear">Bỏ chọn</button></div></div>
+<ul class="checks"><li><label><input type="checkbox"><span>Xác định đúng commit <code>9bb6024</code> trên nhánh <code>giavinh</code> và hiểu nhánh chưa merge vào <code>main</code>.</span></label></li>
+<li><label><input type="checkbox"><span>Chạy xanh <code>ruff</code>, 47 bài test và <code>validate_manifests.py</code> (0 lỗi trên 6 manifest R2).</span></label></li>
+<li><label><input type="checkbox"><span>Phân biệt 3 luồng Live CEX, ETH On‑chain và Replay (topic, khóa phân vùng, TTL và Bronze).</span></label></li>
+<li><label><input type="checkbox"><span>Hiểu quy ước đa trạng thái ETH, bước nhảy <code>count</code> của OKX và lý do <code>quote_qty_usd=null</code> ở cặp BTC.</span></label></li>
+<li><label><input type="checkbox"><span>Ghi nhận các đầu việc còn mở trên cụm (soak test 1h, MinIO ≤ 15p, đổi cổng OKX <code>8443</code> → <code>443</code>).</span></label></li></ul>
+<p class="mini screen" id="saved">Lựa chọn chỉ lưu trên trình duyệt này, không cập nhật trạng thái dự án.</p>
+</div>
+</section>
+</main>
+
+<footer class="wrap"><div class="row"><div><b>CryptoGuard · Ingestion &amp; Stream Normalization</b> · R2 · <code>9bb6024</code> · 19/12/2026</div><a class="back" href="#top">Về đầu trang ↑</a></div>
+<div class="links"><a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/compare/main...giavinh">Compare main...giavinh</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/docs/exchanges.md">docs/exchanges.md</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/docs/decisions/ADR-0008-bronze-archiver.md">ADR‑0008</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/ingest/README.md">ingest/README.md</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/streaming/README.md">streaming/README.md</a> <a href="https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing/blob/9bb60246b6c53954a5a6dad44b95c54f4064fef1/docs/data-contracts.md">Hợp đồng dữ liệu</a></div>
+<p class="mini" style="margin-top:8px">Nội dung và sơ đồ sử dụng được ngoại tuyến. Các liên kết nguồn mở trên GitHub và cần kết nối mạng.</p></footer>
+
+<script>
+(() => {
+ 'use strict';
+ const one = (q, el = document) => el.querySelector(q);
+ const all = (q, el = document) => Array.from(el.querySelectorAll(q));
+ const key = 'cg.r2.handoff.9bb6024.';
+ const restore = k => {try {return localStorage.getItem(key+k)} catch {return null}};
+ function save(k, value) {
+   try {localStorage.setItem(key+k,value)}
+   catch {one('#saved').textContent='Trình duyệt chỉ giữ lựa chọn trong lần mở này.'}
+ }
+ const root=document.documentElement;
+ function setTheme(t) {
+   root.dataset.theme=t;
+   one('#theme').textContent=t==='dark'?'☀ Nền sáng':'◐ Nền tối';
+ }
+ setTheme(restore('theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+ one('#theme').onclick=()=>{setTheme(root.dataset.theme==='dark'?'light':'dark');save('theme',root.dataset.theme)};
+ function select(parent, val) {
+  all('.switch button',parent).forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.value===val)));
+ }
+ const map=one('#map'),lab=one('#lab');
+ all('.switch button',map).forEach(btn=>btn.onclick=()=>{
+   map.dataset.mode=btn.dataset.value;select(map,map.dataset.mode);
+ });
+ const samples={
+   binance:{
+     cls:'good',
+     title:'Binance đạt chuẩn.',
+     text:'Trường m cho biết người mua có phải maker không: false tức taker chủ động mua. Mã gốc BTCUSDT ánh xạ sang BTC-USDT qua symbol_map.csv.',
+     cells:[
+       ['event_id','7044917263','binance:BTCUSDT:…','yes'],
+       ['taker_side','buy','m=false → buy','yes'],
+       ['event_ts_us','…68418000','ms × 1.000','yes'],
+       ['quote_qty_usd','3.991,39','USDT ∈ USD_QUOTES','yes']
+     ]
+   },
+   okx:{
+     cls:'good',
+     title:'OKX đạt chuẩn (count‑aware).',
+     text:'Trường side là chiều taker trực tiếp. Chuỗi ts tính bằng ms và count="6" giải thích vì sao tradeId kế tiếp nhảy lên 1108372387.',
+     cells:[
+       ['event_id','1108372380','okx:BTC-USDT:…','yes'],
+       ['taker_side','sell','side="sell" trực tiếp','yes'],
+       ['event_ts_us','…68432000','str ms → µs','yes'],
+       ['quote_qty_usd','2.686,38','count=6 (bucket)','yes']
+     ]
+   },
+   coinbase:{
+     cls:'good',
+     title:'Coinbase đạt chuẩn (đã đảo chiều).',
+     text:'Theo tài liệu chính thức, trường side trên kênh matches là maker resting side nên adapter đảo "buy" thành taker_side="sell". Thời gian ISO‑8601 có micro giây gốc.',
+     cells:[
+       ['event_id','1187466136','coinbase:BTC-USD:…','yes'],
+       ['taker_side','sell','maker buy → đảo sell','yes'],
+       ['event_ts_us','…27613325','ISO‑8601 → µs','yes'],
+       ['quote_qty_usd','0,0018','USD ∈ USD_QUOTES','yes']
+     ]
+   },
+   kraken:{
+     cls:'good',
+     title:'Kraken v2 đạt chuẩn.',
+     text:'Kraken v2 dùng ký hiệu ISO BTC/USD (ánh xạ về BTC-USD) và trả side của taker trực tiếp trong mảng data[] hỗ trợ nhiều trade một khung.',
+     cells:[
+       ['event_id','121800000','kraken:BTC/USD:…','yes'],
+       ['taker_side','buy','side="buy" trực tiếp','yes'],
+       ['event_ts_us','…30738416','ISO‑8601 → µs','yes'],
+       ['quote_qty_usd','6,4927','BTC/USD → BTC-USD','yes']
+     ]
+   },
+   dlq:{
+     cls:'warn',
+     title:'Chuyển sang dlq.normalizer.v1.',
+     text:'Collector vẫn bọc chuỗi JSON hỏng để không mất dấu vết. Normalizer bắt mọi lỗi parse, schema, symbol lạ, giá ≤ 0 hoặc sự kiện quá hạn watermark kèm tọa độ Kafka gốc.',
+     cells:[
+       ['payload','"{broken"','→ PARSE_ERROR','no'],
+       ['symbol','XYZUSDT','→ UNKNOWN_SYMBOL','no'],
+       ['price / qty','0 hoặc bool','→ INVALID_VALUE','no'],
+       ['event_ts_us','quá hạn 35s','→ LATE_EVENT','na']
+     ]
+   }
+ };
+ function labMode(mode) {
+   select(lab,mode);
+   const s=samples[mode];
+   all('#ruleset div').forEach((cell,i)=>{
+     const [title,value,hint,cls]=s.cells[i],strong=document.createElement('strong');
+     strong.textContent=value;cell.className=cls;cell.replaceChildren(title,strong,hint);
+   });
+   const d=one('#decision'),b=document.createElement('b');
+   b.textContent=s.title;d.replaceChildren(b,' '+s.text);d.className='callout '+s.cls;
+ }
+ all('.switch button',lab).forEach(btn=>btn.onclick=()=>labMode(btn.dataset.value));
+ labMode('binance');
+ const checks=all('.checks input');
+ const update=()=>one('#count').textContent=checks.filter(e=>e.checked).length+'/'+checks.length;
+ const write=()=>{save('steps',checks.map(e=>e.checked?'1':'0').join(''));update()};
+ const prior=restore('steps')||'';
+ checks.forEach((e,i)=>{e.checked=prior[i]==='1';e.onchange=write});update();
+ one('#clear').onclick=()=>{checks.forEach(e=>e.checked=false);write()};
+ all('.copy').forEach(btn=>{
+   btn.onclick=async()=>{
+     const el=one('code',btn.parentNode);
+     try {await navigator.clipboard.writeText(el.textContent);btn.textContent='Đã chép'}
+     catch {const sel=getSelection();const range=document.createRange();range.selectNodeContents(el);sel.removeAllRanges();sel.addRange(range);btn.textContent='Nhấn Ctrl+C'}
+     setTimeout(()=>btn.textContent='Sao chép',2200);
+   }
+ });
+ const nav=one('nav .wrap'), links=all('a',nav), sections=all('main section');
+ let current=-1;
+ function progress(){
+   let i=0;
+   sections.forEach((s,n)=>{if(s.getBoundingClientRect().top<=100)i=n});
+   if(innerHeight+scrollY>=document.documentElement.scrollHeight-2)i=sections.length-1;
+   if(i===current)return;
+   current=i;
+   links.forEach((a,n)=>n===i?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'));
+   const item=links[i], box=item.getBoundingClientRect(),frame=nav.getBoundingClientRect();
+   if(box.right>frame.right-5||box.left<frame.left+5)nav.scrollLeft+=box.left-frame.left-(nav.clientWidth-item.offsetWidth)/2;
+ }
+ addEventListener('scroll',progress,{passive:true});progress();
+ let initiallyClosed=[];
+ addEventListener('beforeprint',()=>{initiallyClosed=all('details:not([open])');initiallyClosed.forEach(d=>d.open=true)});
+ addEventListener('afterprint',()=>{initiallyClosed.forEach(d=>d.open=false);initiallyClosed=[]});
+ one('#print').onclick=()=>window.print();
+})();
+</script>
+</body>
+</html>
