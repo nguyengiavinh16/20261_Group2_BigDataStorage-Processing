@@ -10,6 +10,7 @@ from detector.baseline import BaselineSettings, RedisBaselineReader, ScoredFeatu
 from detector.cases import advance_case, build_alert
 from detector.features import feature_key, features_for_window
 from detector.historical_data import MINUTE_US
+from detector.validation import validate_trade_timestamps
 from detector.window_data import TradeWindow
 
 
@@ -23,6 +24,9 @@ def replay_features(data: dict, detector: dict, run_id: str) -> list[ScoredFeatu
     for trade in data["trades"]:
         row = trade | {"replay_run_id": run_id, "ingest_ts_us": now_us()}
         validate(row, "canonical_trade.v1")
+        validate_trade_timestamps(
+            row, now_ts_us=now_us(), max_future_seconds=detector["watermark_seconds"]
+        )
         if row["event_id"] in seen:
             continue
         seen.add(row["event_id"])

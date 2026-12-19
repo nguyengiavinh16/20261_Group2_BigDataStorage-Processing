@@ -154,7 +154,13 @@ def main(argv: list[str] | None = None) -> None:
 
     table_env = StreamTableEnvironment.create(env)
     records = kafka_trade_source(table_env, options)
-    trades, dlq = prepare_trades(records, args.mode, ttl_seconds, replay_run_id=replay_run_id)
+    trades, dlq = prepare_trades(
+        records,
+        args.mode,
+        ttl_seconds,
+        replay_run_id=replay_run_id,
+        max_future_seconds=watermark_seconds,
+    )
     timestamped = assign_trade_watermarks(trades, watermark_seconds, idle_timeout_seconds)
     windows, late_dlq = window_trades(timestamped, allowed_lateness_seconds)
     errors = dlq.union(late_dlq)

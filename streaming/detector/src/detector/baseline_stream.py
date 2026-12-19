@@ -13,6 +13,7 @@ from redis.retry import Retry
 from cryptoguard_common.log import get_logger, log_kv
 from detector.baseline import BaselineSettings, RedisBaselineReader, score_feature
 from detector.features import feature_key
+from detector.metrics import TimedRedisGet
 
 
 class ScoreBaseline(KeyedProcessFunction):
@@ -28,13 +29,14 @@ class ScoreBaseline(KeyedProcessFunction):
             socket_timeout=timeout,
             retry=Retry(NoBackoff(), 0),
         )
+        metrics = runtime_context.get_metrics_group()
+        self.lookups = metrics.counter("cg_detector_baseline_lookups_total")
         self.reader = RedisBaselineReader(
-            self.client.get, self.settings, redis_errors=(RedisError,)
+            TimedRedisGet(self.client.get, metrics), self.settings, redis_errors=(RedisError,)
         )
         self.ema = runtime_context.get_state(
             ValueStateDescriptor("detector-volume-ema", Types.PICKLED_BYTE_ARRAY())
         )
-        metrics = runtime_context.get_metrics_group()
         self.missing = metrics.counter("cg_detector_baseline_missing_total")
         self.errors = metrics.counter("cg_detector_redis_errors_total")
         self.logger = get_logger(__name__)
@@ -43,6 +45,7 @@ class ScoreBaseline(KeyedProcessFunction):
         self.client.close()
 
     def process_element(self, feature, ctx):
+        self.lookups.inc()
         lookup = self.reader.lookup(feature)
         if lookup.status == "redis_error":
             self.errors.inc()
