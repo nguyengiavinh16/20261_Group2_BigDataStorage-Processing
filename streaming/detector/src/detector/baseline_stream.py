@@ -1,6 +1,7 @@
 """PyFlink adapter for Redis lookup and keyed EMA state."""
 
 import logging
+from dataclasses import replace
 
 from pyflink.common import Types
 from pyflink.datastream.functions import KeyedProcessFunction
@@ -45,6 +46,9 @@ class ScoreBaseline(KeyedProcessFunction):
         self.client.close()
 
     def process_element(self, feature, ctx):
+        minute = None
+        if isinstance(feature, tuple):
+            feature, minute = feature
         self.lookups.inc()
         lookup = self.reader.lookup(feature)
         if lookup.status == "redis_error":
@@ -62,11 +66,13 @@ class ScoreBaseline(KeyedProcessFunction):
         self.ema.update(state)
         if scored.baseline_source is None:
             self.missing.inc()
-        yield scored
+        yield scored if minute is None else replace(scored, minute=minute)
+
+
+def _key(row):
+    return feature_key(row[0] if isinstance(row, tuple) else row)
 
 
 def enrich_features(features, redis_url: str, settings: BaselineSettings):
     key_type = Types.TUPLE([Types.STRING(), Types.STRING(), Types.STRING()])
-    return features.key_by(feature_key, key_type=key_type).process(
-        ScoreBaseline(redis_url, settings)
-    )
+    return features.key_by(_key, key_type=key_type).process(ScoreBaseline(redis_url, settings))

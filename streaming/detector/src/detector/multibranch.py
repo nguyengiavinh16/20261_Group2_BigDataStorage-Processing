@@ -1,0 +1,184 @@
+"""Single-decision R3 pipeline. The same reducer runs offline and in keyed Flink state."""
+
+from collections import defaultdict
+from dataclasses import dataclass, replace
+from math import isfinite
+from pathlib import Path
+
+import yaml
+
+from detector.baseline import ScoredFeature
+from detector.cases import CaseProgress, advance_case, transition_case
+from detector.features import features_for_window
+from detector.onchain import enrich_pump
+from detector.rolling import adaptive_rule, roll, side_volumes
+from detector.rules import RuleHit, evaluate_scored_feature
+from detector.signals import (
+    OptionalRules,
+    Signal,
+    cross_venue,
+    fuse,
+    model_signal,
+    wallet_signal,
+    wash_stats,
+    wash_trading,
+)
+from detector.window_data import TradeWindow
+
+
+@dataclass(frozen=True)
+class V2Settings:
+    adaptive: bool
+    history_minutes: int
+    min_samples: int
+    mad_factor: float
+    price_floor_pct: float
+    cross: bool
+    wash: bool
+    wallet: bool
+    model: bool
+    rules: OptionalRules
+
+
+def v2_settings(detector: dict) -> V2Settings | None:
+    """Resolve the R3-only defaults once on the driver, never inside a worker."""
+    pipeline = detector.get("pipeline", "v1")
+    if pipeline == "v1":
+        return None
+    if pipeline != "v2":
+        raise ValueError("detector.pipeline must be v1 or v2")
+    defaults = yaml.safe_load(Path(__file__).with_name("v2.yaml").read_text(encoding="utf-8"))
+    overrides = detector.get("v2", {})
+    rules = OptionalRules(**(defaults.pop("rules") | overrides.get("rules", {})))
+    settings = V2Settings(**(defaults | overrides | {"rules": rules}))
+    for switch in ("adaptive", "cross", "wash", "wallet", "model"):
+        if type(getattr(settings, switch)) is not bool:
+            raise ValueError(f"detector.v2.{switch} must be boolean")
+    if (
+        type(settings.history_minutes) is not int
+        or type(settings.min_samples) is not int
+        or not 1 <= settings.min_samples <= settings.history_minutes
+    ):
+        raise ValueError("require 1 <= min_samples <= history_minutes")
+    for value in (settings.mad_factor, settings.price_floor_pct):
+        if type(value) not in (int, float) or not isfinite(value) or value <= 0:
+            raise ValueError("MAD factor and price floor must be positive finite numbers")
+    if (
+        settings.adaptive
+        and settings.price_floor_pct > detector["pump_rule"]["price_change_pct_min"]
+    ):
+        raise ValueError("adaptive floor exceeds the configured pump threshold")
+    return settings
+
+
+@dataclass(frozen=True)
+class MinuteInputs:
+    """Private projections of the same snapshot, never included in feature JSON."""
+
+    volumes: tuple[float, float]
+    peers: tuple[dict, ...] = ()
+    wash: dict | None = None
+
+
+def minute_inputs(window: TradeWindow, computed_at_ts_us: int, v2: V2Settings | None):
+    features = features_for_window(window, computed_at_ts_us=computed_at_ts_us)
+    if v2 is None:
+        for feature in features:
+            yield feature, None
+        return
+    venues = defaultdict(list)
+    for trade in window.trades:
+        venues[trade["exchange"]].append(trade)
+    for feature in features:
+        venue = feature["exchange"]
+        rows = window.trades if venue == "ALL" else venues[venue]
+        yield (
+            feature,
+            MinuteInputs(
+                side_volumes(rows),
+                tuple(features) if v2.cross and venue != "ALL" else (),
+                wash_stats(rows) if v2.wash and venue != "ALL" else None,
+            ),
+        )
+
+
+@dataclass(frozen=True)
+class Decision:
+    progress: CaseProgress
+    hit: RuleHit | None
+    history: list[dict] | None = None
+    context: dict | None = None
+    signals: tuple[Signal, ...] = ()
+    model_version: str | None = None
+
+
+def decide(
+    previous: CaseProgress | None,
+    scored: ScoredFeature,
+    pump_rule: dict,
+    dump_rule: dict,
+    *,
+    gap_us: int,
+    detected_at_ts_us: int,
+    v2: V2Settings | None,
+    history: list[dict] | None = None,
+    model: tuple[float, str] | None = None,
+) -> Decision:
+    """One key, one update. Late revisions refresh history even after an alert."""
+    if v2 is None:
+        progress, hit = advance_case(previous, scored, pump_rule, dump_rule, gap_us=gap_us)
+        if hit is not None:
+            hit = enrich_pump(hit, scored, detected_at_ts_us=detected_at_ts_us)
+        return Decision(progress, hit)
+
+    feature, minute = scored.feature, scored.minute
+    context = None
+    if minute is not None:
+        history, context = roll(
+            history, feature, minute.volumes, history_minutes=v2.history_minutes
+        )
+        if v2.adaptive:
+            tuned = adaptive_rule(
+                history,
+                feature,
+                pump_rule,
+                min_samples=v2.min_samples,
+                mad_factor=v2.mad_factor,
+                price_floor_pct=v2.price_floor_pct,
+            )
+            if tuned != pump_rule:
+                pump_rule = tuned | {"version": f"{pump_rule['version']}+mad-v2"}
+
+    # Five-minute context is diagnostic. Reusing its overlapping volume as
+    # independent evidence would count the current trades twice.
+    signals = []
+    if v2.cross:
+        signals.append(cross_venue(feature, minute.peers if minute else (), v2.rules))
+    if v2.wash:
+        signals.append(wash_trading(feature, minute.wash if minute else None, v2.rules))
+    if v2.wallet:
+        signals.append(wallet_signal(scored, detected_at_ts_us))
+    if v2.model:
+        score, version = model or (None, None)
+        signals.append(model_signal(feature, score, version, v2.rules))
+
+    model_version = None
+
+    def evaluate(active: bool) -> RuleHit | None:
+        nonlocal model_version
+        primary = evaluate_scored_feature(scored, pump_rule, dump_rule, pump_case_open=active)
+        if primary is None:
+            return None
+        signal = Signal.from_hit(feature, primary)
+        combined = fuse(signal, signals)
+        signals.insert(0, signal)
+        model_version = combined.model_version
+        return replace(
+            primary,
+            rule_version=combined.version,
+            risk_score=combined.score,
+            reasons=list(combined.reasons),
+        )
+
+    progress, hit = transition_case(previous, feature, gap_us, evaluate)
+    return Decision(progress, hit, history, context, tuple(signals), model_version)

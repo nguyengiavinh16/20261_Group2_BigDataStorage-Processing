@@ -1,0 +1,18 @@
+# R3 local experiments only. Override any leaf with CG_DETECTOR__V2__....
+adaptive: true
+history_minutes: 60
+min_samples: 12
+mad_factor: 6.0
+price_floor_pct: 5.0
+cross: false
+wash: false
+wallet: false
+model: false
+rules:
+  cross_price_ratio_min: 1.03
+  cross_volume_ratio_min: 2.0
+  cross_boost: 0.05
+  wash_min_trades: 10
+  wash_repeat_min: 0.8
+  model_score_min: 0.9
+  model_boost: 0.05
