@@ -12,7 +12,12 @@ from cryptoguard_common.timeutil import US_PER_SECOND, floor_to_window, now_us
 from detector.baseline import ScoredFeature
 from detector.cases import CaseProgress, advance_case, build_alert
 from detector.features import feature_key
-from detector.metrics import US_PER_MILLISECOND, LatencyHistogram, live_alert_latency_ms
+from detector.metrics import (
+    US_PER_MILLISECOND,
+    DecisionMetrics,
+    LatencyHistogram,
+    live_alert_latency_ms,
+)
 from detector.onchain import enrich_pump
 
 MIN_CASE_STATE_TTL_SECONDS = 24 * 60 * 60
@@ -51,6 +56,7 @@ class DetectCases(KeyedProcessFunction):
         descriptor.enable_time_to_live(ttl)
         self.progress = runtime_context.get_state(descriptor)
         self.metrics = runtime_context.get_metrics_group()
+        self.outcomes = DecisionMetrics(self.metrics)
         self.alert_counters = {}
         self.latency = None
         self.logger = get_logger(__name__)
@@ -69,6 +75,8 @@ class DetectCases(KeyedProcessFunction):
         current, hit = advance_case(
             previous, scored, self.pump_rule, self.dump_rule, gap_us=self.gap_us
         )
+        if previous is None or current.window_start_ts_us > previous.window_start_ts_us:
+            self.outcomes.observe(scored.feature, hit is not None)
         if current != previous:
             timers = ctx.timer_service()
             cleanup = self._cleanup_at_ms(current)
