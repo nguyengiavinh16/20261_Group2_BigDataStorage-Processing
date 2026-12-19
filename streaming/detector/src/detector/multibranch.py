@@ -11,7 +11,7 @@ from detector.baseline import ScoredFeature
 from detector.cases import CaseProgress, advance_case, transition_case
 from detector.features import features_for_window
 from detector.model_scoring import Prediction
-from detector.onchain import enrich_pump
+from detector.onchain import InflowSettings, enrich_pump
 from detector.rolling import adaptive_rule, roll, side_volumes
 from detector.rules import RuleHit, evaluate_scored_feature
 from detector.signals import (
@@ -41,6 +41,7 @@ class V2Settings:
     cross: bool
     wash: bool
     wallet: bool
+    inflow: InflowSettings
     model: bool
     rules: OptionalRules
 
@@ -57,7 +58,12 @@ def v2_settings(detector: dict) -> V2Settings | None:
     if not isinstance(overrides, dict) or not isinstance(overrides.get("rules", {}), dict):
         raise ValueError("detector.v2 and detector.v2.rules must be mappings")
     rules = OptionalRules(**(defaults.pop("rules") | overrides.get("rules", {})))
-    settings = V2Settings(**(defaults | overrides | {"rules": rules}))
+    wallet = overrides.get("wallet", defaults["wallet"])
+    inflow = overrides.get("inflow", {})
+    if not isinstance(inflow, dict) or "enabled" in inflow:
+        raise ValueError("use detector.v2.wallet to enable detector.v2.inflow")
+    inflow_settings = InflowSettings(enabled=wallet, **(defaults.pop("inflow") | inflow))
+    settings = V2Settings(**(defaults | overrides | {"rules": rules, "inflow": inflow_settings}))
     if settings.preset not in ("standard", "e10"):
         raise ValueError("detector.v2.preset must be standard or e10")
     if type(settings.alert_id_ttl_seconds) is not int or settings.alert_id_ttl_seconds < 0:
