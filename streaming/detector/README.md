@@ -1,5 +1,98 @@
 # Streaming detector
 
+## Modular Multi-Branch V2 · R3 local
+
+[Plan and architecture](NEXT_STEPS_R3.vi.html) · [Local results](report/V2.vi.md) ·
+[Measurements and Kafka offsets](report/V2.local.json)
+
+V1 remains the default. The same job selects one reducer on startup. For a local
+trial, follow M12 below to prepare a disposable Kafka broker, the connector JAR,
+separate live and replay Redis URLs and cached GVT/GTO inputs. Run from the repo
+root with Python 3.11. Use a fresh output path for each trial.
+
+```bash
+export PYTHONPATH="$PWD/libs/common/src:$PWD/streaming/detector/src:$PWD/ml/src"
+export CG_PROFILE=local CG_DETECTOR__PIPELINE=v2
+export CG_DETECTOR__V2__CROSS=true CG_DETECTOR__V2__WASH=true
+python -m detector.job --mode replay --replay-run-id "$RUN_ID" --preview
+```
+
+Finish producing the selected run first. Remove `--preview` for Kafka output.
+Keep separate checkpoints, Redis DBs and replay IDs. Stop V2 before switching
+back to `CG_DETECTOR__PIPELINE=v1`. Restore a compatible V1 checkpoint and verify
+the input offsets and open cases before resuming. Do not restore V2 case state
+as V1. The alert sink remains at-least-once.
+
+### Settings and evidence
+
+The local profile supplies the pump, dump, watermark, case and baseline settings.
+The driver merges [R3 experiment defaults](src/detector/v2.yaml) with
+`detector.v2` from `load_config()`. Override a leaf with e.g.
+`CG_DETECTOR__V2__RULES__CROSS_BOOST=0.04`. No shared profile edit is needed.
+
+| Switch under `CG_DETECTOR__V2__` | Default | Scope |
+|---|---|---|
+| `ADAPTIVE` | true | Clamp the median plus six MADs of prior scored minute returns to 5% through the static price threshold. Use at least 12 valid minutes in the preceding hour. Fallback on zero MAD, insufficient history or incomplete data. |
+| `CROSS` | false | Compare close and USD volume with one complete peer venue in the same minute. A qualifying pump receives at most one boost. |
+| `WASH` | false | Measure repeated quantities and trade intervals per venue. Report only internal suspicion counts. Public data lacks account IDs. |
+| `WALLET`, `MODEL` | false | Consume a frozen test inflow or an explicitly supplied versioned test score. No live ETH subscription or MLflow model is installed. Missing inputs leave the primary decision intact. |
+
+Disable all five switches to check V1 parity. The private five-minute context
+uses actual side volumes and a time-bounded history keyed by run, symbol and
+venue. It never delays a minute, creates a second alert or changes feature JSON.
+Revisions replace their own minute. An already emitted alert keeps its original
+evidence. Pump decisions with a modified price threshold carry `+mad-v2` and
+the actual threshold. Contributing optional rules append their versions.
+
+New metrics include `cg_detector_decisions_total{outcome}` for the first
+decision per minute, `cg_detector_signals_total{branch,status}`,
+`cg_detector_complete_5m_total`, `cg_detector_revised_features_total`,
+`cg_detector_baseline_lookups_total` and the `cg_detector_redis_get_us`
+histogram. For a common interval, the cache hit fraction is one minus the GET
+count divided by lookups. A failed GET still consumes time. Invalid future
+timestamps are rejected before deduplication and event-time assignment using
+the processing clock plus the configured watermark tolerance.
+
+### Repeat the V2 checks
+
+Use two cache directories for the six regression dates and the three DNT
+holdout dates. Populate each separately with M12 (`--engine python --event DNT`
+for the holdout). The comparison itself performs no downloads. It compares
+A-10 and E-10 with the V2 primary, adaptive, cross, wash and combined runs.
+
+```bash
+export CG_DETECTOR_TEST_ARCHIVE="$HOME/.cache/cg-historical"
+export CG_DETECTOR_TEST_HOLDOUT="$HOME/.cache/cg-dnt"
+python -m detector.v2_evaluation --cache-dir "$CG_DETECTOR_TEST_ARCHIVE"
+python -m detector.v2_evaluation --holdout --cache-dir "$CG_DETECTOR_TEST_HOLDOUT"
+pytest -q streaming/detector/tests
+```
+
+For integration, set the M12 test broker and Redis variables as well as
+`CG_DETECTOR_TEST_LIVE_REDIS_URL` and `CG_DETECTOR_TEST_LATENCY_REDIS_URL`
+to distinct disposable DBs. Start with empty live topics and no other writers.
+The tests below reuse the same broker sequentially. Inspect the pytest summary
+for skipped prerequisites.
+
+```bash
+export CG_DETECTOR_TEST_R5_EXPORTS="$(mktemp -d)"
+pytest -q -rs -s -m integration streaming/detector/tests/test_v2_replays.py
+pytest -q -rs -s -m integration streaming/detector/tests/test_mode_isolation.py
+pytest -q -rs -s -m integration streaming/detector/tests/test_v2_event_time.py
+pytest -q -rs -s -m integration streaming/detector/tests/test_v2_recovery.py
+pytest -q -rs -s -m integration streaming/detector/tests/test_v2_latency.py
+pytest -q -rs -s -m integration streaming/detector/tests/test_signals.py streaming/detector/tests/test_onchain.py
+```
+
+The first two commands export captures locally. Do not commit them. To check
+the same captures through R5, set `CG_DETECTOR_TEST_R5_SRC` to the unchanged
+`serving/src` checkout from `da9901d` and `CG_DETECTOR_TEST_MONGO_URL` to a
+disposable loopback MongoDB. Run `pytest -q -s -rs -m integration
+streaming/detector/tests/test_v2_serving.py` separately. This creates and
+drops a uniquely named test database. The captured-record test calls the
+sink writer and FastAPI, while the live Kafka consumer and browser checks
+are documented separately in the local results.
+
 ## M02 · Kafka input
 
 The source reads the Kafka topic for the selected mode and exposes a PyFlink
