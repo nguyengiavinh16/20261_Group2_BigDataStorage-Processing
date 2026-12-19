@@ -6,6 +6,7 @@ import os
 
 from cryptoguard_common.config import load_config
 from detector.baseline import BaselineSettings, ScoredFeature
+from detector.multibranch import v2_settings
 from detector.outputs import attach_kafka_outputs, kafka_outputs
 from detector.source import MODES, baseline_redis_url, kafka_source_options, kafka_trade_source
 
@@ -88,6 +89,7 @@ def main(argv: list[str] | None = None) -> None:
             if type(checkpoint_interval) is not int or checkpoint_interval <= 0:
                 raise ValueError("flink.checkpoint_interval_seconds must be a positive integer")
         detector = config["detector"]
+        v2 = v2_settings(detector)
         replay_run_id = args.replay_run_id
         if replay_run_id is not None:
             if args.mode != "replay":
@@ -166,7 +168,7 @@ def main(argv: list[str] | None = None) -> None:
     errors = dlq.union(late_dlq)
     # Keep metric increments in record processing, outside the Python window timer.
     features = (
-        windows.flat_map(BuildWindowFeatures()).name("Build window features").disable_chaining()
+        windows.flat_map(BuildWindowFeatures(v2)).name("Build window features").disable_chaining()
     )
     scored = enrich_features(features, redis_url, baseline)
     alerts = case_alerts(
@@ -176,6 +178,7 @@ def main(argv: list[str] | None = None) -> None:
         case_merge_minutes=case_merge_minutes,
         window_seconds=WINDOW_SECONDS,
         allowed_lateness_seconds=allowed_lateness_seconds,
+        v2=v2,
     )
     if args.preview:
         trades.map(_accepted_preview, output_type=Types.STRING()).union(
