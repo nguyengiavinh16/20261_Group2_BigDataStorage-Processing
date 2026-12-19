@@ -5,7 +5,7 @@ import os
 from collections import Counter
 from contextlib import closing
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -35,7 +35,11 @@ def _business_key(alert):
 
 
 @pytest.mark.integration
-def test_v2_recovery_after_visible_dump_before_next_checkpoint(tmp_path):
+@pytest.mark.parametrize("guarded", [False, True])
+def test_v2_recovery_after_visible_dump_before_next_checkpoint(tmp_path, guarded, monkeypatch):
+    url = os.getenv("CG_DETECTOR_TEST_REDIS_URL")
+    if guarded and not url:
+        pytest.skip("Needs disposable Redis 7 for alert identity")
     pytest.importorskip("pyflink")
     from pyflink.common import Configuration, RestartStrategies
     from pyflink.datastream import StreamExecutionEnvironment
@@ -48,7 +52,7 @@ def test_v2_recovery_after_visible_dump_before_next_checkpoint(tmp_path):
     cfg = load_config("local", env={})["detector"] | {"pipeline": "v2"}
     rows = {row["window_start_ts_us"]: row for row in _fixture("features")}
     duration = 60 * US_PER_SECOND
-    runs = ("before-restart", "second-run")
+    runs = (f"before-{uuid4().hex}", f"second-{uuid4().hex}")
     expected, pumps, dumps = [], [], []
     for ref in _fixture("alerts"):
         start = ref["window_start_ts_us"]
@@ -117,6 +121,7 @@ def test_v2_recovery_after_visible_dump_before_next_checkpoint(tmp_path):
         window_seconds=60,
         allowed_lateness_seconds=cfg["allowed_lateness_seconds"],
         v2=v2_settings(cfg),
+        identity_store=(url, 0.5) if guarded else None,
     )
     with closing(alerts.map(deliver).execute_and_collect()) as reader:
         list(reader)
@@ -130,11 +135,26 @@ def test_v2_recovery_after_visible_dump_before_next_checkpoint(tmp_path):
     missing, extra = Counter(expected) - actual, actual - Counter(expected)
     identifiers = {alert["alert_id"] for alert in deliveries}
     print(
-        f"V2 checkpoint {failed.read_text()}, {len(deliveries)} writes, "
+        f"V2 guarded={guarded} checkpoint {failed.read_text()}, {len(deliveries)} writes, "
         f"{len(identifiers)} UUIDs, {len(actual)} business keys, "
         f"missing={missing.total()}, duplicates={extra.total()}"
     )
-    assert not missing and len(actual) == 4 and len(identifiers) == len(deliveries)
+    assert not missing and len(actual) == 4 and len(deliveries) == 5
+    assert len(identifiers) == (4 if guarded else 5)
     assert len({alert["case_id"] for alert in deliveries}) == 1
     duplicate = next(key for key in expected if key[1] == runs[0] and key[3] == "DUMP_PHASE")
     assert extra == {duplicate: 1}
+    if guarded:
+        first, retried = [row for row in deliveries if _business_key(row) == duplicate]
+        assert first == retried
+    if src := os.getenv("CG_DETECTOR_TEST_R5_SRC"):
+        monkeypatch.syspath_prepend(src)
+        from cg_serving.sink_logic import apply_case_update
+
+        cases = {}
+        for alert in deliveries:
+            run = alert["replay_run_id"]
+            cases[run] = apply_case_update(cases.get(run), alert)
+        counts = [cases[run]["alert_count"] for run in runs]
+        print("R5 case alert counts", counts)
+        assert counts == ([2, 2] if guarded else [3, 2])
