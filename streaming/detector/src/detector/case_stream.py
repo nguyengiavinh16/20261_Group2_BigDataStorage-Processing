@@ -6,9 +6,13 @@ from collections.abc import Callable
 from pyflink.common import Time, Types
 from pyflink.datastream.functions import KeyedProcessFunction
 from pyflink.datastream.state import StateTtlConfig, ValueStateDescriptor
+from redis import Redis
+from redis.backoff import NoBackoff
+from redis.retry import Retry
 
 from cryptoguard_common.log import get_logger, log_kv
 from cryptoguard_common.timeutil import US_PER_SECOND, floor_to_window, now_us
+from detector.alert_identity import retain_alert
 from detector.baseline import ScoredFeature
 from detector.cases import CaseProgress, build_alert
 from detector.features import feature_key
@@ -33,8 +37,11 @@ class DetectCases(KeyedProcessFunction):
         allowed_lateness_seconds: int,
         clock: Callable[[], int] = now_us,
         v2: V2Settings | None = None,
+        identity_store: tuple[str, float] | None = None,
     ):
         self.v2 = v2
+        self.identity_store = identity_store
+        self.identity_client = None
         self.pump_rule = pump_rule
         self.dump_rule = dump_rule
         self.gap_us = case_merge_minutes * 60 * US_PER_SECOND
@@ -66,6 +73,16 @@ class DetectCases(KeyedProcessFunction):
             self.changed = self.metrics.counter("cg_detector_revised_features_total")
             self.complete_context = self.metrics.counter("cg_detector_complete_5m_total")
             self.branches = {}
+            if self.identity_store and self.v2.alert_id_ttl_seconds:
+                url, timeout = self.identity_store
+                self.identity_client = Redis.from_url(
+                    url,
+                    socket_connect_timeout=timeout,
+                    socket_timeout=timeout,
+                    retry=Retry(NoBackoff(), 0),
+                )
+                self.reused = self.metrics.counter("cg_detector_alert_id_reused_total")
+                self.identity_errors = self.metrics.counter("cg_detector_alert_id_errors_total")
         self.alert_counters = {}
         self.latency = None
         self.logger = get_logger(__name__)
@@ -130,8 +147,20 @@ class DetectCases(KeyedProcessFunction):
                 model_version=result.model_version,
                 detected_at_ts_us=detected_at,
             )
+            if self.identity_client is not None:
+                alert, status = retain_alert(
+                    alert, self.identity_client.set, self.v2.alert_id_ttl_seconds
+                )
+                if status == "reused":
+                    self.reused.inc()
+                elif status == "error":
+                    self.identity_errors.inc()
             self._observe_alert(alert)
             yield alert
+
+    def close(self):
+        if self.identity_client is not None:
+            self.identity_client.close()
 
     def _observe_alert(self, alert: dict) -> None:
         alert_type, severity = labels = alert["alert_type"], alert["severity"]
@@ -182,6 +211,7 @@ def case_alerts(
     allowed_lateness_seconds: int,
     clock: Callable[[], int] = now_us,
     v2: V2Settings | None = None,
+    identity_store: tuple[str, float] | None = None,
 ):
     key_type = Types.TUPLE([Types.STRING(), Types.STRING(), Types.STRING()])
     return (
@@ -195,6 +225,7 @@ def case_alerts(
                 allowed_lateness_seconds,
                 clock,
                 v2,
+                identity_store,
             )
         )
         .name("Detect alert cases")

@@ -179,6 +179,9 @@ def main(argv: list[str] | None = None) -> None:
         window_seconds=WINDOW_SECONDS,
         allowed_lateness_seconds=allowed_lateness_seconds,
         v2=v2,
+        identity_store=(redis_url, baseline.socket_timeout_seconds)
+        if v2 and not args.preview
+        else None,
     )
     if args.preview:
         trades.map(_accepted_preview, output_type=Types.STRING()).union(
