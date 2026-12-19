@@ -49,6 +49,8 @@ def v2_settings(detector: dict) -> V2Settings | None:
         raise ValueError("detector.pipeline must be v1 or v2")
     defaults = yaml.safe_load(Path(__file__).with_name("v2.yaml").read_text(encoding="utf-8"))
     overrides = detector.get("v2", {})
+    if not isinstance(overrides, dict) or not isinstance(overrides.get("rules", {}), dict):
+        raise ValueError("detector.v2 and detector.v2.rules must be mappings")
     rules = OptionalRules(**(defaults.pop("rules") | overrides.get("rules", {})))
     settings = V2Settings(**(defaults | overrides | {"rules": rules}))
     for switch in ("adaptive", "cross", "wash", "wallet", "model"):

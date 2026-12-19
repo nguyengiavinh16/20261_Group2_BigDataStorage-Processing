@@ -219,11 +219,13 @@ def test_eligible_inflow_only_boosts_a_matching_pump_once():
 
 
 @pytest.mark.integration
-def test_flink_bounded_transfers_through_market_cases():
+@pytest.mark.parametrize("pipeline", ["v1", "v2"])
+def test_flink_bounded_transfers_through_market_cases(pipeline):
     pytest.importorskip("pyflink")
     from pyflink.datastream import StreamExecutionEnvironment
 
     from detector.case_stream import case_alerts
+    from detector.multibranch import v2_settings
     from detector.onchain_stream import simulate_inflow_stream
 
     other = "0x" + "a" * 40
@@ -262,6 +264,7 @@ def test_flink_bounded_transfers_through_market_cases():
         window_seconds=SCORED.feature["window_seconds"],
         allowed_lateness_seconds=CFG["allowed_lateness_seconds"],
         clock=lambda: NOW,
+        v2=v2_settings(CFG | {"pipeline": pipeline, "v2": {"wallet": True}}),
     )
     with closing(alerts.execute_and_collect()) as reader:
         output = list(reader)

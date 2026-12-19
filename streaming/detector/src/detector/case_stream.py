@@ -64,6 +64,7 @@ class DetectCases(KeyedProcessFunction):
             history.enable_time_to_live(ttl)
             self.history = runtime_context.get_state(history)
             self.changed = self.metrics.counter("cg_detector_revised_features_total")
+            self.complete_context = self.metrics.counter("cg_detector_complete_5m_total")
             self.branches = {}
         self.alert_counters = {}
         self.latency = None
@@ -102,6 +103,8 @@ class DetectCases(KeyedProcessFunction):
             self.history.update(result.history)
         if previous is None or current.window_start_ts_us > previous.window_start_ts_us:
             self.outcomes.observe(scored.feature, hit is not None)
+            if result.context and result.context["is_complete"]:
+                self.complete_context.inc()
             for signal in result.signals:
                 status = "hit" if signal.score else "quiet" if signal.eligible else "unavailable"
                 key = signal.branch, status
