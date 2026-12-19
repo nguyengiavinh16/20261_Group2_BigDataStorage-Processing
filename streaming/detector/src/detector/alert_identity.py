@@ -3,9 +3,14 @@
 import json
 from uuid import UUID
 
-from redis.exceptions import RedisError
-
 from cryptoguard_common.contracts import validate
+
+try:
+    from redis.exceptions import RedisError
+except ImportError:  # The offline development environment has no Redis client.
+    _STORE_ERRORS = (OSError,)
+else:
+    _STORE_ERRORS = (OSError, RedisError)
 
 
 def identity_key(alert: dict) -> str:
@@ -39,9 +44,12 @@ def retain_alert(alert: dict, set_value, ttl_seconds: int) -> tuple[dict, str]:
             return alert, "new"
         original = json.loads(previous)
         validate(original, "alert.v1")
+        json.dumps(original, allow_nan=False, ensure_ascii=False).encode("utf-8")
         if UUID(original["alert_id"]).version != 4 or identity_key(original) != key:
             return alert, "error"
         return original, "reused"
-    except (RedisError, ValueError, TypeError, KeyError, AttributeError):
+    except _STORE_ERRORS:
         # Do not lose the alert if Redis is down or its entry is unreadable.
+        return alert, "error"
+    except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
         return alert, "error"
