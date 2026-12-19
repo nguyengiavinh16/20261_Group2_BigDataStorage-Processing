@@ -4,7 +4,6 @@ import json
 from uuid import uuid4
 
 import pytest
-from redis.exceptions import TimeoutError
 
 from cryptoguard_common.contracts import validate
 from detector.alert_identity import identity_key, retain_alert
@@ -53,7 +52,7 @@ def test_isolated_keys_for_replays_and_distinct_decisions():
     )
 
 
-@pytest.mark.parametrize("problem", ["timeout", "json", "schema", "run", "uuid"])
+@pytest.mark.parametrize("problem", ["timeout", "json", "schema", "run", "uuid", "nan"])
 def test_fail_open_preserves_alert_and_reports_degradation(problem):
     alert = sample("alert") | {"alert_id": str(uuid4())}
 
@@ -63,6 +62,7 @@ def test_fail_open_preserves_alert_and_reports_degradation(problem):
         return {
             "json": b"invalid",
             "schema": b"{}",
+            "nan": json.dumps(alert | {"risk_score": float("nan")}),
             "run": json.dumps(alert | {"replay_run_id": "other-run"}),
             "uuid": json.dumps(alert | {"alert_id": "00000000-0000-0000-0000-000000000000"}),
         }[problem]
