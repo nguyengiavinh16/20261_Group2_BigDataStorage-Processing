@@ -1,4 +1,4 @@
-"""Compare frozen R3 variants. DNT is a separate holdout and never tunes a parameter."""
+"""Compare fixed variants on separate, budget-checked regression and holdout cohorts."""
 
 import argparse
 import json
@@ -9,7 +9,7 @@ from pathlib import Path
 from cg_ml.evaluation.metrics import PumpEvent
 from cryptoguard_common.config import load_config
 from detector.demo import equivalence_key
-from detector.historical_data import check_budget, event_catalog, load_historical_data
+from detector.historical_data import CATALOG, check_budget, event_catalog, load_historical_data
 from detector.metrics import decision_outcome
 from detector.multibranch import v2_settings
 from detector.offline_replay import replay_alerts, replay_features
@@ -30,7 +30,13 @@ def _variants(detector: dict) -> dict[str, dict]:
             branch: branch in switches
             for branch in ("adaptive", "cross", "wash", "wallet", "model")
         }
-        candidates[name] = detector | {"pipeline": "v2", "v2": detector.get("v2", {}) | flags}
+        candidates[name] = detector | {
+            "pipeline": "v2",
+            "v2": detector.get("v2", {}) | flags | {"preset": "standard"},
+        }
+    candidates["v2-e10"] = candidates["combined"] | {
+        "v2": candidates["combined"]["v2"] | {"preset": "e10"}
+    }
     return candidates
 
 
@@ -55,14 +61,28 @@ def _business_rows(rows):
     return equivalence_key([{"record": s.feature} for s in rows])
 
 
-def compare(cache: Path, cfg: dict, *, holdout: bool) -> dict:
+def select_events(holdout: bool, cohort: str | None):
+    if cohort is not None:
+        if holdout or cohort not in ("new1", "new2", "new3"):
+            raise ValueError("choose exactly one cohort")
+        catalog = event_catalog(CATALOG.with_name("independent.csv"))
+        events = [e for e in catalog.values() if e.role == cohort]
+        if len(events) != 2:
+            raise ValueError("expected two independent events")
+        return events
     catalog = event_catalog()
-    events = [catalog["DNT"]] if holdout else [catalog["GVT"], catalog["GTO"]]
+    return [catalog["DNT"]] if holdout else [catalog["GVT"], catalog["GTO"]]
+
+
+def compare(
+    cache: Path, cfg: dict, *, holdout: bool, cohort: str | None = None, download: bool = False
+) -> dict:
+    events = select_events(holdout, cohort)
     check_budget(events, cfg["data_budget"])
     trials = _variants(cfg["detector"])
     labels, controls, inputs, features = [], {}, {}, []
     for event in events:
-        data = load_historical_data(cache, cfg["data_budget"], event, cache_only=True)
+        data = load_historical_data(cache, cfg["data_budget"], event, cache_only=not download)
         labels.append(PumpEvent(event.base, event.symbol, "binance", data["label_ts_us"]))
         controls[event.symbol] = str(event.control_day)
         run = f"v2-{event.base}"
@@ -123,9 +143,10 @@ def compare(cache: Path, cfg: dict, *, holdout: bool) -> dict:
             **score_trial(alerts, labels, controls),
         }
     return {
-        "scope": "DNT holdout" if holdout else "GVT/GTO regression",
+        "scope": cohort or ("DNT holdout" if holdout else "GVT/GTO regression"),
         "inputs": inputs,
         "settings": asdict(v2_settings(trials["combined"])),
+        "e10_settings": asdict(v2_settings(trials["v2-e10"])),
         "rules": {
             name: {rule: trials[name][rule] for rule in ("pump_rule", "dump_rule")}
             for name in ("A-10", "E-10")
@@ -137,9 +158,22 @@ def compare(cache: Path, cfg: dict, *, holdout: bool) -> dict:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache-dir", type=Path, required=True)
-    parser.add_argument("--holdout", action="store_true")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--holdout", action="store_true")
+    group.add_argument("--cohort", choices=("new1", "new2", "new3"))
+    parser.add_argument(
+        "--download",
+        action="store_true",
+        help="Fetch only missing checked files for the selected cohort",
+    )
     args = parser.parse_args()
-    result = compare(args.cache_dir, load_config("local"), holdout=args.holdout)
+    result = compare(
+        args.cache_dir,
+        load_config("local"),
+        holdout=args.holdout,
+        cohort=args.cohort,
+        download=args.download,
+    )
     print(json.dumps(result, indent=2, allow_nan=False))
 
 
