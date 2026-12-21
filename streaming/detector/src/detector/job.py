@@ -3,6 +3,9 @@
 import argparse
 import json
 import os
+from contextlib import contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from cryptoguard_common.config import load_config
 from detector.baseline import BaselineSettings, ScoredFeature
@@ -18,6 +21,46 @@ from detector.source import (
 
 DEFAULT_DEDUP_TTL_SECONDS = 600
 DEFAULT_WATERMARK_IDLE_TIMEOUT_SECONDS = 10
+
+
+def configure_replay_time(env, mode: str) -> None:
+    """Reserve periodic watermarks for the unbounded live stream."""
+    if mode == "replay":
+        # The bounded Kafka scan ends at a fixed set of offsets. After validation
+        # and repartitioning a periodic watermark could close slower partitions'
+        # windows early. Only the terminal watermark is safe across all inputs.
+        env.get_config().set_auto_watermark_interval(0)
+
+
+@contextmanager
+def replay_checkpoint_storage(env, *, local_replay: bool):
+    """Avoid the 5 MiB in-memory state limit on standalone local replay."""
+    if not local_replay:
+        yield
+        return
+
+    from pyflink.datastream.checkpoint_storage import FileSystemCheckpointStorage
+    from pyflink.util.java_utils import get_j_env_configuration, is_local_deployment
+
+    # CG_PROFILE=local can also run on kind. A client-local directory is only
+    # shared with workers in an embedded MiniCluster. Respect Flink overrides.
+    conf = get_j_env_configuration(env._j_stream_execution_environment)
+    if not is_local_deployment(conf) or any(
+        conf.containsKey(key)
+        for key in (
+            "state.checkpoints.dir",
+            "execution.checkpointing.dir",
+            "state.checkpoint-storage",
+        )
+    ):
+        yield
+        return
+
+    with TemporaryDirectory(prefix="cg-detector-checkpoints-") as directory:
+        env.get_checkpoint_config().set_checkpoint_storage(
+            FileSystemCheckpointStorage(Path(directory).as_uri())
+        )
+        yield Path(directory)
 
 
 def _accepted_preview(record) -> str:
@@ -155,6 +198,8 @@ def main(argv: list[str] | None = None) -> None:
         flink_config.set_boolean(f"{reporter}.filterLabelValueCharacters", False)
     env = StreamExecutionEnvironment.get_execution_environment(flink_config)
     env.set_parallelism(config["flink"]["parallelism"])
+    bounded = args.mode == "replay"
+    configure_replay_time(env, args.mode)
     if not args.preview:
         env.enable_checkpointing(checkpoint_interval * 1000)
     jars = [uri.strip() for uri in os.getenv("CG_FLINK_JARS", "").split(";") if uri.strip()]
@@ -198,6 +243,7 @@ def main(argv: list[str] | None = None) -> None:
         window_seconds=WINDOW_SECONDS,
         allowed_lateness_seconds=allowed_lateness_seconds,
         v2=v2,
+        bounded=bounded,
         identity_store=(redis_url, baseline.socket_timeout_seconds)
         if v2 and not args.preview
         else None,
@@ -218,7 +264,10 @@ def main(argv: list[str] | None = None) -> None:
             outputs,
             config["kafka"],
         )
-    env.execute(f"cg-detector-{args.mode}")
+    with replay_checkpoint_storage(
+        env, local_replay=bounded and not args.preview and config["profile"] == "local"
+    ):
+        env.execute(f"cg-detector-{args.mode}")
 
 
 if __name__ == "__main__":

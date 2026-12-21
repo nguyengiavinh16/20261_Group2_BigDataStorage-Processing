@@ -206,7 +206,8 @@ Live accepts an absent or null run ID. Accepted trades retain the original
 Kafka record for downstream processing.
 
 Flink keyed state deduplicates live trades by event ID and replay trades by
-run ID plus event ID. The TTL defaults to 600 seconds of processing time
+run ID plus event ID. Replay retains IDs until the bounded scan finishes.
+Live TTL defaults to 600 seconds of processing time
 from the first accepted record, matching the normalizer's documented window.
 Override it with `CG_DETECTOR__DEDUP_TTL_SECONDS`.
 
@@ -229,11 +230,14 @@ After M03, Flink assigns event time from `event_ts_us`. Flink receives whole
 milliseconds and the trades retain their original microseconds. Windows
 are 60-second UTC intervals `[start, end)` keyed by replay run and symbol.
 Each snapshot contains the input trades for M05 to compute venue and ALL
-features. A bounded replay flushes its final window at end of input.
-The watermark tracks the whole Flink input. Use a replay input scoped to one
-run when evaluating runs with different event-time ranges.
+features. Bounded Kafka replay reads through the end offsets captured at
+startup. Periodic watermarks are disabled for replay. The terminal watermark
+closes all windows after every partition finishes, so a fast partition cannot
+make earlier trades from another partition late. Expect output at the end
+and state proportional to the selected trades. Keep the local replay small
+and scope it with `--replay-run-id` when the topic contains other runs.
 
-The detector profile controls `watermark_seconds` and
+For live input the detector profile controls `watermark_seconds` and
 `allowed_lateness_seconds`. An idle watermark subtask stops blocking
 active subtasks after 10 seconds by default. Override this with
 `CG_DETECTOR__WATERMARK_IDLE_TIMEOUT_SECONDS`.
@@ -482,7 +486,7 @@ A dump joins an open case when its window starts at most
 Each alert extends that interval. A pump beyond the interval starts a new case.
 
 The case timer uses event time and keeps state through the end and
-allowed lateness of the last eligible window. State also has a fallback
+allowed lateness of the last eligible window. Live state also has a fallback
 processing-time TTL of at least 24 hours since its last update.
 The managed state and event-time timers can be snapshotted with the
 Flink job. Deployment and durable checkpoint storage are part of M11.
@@ -557,6 +561,13 @@ completed checkpoints. Replay leaves its group offsets untouched. A
 restart can publish a record again when the broker accepted it after
 the last completed checkpoint. Durable checkpoint storage and deployment
 recovery are part of M11.
+
+For a standalone local replay without configured checkpoint storage, the
+embedded Flink cluster writes checkpoints to a temporary directory to avoid
+the in-memory 5 MiB per-state limit. The directory supports task restarts
+within the job and is removed when the job exits. Cluster deployments retain
+their own checkpoint configuration. Start a fresh replay after upgrading
+from the TTL-based replay state. Live state names are unchanged.
 
 The local recovery check restored a checkpoint taken after the pump and
 then replayed the dump that Kafka had already received. The consumer saw
