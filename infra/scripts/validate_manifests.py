@@ -31,11 +31,11 @@ CACHE = ROOT / ".cache" / "crds"
 R1_PATHS = ("infra/",)
 SCAN = [
     "infra/k8s/**/*.yaml",
-    "ingest/k8s/*.yaml",
-    "streaming/k8s/*.yaml",
-    "batch/k8s/*.yaml",
-    "serving/k8s/*.yaml",
-    "ml/k8s/*.yaml",
+    "ingest/k8s/**/*.yaml",
+    "streaming/k8s/**/*.yaml",
+    "batch/k8s/**/*.yaml",
+    "serving/k8s/**/*.yaml",
+    "ml/k8s/**/*.yaml",
 ]
 CLUSTER_SCOPED = {
     "Namespace",

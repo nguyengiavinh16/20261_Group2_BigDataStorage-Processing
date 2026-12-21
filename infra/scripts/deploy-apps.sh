@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploy the application layer (R2–R5) on top of the platform that `make up-all` installed.
 # Usage: deploy-apps.sh <images|realtime|batch|all|status|down>
-#   images    build + kind-load every app image (ingest streaming detector serving batch airflow)
+#   images    build + kind-load every app image (ingest streaming detector serving batch mltrain airflow)
 #   realtime  serving (API + sinks) -> Flink normalizer + detector (+ suspended replay) -> collectors + archiver
 #   batch     Iceberg DDL (SparkApplication, waits COMPLETED) -> Spark streaming lakehouse (stream-trades)
 #   all       realtime + batch
@@ -13,7 +13,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 CMD="${1:-}"
-IMAGES=(ingest streaming detector serving batch airflow)
+IMAGES=(ingest streaming detector serving batch mltrain airflow)   # mltrain is built FROM batch
 
 log() { printf '\033[1;34m[deploy]\033[0m %s\n' "$*" >&2; }
 die() { printf '\033[1;31m[deploy]\033[0m %s\n' "$*" >&2; exit 1; }

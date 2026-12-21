@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build a component image (context = repo root), then load it into the kind cluster (INF-09).
 # Usage: build-image.sh <component>
-#   components: ingest | streaming | detector | normalizer | batch | airflow | serving | mlflow
+#   components: ingest | streaming | detector | normalizer | batch | airflow | serving | mlflow | mltrain
 # Env:
 #   TAG       image tag (default: dev, the tag every manifest uses)
 #   CLUSTER   kind cluster name (default cryptoguard)
@@ -26,6 +26,11 @@ case "$COMPONENT" in
   mlflow)
     DOCKERFILE=infra/images/mlflow/Dockerfile
     BUILD_ARGS=(--build-arg "MLFLOW_VERSION=$MLFLOW_VERSION" --build-arg "PYTHON_BASE_IMAGE=$PYTHON_BASE_IMAGE")
+    ;;
+  mltrain)                                                       # cg-batch + ml/src + MLflow client (MLlib job)
+    DOCKERFILE=ml/spark.Dockerfile
+    docker image inspect "cg-batch:$TAG" >/dev/null 2>&1 || { echo "build cg-batch:$TAG first: make image-batch"; exit 1; }
+    BUILD_ARGS=(--build-arg "BASE_IMAGE=cg-batch:$TAG" --build-arg "MLFLOW_VERSION=$MLFLOW_VERSION")
     ;;
   *) echo "unknown component: $COMPONENT"; exit 2 ;;
 esac

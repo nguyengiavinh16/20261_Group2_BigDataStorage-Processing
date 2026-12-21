@@ -8,7 +8,7 @@ CLUSTER ?= cryptoguard
 .PHONY: help dev-install lint fmt test contracts gen-topics check-generated validate \
         doctor secrets up up-stream up-batch up-serving up-mlflow up-monitoring up-trino up-all \
         smoke dashboards chaos-% status down backup restore image-% seed-samples protect-main \
-        e2e-offline app-images deploy-apps apps-status apps-down
+        e2e-offline app-images deploy-apps apps-status apps-down test-mllib
 
 help:
 	@grep -E '^[a-zA-Z_%-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-18s %s\n",$$1,$$2}'
@@ -40,6 +40,12 @@ check-generated: gen-topics ## Fail if generated files are stale (used by CI)
 
 validate: ## Static checks of all K8s manifests (labels, images, resources, CRD schemas of pinned operators)
 	$(ACT) && python infra/scripts/validate_manifests.py
+
+test-mllib: ## Spark MLlib job tests inside the Spark image (CI has no Java): docker only, no cluster
+	source infra/versions.env && docker run --rm -v "$(CURDIR)":/repo -w /repo -e HOME=/tmp "$$SPARK_IMAGE" bash -c \
+	  'pip3 install -q --user pytest pyyaml jsonschema pandas pyarrow && PY4J=$$(ls /opt/spark/python/lib/py4j-*.zip) && \
+	   PYTHONPATH=/opt/spark/python:$$PY4J:libs/common/src:ingest/src:batch/src:ml/src \
+	   python3 -m pytest -q -p no:cacheprovider ml/tests/test_train_mllib_spark.py ml/tests/test_mllib_spec.py ingest/tests/test_inject.py'
 
 e2e-offline: ## Whole flow without a cluster: captured frames -> collectors -> normalizer -> bronze -> detector -> sink -> API
 	$(ACT) && python infra/scripts/e2e_offline.py

@@ -1,0 +1,40 @@
+# MLlib retraining, one manual run (the Airflow DAG ml_retrain_daily submits the same spec every day).
+# Needs: make image-batch image-mltrain, make up-batch up-mlflow, secret cg-batch-env, Gold tables filled.
+#   kubectl -n cg-batch delete sparkapplication cg-train-mllib --ignore-not-found
+#   kubectl apply -f ml/k8s/train-mllib.sparkapplication.yaml
+#   kubectl -n cg-batch logs -f cg-train-mllib-driver | tail -1      # JSON: metrics + MLflow version
+# --dry-run registers the challenger and never moves the `champion` alias (remove it once R5 trusts the gate).
+apiVersion: sparkoperator.k8s.io/v1beta2
+kind: SparkApplication
+metadata:
+  name: cg-train-mllib
+  namespace: cg-batch
+  labels: {app.kubernetes.io/part-of: cryptoguard, cg/task: MLS-08}
+spec:
+  type: Python
+  pythonVersion: "3"
+  mode: cluster
+  image: cg-mltrain:dev
+  imagePullPolicy: IfNotPresent
+  mainApplicationFile: local:///app/ml/src/cg_ml/jobs/train_mllib.py
+  arguments: ["--dry-run"]
+  sparkVersion: "3.5.3"
+  restartPolicy: {type: Never}
+  driver:
+    cores: 1
+    memory: 2g
+    serviceAccount: spark-operator-spark
+    env: &cg-env
+      - {name: CG_PROFILE, value: local}
+      - {name: CG_POSTGRES__HOST, value: cg-postgres.cg-storage}
+      - {name: CG_POSTGRES__PORT, value: "5432"}
+      - {name: CG_STORAGE__ENDPOINT, value: "http://cg-minio.cg-storage:9000"}
+      - {name: MLFLOW_TRACKING_URI, value: "http://cg-mlflow.cg-batch:5000"}
+    envFrom: &cg-secret
+      - secretRef: {name: cg-batch-env}
+  executor:
+    instances: 1
+    cores: 1
+    memory: 2g
+    env: *cg-env
+    envFrom: *cg-secret

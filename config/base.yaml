@@ -78,6 +78,22 @@ detector:
     version: dump-v1
     price_change_pct_max: -10.0
 
+mllib:                                    # Spark MLlib retraining loop (docs/integration/ml-retraining.md), owner R5
+  model_name: cg-pump-mllib               # MLflow registered model; aliases challenger / champion
+  window_days: 14                         # gold.symbol_features_1m days read per run (ending at as_of)
+  holdout_days: 3                         # last days of the window = evaluation, never trained on
+  exchanges: [binance]
+  label_before_minutes: 2                 # positive band around announce_ts (= cg_ml.training.dataset)
+  label_after_minutes: 10
+  ambiguous_before_minutes: 10            # wider band: dropped from training, counts as a hit in evaluation
+  ambiguous_after_minutes: 30
+  purge_minutes: 30                       # train rows this close to the holdout start are dropped
+  threshold: 0.5                          # GBT probability that raises a model alert
+  gbt: {max_iter: 50, max_depth: 4, step_size: 0.1, seed: 42}
+  kmeans: {k: 8, seed: 42, quantile: 0.999}   # anomaly score = distance to nearest centre of normal windows
+  gate: {min_test_events: 2, min_event_recall: 0.5, max_false_alerts_per_day: 5.0, max_pr_auc_drop: 0.02}
+  synthetic_dirs: []                      # e.g. s3a://cg-lake/tmp/ml/synthetic/<run>/ written by `python -m replay.inject`
+
 replay:
   speed: 50.0                             # 1.0 = real time
   topic_prefix: replay.

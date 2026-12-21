@@ -82,7 +82,8 @@ make apps-status
 
 Then in Airflow (http://localhost:30808) unpause and trigger, in this order:
 `binance_vision_daily` (set `replay_btc_usd` when replaying BTC-quoted pumps), `labels_refresh`,
-`aws_eth_transfers_daily` (wallet graph → Redis/Mongo), `data_quality_daily`.
+`aws_eth_transfers_daily` (wallet graph → Redis/Mongo), `data_quality_daily`, then `ml_retrain_daily`
+(Spark MLlib retraining, needs `make up-mlflow`; docs/integration/ml-retraining.md).
 
 ## 5. Check every hop
 
