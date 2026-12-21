@@ -44,6 +44,18 @@ def test_plan_defaults_to_watchlist_for_run_date():
     assert {i.dataset for i in items} == {"trades"}  # USDT-quoted: no price klines needed
 
 
+def test_replay_prices_cover_midnight_without_extra_trades():
+    args = dict(ds="2020-11-03", symbols=["GTO-BTC"], replay_btc_usd=True)
+    items = bronze.plan(cfg(), **args)
+    assert [(item.dataset, item.native_symbol, item.day) for item in items] == [
+        ("trades", "GTOBTC", "2020-11-03"),
+        ("klines_1m", "BTCUSDT", "2020-11-02"),
+        ("klines_1m", "BTCUSDT", "2020-11-03"),
+    ]
+    with pytest.raises(bronze.BudgetExceededError):
+        bronze.plan(cfg(max_days_history=1), **args)
+
+
 def test_plan_explicit_symbols_and_dates():
     items = bronze.plan(
         cfg(), ds="2026-11-22", symbols=["ETH-USDT"], dates=["2026-11-20", "2026-11-21"]
