@@ -21,6 +21,34 @@ const alert = (over = {}) => ({
   ...over,
 });
 
+test("group matching pump windows by run and case without hiding dumps", () => {
+  const newest = alert({ alert_id: "now" });
+  const peak = alert({ alert_id: "peak", risk_score: 0.95, severity: "critical" });
+  const other = alert({ alert_id: "other", replay_run_id: "r2" });
+  const dump = alert({ alert_id: "dump", alert_type: "DUMP_PHASE" });
+  const noCase = alert({ case_id: null });
+  const input = [newest, dump, peak, other, noCase, noCase];
+  const rows = L.groupFeedAlerts(input);
+  assert.deepEqual(rows.map(({ alert, count }) => [alert.alert_id, count]),
+    [["peak", 2], ["dump", 1], ["other", 1], ["a-1", 1], ["a-1", 1]]);
+  assert.equal(input[0], newest);
+  assert.equal(L.groupFeedAlerts([newest, alert()])[0].alert, newest);
+});
+
+test("only the first critical pump per run and case toasts, dumps remain visible", () => {
+  const notify = L.createToastFilter(3);
+  const pump = alert({ severity: "critical" });
+  assert.equal(notify(alert()), false);
+  assert.equal(notify(pump), true);
+  assert.equal(notify({ ...pump, alert_id: "a-2", replay_run_id: null }), false);
+  assert.equal(notify({ ...pump, alert_type: "DUMP_PHASE" }), true);
+  assert.equal(notify({ ...pump, case_id: "ABC-USDT:binance:2" }), true);
+  assert.equal(notify({ ...pump, replay_run_id: "r1" }), true);
+  assert.equal(notify({ ...pump, replay_run_id: "r1", alert_id: "a-3" }), false);
+  assert.equal(notify({ ...pump, replay_run_id: "r2" }), true);
+  assert.equal(notify(pump), true); // oldest key evicted
+});
+
 test("esc neutralises HTML in upstream text", () => {
   assert.equal(L.esc('<img src=x onerror="a">&'), "&lt;img src=x onerror=&quot;a&quot;&gt;&amp;");
   assert.equal(L.esc(null), "");
