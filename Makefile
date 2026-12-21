@@ -7,7 +7,8 @@ CLUSTER ?= cryptoguard
 
 .PHONY: help dev-install lint fmt test contracts gen-topics check-generated validate \
         doctor secrets up up-stream up-batch up-serving up-mlflow up-monitoring up-trino up-all \
-        smoke dashboards chaos-% status down backup restore image-% seed-samples protect-main
+        smoke dashboards chaos-% status down backup restore image-% seed-samples protect-main \
+        e2e-offline app-images deploy-apps apps-status apps-down
 
 help:
 	@grep -E '^[a-zA-Z_%-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-18s %s\n",$$1,$$2}'
@@ -39,6 +40,9 @@ check-generated: gen-topics ## Fail if generated files are stale (used by CI)
 
 validate: ## Static checks of all K8s manifests (labels, images, resources, CRD schemas of pinned operators)
 	$(ACT) && python infra/scripts/validate_manifests.py
+
+e2e-offline: ## Whole flow without a cluster: captured frames -> collectors -> normalizer -> bronze -> detector -> sink -> API
+	$(ACT) && python infra/scripts/e2e_offline.py
 
 # ---------- Local cluster (kind inside WSL2, no cloud: ADR-0007) ----------
 # LAYOUT=single (default, every laptop) | LAYOUT=ha (1 control plane + 3 workers, Kafka 3 brokers, demo machine)
@@ -98,6 +102,20 @@ backup: ## Dump Postgres + MinIO data into backups/<timestamp>/ (copy it off the
 
 restore: ## Restore into a fresh cluster: make restore BACKUP=backups/<timestamp>
 	bash infra/scripts/backup.sh restore $(BACKUP)
+
+# ---------- Applications (R2-R5) on top of up-all ----------
+APPS ?= all
+app-images: ## Build + kind-load every app image (ingest streaming detector serving batch airflow)
+	bash infra/scripts/deploy-apps.sh images
+
+deploy-apps: ## Deploy the app flows in order: make deploy-apps APPS=realtime|batch|all
+	bash infra/scripts/deploy-apps.sh $(APPS)
+
+apps-status: ## App pods, FlinkDeployments, SparkApplications
+	bash infra/scripts/deploy-apps.sh status
+
+apps-down: ## Remove the apps (keeps Kafka/MinIO/Mongo data)
+	bash infra/scripts/deploy-apps.sh down
 
 # ---------- Images ----------
 # Usage: make image-ingest | image-streaming | image-detector | image-batch | image-airflow | image-serving | image-mlflow

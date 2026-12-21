@@ -31,6 +31,8 @@ jobs:
           ruff format --check .
       - name: Tests (unit + contracts)
         run: pytest -q
+      - name: End-to-end hand-offs (captured frames -> collectors -> normalizer -> bronze -> detector -> sink -> API)
+        run: python infra/scripts/e2e_offline.py
 
   # Platform (R1): manifests, generated files, scripts
   infra:

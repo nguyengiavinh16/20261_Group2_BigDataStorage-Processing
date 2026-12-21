@@ -48,9 +48,19 @@ Any pod with label `app.kubernetes.io/part-of: cryptoguard` **and** a container 
 |---|---|---|
 | Collectors (R2) | 9108 `metrics` | ✅ already in `ingest/k8s/collector.yaml` |
 | Detector Flink jobs (R3) | 9249 `metrics` (Flink Prometheus reporter) | ✅ already in DET-07 manifests |
-| Normalizer Flink job (R2) | add `ports: [{name: metrics, containerPort: 9249}]` to the podTemplate | 🔶 |
-| API / sink (R5) | expose `/metrics` on a port named `metrics` | ⏳ when MLS-03/04 are deployed in-cluster |
+| Normalizer Flink job (R2) | 9249 `metrics` in the podTemplate | ✅ |
+| API (R5) | 8000 `metrics` (same port serves the API and `/metrics`) | ✅ |
+| Sinks (R5) | 8001 `metrics` | ✅ |
+| R4 flow exporter | `metrics` (`batch/k8s/monitoring/flow-exporter.yaml`) | ✅ |
 | Airflow, Spark | not scraped (batch); job logs + Spark UI instead | n/a |
+
+Do **not** add a Service/ServiceMonitor for a pod that already matches this rule: every series would be
+scraped twice. Dashboards owned by a role (R4 `batch/k8s/monitoring/*.json`, R5 `serving/grafana/*.json`)
+are loaded by `make dashboards` together with R1's; Grafana "export for sharing" files are accepted.
+
+Deploying the apps: `make app-images`, then `make deploy-apps APPS=realtime|batch|all`
+(`infra/scripts/deploy-apps.sh`, order: sink → Flink → collectors; DDL → Spark streaming). Before any
+cluster, `make e2e-offline` checks every hand-off between roles with the real captured samples.
 
 Metric names must start with `cg_<component>_` (CONTRIBUTING §6). Dashboards (`infra/grafana/build_dashboards.py`)
 already query: `cg_collector_*`, `cg_normalizer_dlq_total`, `cg_normalizer_duplicates_total`, `cg_detector_*`

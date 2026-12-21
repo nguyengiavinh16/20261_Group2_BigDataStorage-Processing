@@ -11,20 +11,20 @@ nodes:
     labels:
       cg/pool: general
     extraPortMappings:
-      - {containerPort: 32100, hostPort: 32100}   # Kafka bootstrap (external listener)
-      - {containerPort: 32000, hostPort: 32000}   # Kafka broker 0
-      - {containerPort: 32001, hostPort: 32001}   # Kafka broker 1
-      - {containerPort: 32002, hostPort: 32002}   # Kafka broker 2
-      - {containerPort: 30900, hostPort: 30900}   # MinIO S3 API
-      - {containerPort: 30901, hostPort: 30901}   # MinIO console
-      - {containerPort: 30432, hostPort: 30432}   # Postgres
-      - {containerPort: 30017, hostPort: 30017}   # MongoDB
-      - {containerPort: 30379, hostPort: 30379}   # Redis
-      - {containerPort: 30500, hostPort: 30500}   # MLflow
-      - {containerPort: 30300, hostPort: 30300}   # Grafana
-      - {containerPort: 30808, hostPort: 30808}   # Airflow web
-      - {containerPort: 30800, hostPort: 30800}   # CryptoGuard API
-      - {containerPort: 30880, hostPort: 30880}   # Trino (optional)
+      - {containerPort: 32100, hostPort: 32100, listenAddress: "127.0.0.1"}   # Kafka bootstrap (external listener)
+      - {containerPort: 32000, hostPort: 32000, listenAddress: "127.0.0.1"}   # Kafka broker 0
+      - {containerPort: 32001, hostPort: 32001, listenAddress: "127.0.0.1"}   # Kafka broker 1
+      - {containerPort: 32002, hostPort: 32002, listenAddress: "127.0.0.1"}   # Kafka broker 2
+      - {containerPort: 30900, hostPort: 30900, listenAddress: "127.0.0.1"}   # MinIO S3 API
+      - {containerPort: 30901, hostPort: 30901, listenAddress: "127.0.0.1"}   # MinIO console
+      - {containerPort: 30432, hostPort: 30432, listenAddress: "127.0.0.1"}   # Postgres
+      - {containerPort: 30017, hostPort: 30017, listenAddress: "127.0.0.1"}   # MongoDB
+      - {containerPort: 30379, hostPort: 30379, listenAddress: "127.0.0.1"}   # Redis
+      - {containerPort: 30500, hostPort: 30500, listenAddress: "127.0.0.1"}   # MLflow
+      - {containerPort: 30300, hostPort: 30300, listenAddress: "127.0.0.1"}   # Grafana
+      - {containerPort: 30808, hostPort: 30808, listenAddress: "127.0.0.1"}   # Airflow web
+      - {containerPort: 30800, hostPort: 30800, listenAddress: "127.0.0.1"}   # CryptoGuard API
+      - {containerPort: 30880, hostPort: 30880, listenAddress: "127.0.0.1"}   # Trino (optional)
   - role: worker
     labels: {cg/pool: general, cg/zone: a}
   - role: worker

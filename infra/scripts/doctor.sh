@@ -44,7 +44,18 @@ if grep -qi microsoft /proc/version 2>/dev/null; then
   [ "$(ps -p 1 -o comm= 2>/dev/null)" = systemd ] && pass "systemd enabled" \
     || warn "systemd off: needed for Docker Engine inside WSL (infra/local/wsl.conf.example). OK with Docker Desktop"
 else
-  warn "not running inside WSL: fine on native Linux/macOS, but the team standard is WSL2 Ubuntu"
+  pass "native Linux host ($(uname -r)): the VPS setup (docs/vps-setup.md)"
+  host_gib=$(awk '/MemTotal/ {print int($2/1024/1024)}' /proc/meminfo 2>/dev/null || echo 0)
+  if [ "$host_gib" -ge 40 ]; then pass "host memory ${host_gib} GiB (make up-all + deploy-apps APPS=all)"
+  elif [ "$host_gib" -ge 20 ]; then warn "host memory ${host_gib} GiB: run realtime and batch one after the other"
+  else fail "host memory ${host_gib} GiB < 20 GiB: too small for the full flow"; fi
+  # Docker publishes ports through its own iptables chain, so ufw does not protect them: the kind
+  # configs bind every NodePort to 127.0.0.1. Anything on 0.0.0.0 here is reachable from the internet.
+  if command -v ss >/dev/null; then
+    exposed=$(ss -ltnH 2>/dev/null | awk '{print $4}' | grep -E '^(0\.0\.0\.0|\[::\]|\*):(3[0-2][0-9]{3})$' || true)
+    [ -z "$exposed" ] && pass "no NodePort published on a public address" \
+      || fail "NodePorts open to the internet: $(echo "$exposed" | tr '\n' ' ') (kind config must use listenAddress 127.0.0.1)"
+  fi
 fi
 
 echo "== Docker"

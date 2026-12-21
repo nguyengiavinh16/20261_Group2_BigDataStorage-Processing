@@ -14,6 +14,8 @@ Write one whenever you: change a contract incompatibly, pick/replace a technolog
 | [0007](ADR-0007-local-only-wsl2.md) | Run everything on the team's machines (WSL2 + kind), no cloud | Accepted |
 | [0008](ADR-0008-streaming-lakehouse.md) | Spark Structured Streaming writes live trades into the lakehouse | Proposed |
 | [0009](ADR-0009-bronze-archiver.md) | Custom Python Bronze Archiver (`BronzeArchiver`) for Kafka → MinIO | Accepted |
+| 0010, 0011 | Reserved for open PRs (R3 BTC replay, R2 multi-paradigm expansion) | - |
+| [0012](ADR-0012-single-vps-hosting.md) | Host the kind cluster on one rented Linux VPS for full-flow runs | Proposed |
 
 Template:
 

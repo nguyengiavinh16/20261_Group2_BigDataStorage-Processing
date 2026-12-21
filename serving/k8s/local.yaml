@@ -1,7 +1,7 @@
 # Build: make image-serving. Apply after R1's Mongo/Kafka namespaces and services exist.
 apiVersion: v1
 kind: ConfigMap
-metadata: {name: cg-serving-config, namespace: cg-serving}
+metadata: {name: cg-serving-config, namespace: cg-serving, labels: {app.kubernetes.io/part-of: cryptoguard}}
 data:
   CG_PROFILE: local
   CG_MONGO__URI: mongodb://cg-mongo.cg-serving.svc.cluster.local:27017
@@ -31,21 +31,24 @@ spec:
           image: cg-serving:dev
           imagePullPolicy: IfNotPresent
           envFrom: [{configMapRef: {name: cg-serving-config}}]
-          ports: [{name: http, containerPort: 8000}]
-          readinessProbe: {httpGet: {path: /health, port: http}, initialDelaySeconds: 3, periodSeconds: 5}
-          livenessProbe: {httpGet: {path: /health, port: http}, initialDelaySeconds: 10, periodSeconds: 10}
+          # Named `metrics`: R1's PodMonitor cg-components scrapes every part-of=cryptoguard pod on a port
+          # with this name (docs/integration/r1-interfaces.md). The same port serves the API and /metrics.
+          ports: [{name: metrics, containerPort: 8000}]
+          readinessProbe: {httpGet: {path: /health, port: 8000}, initialDelaySeconds: 3, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /health, port: 8000}, initialDelaySeconds: 10, periodSeconds: 10}
           resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: "1", memory: 512Mi}}
 ---
 apiVersion: v1
 kind: Service
-metadata: {name: cg-api, namespace: cg-serving, labels: {app: cg-api}}
+metadata: {name: cg-api, namespace: cg-serving, labels: {app: cg-api, app.kubernetes.io/part-of: cryptoguard}}
 spec:
+  type: NodePort                       # kind maps host 30800 (infra/local/kind-config*.yaml): http://localhost:30800/ui
   selector: {app: cg-api}
-  ports: [{name: http, port: 8000, targetPort: http}]
+  ports: [{name: http, port: 8000, targetPort: 8000, nodePort: 30800}]
 ---
 apiVersion: apps/v1
 kind: Deployment
-metadata: {name: cg-sink-live, namespace: cg-serving}
+metadata: {name: cg-sink-live, namespace: cg-serving, labels: {app.kubernetes.io/part-of: cryptoguard}}
 spec:
   replicas: 1
   selector: {matchLabels: {app: cg-sink-live}}
@@ -65,7 +68,7 @@ spec:
 ---
 apiVersion: apps/v1
 kind: Deployment
-metadata: {name: cg-sink-replay, namespace: cg-serving}
+metadata: {name: cg-sink-replay, namespace: cg-serving, labels: {app.kubernetes.io/part-of: cryptoguard}}
 spec:
   replicas: 1
   selector: {matchLabels: {app: cg-sink-replay}}
