@@ -29,6 +29,7 @@ from cg_batch.sources.binance_files import (
 from cg_batch.sources.pump_dataset import announce_day, replay_days
 from cryptoguard_common.paths import contracts_dir
 from cryptoguard_common.reference import USD_QUOTES, symbol_map
+from cryptoguard_common.replay_fx import rate_days, rate_symbol
 
 USER_AGENT = "cryptoguard-batch"
 CHUNK = 1 << 20
@@ -116,6 +117,7 @@ def plan(
     pump_ids: list[str] | None = None,
     pump_candidates: dict[str, dict] | None = None,
     allow_over_budget: bool = False,
+    replay_btc_usd: bool = False,
 ) -> list[BronzeItem]:
     """Items to transfer. Default: the configured watchlist for the run date `ds`.
 
@@ -151,6 +153,16 @@ def plan(
         for sym, day in pairs
         if (price_sym := quote_price_symbol(quotes[sym])) is not None
     }
+    if replay_btc_usd:
+        # The 00:00 UTC window needs the closing price from 23:59 on D-1.
+        btc_days = [day for sym, day in pairs if quotes[sym] == "BTC"]
+        if not btc_days:
+            raise ValueError("replay_btc_usd requires a BTC-quoted symbol")
+        native_rate = rate_symbol(cfg)
+        prices.update((native_rate, day) for day in rate_days(btc_days))
+        problems = budget_violations(pairs | prices, cfg["data_budget"])
+        if problems:
+            raise BudgetExceededError("; ".join(problems))
     return [make_item(cfg, sym, day) for sym, day in sorted(pairs)] + [
         make_item(cfg, sym, day, "klines_1m") for sym, day in sorted(prices)
     ]

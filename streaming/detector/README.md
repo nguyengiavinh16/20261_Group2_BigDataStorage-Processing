@@ -749,6 +749,10 @@ follow the M09 topic table.
 
 ### Run one bounded replay
 
+The proposed [BTC replay experiment](../../ml/R5_COMMANDS.md#replay-btc)
+uses R2's converted `quote_qty_usd`. The demo and R2 share the previous
+closed minute calculation. The detector consumes the value exactly once.
+
 Produce the canonical fixture or the R2 replay into
 `replay.canonical.trades.v1` with a unique `replay_run_id` on every
 record. Finish publishing and record the earliest and latest Kafka

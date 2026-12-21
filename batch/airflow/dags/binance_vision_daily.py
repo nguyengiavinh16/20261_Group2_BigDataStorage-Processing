@@ -47,6 +47,7 @@ SILVER_TRADES = Dataset(DATASET_URI)
             None, type=["null", "array"], description="pump_events_candidates.csv ids"
         ),
         "allow_over_budget": Param(False, type="boolean"),
+        "replay_btc_usd": Param(False, type="boolean"),
     },
 )
 def binance_vision_daily():
@@ -64,6 +65,7 @@ def binance_vision_daily():
             dates=p.get("dates"),
             pump_ids=p.get("pump_ids"),
             allow_over_budget=bool(p.get("allow_over_budget")),
+            replay_btc_usd=bool(p.get("replay_btc_usd")),
         )
         print(f"planned {len(items)} files")
         return [i.as_dict() for i in items]

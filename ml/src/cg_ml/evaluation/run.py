@@ -20,8 +20,11 @@ import logging
 import re
 from pathlib import Path
 
-from cg_ml.evaluation.events import load_events
+from cg_ml.evaluation.btc_replay import covered_events, verify_windows
+from cg_ml.evaluation.events import load_events, read_event_rows
 from cg_ml.evaluation.report import build_report, render_markdown
+from cryptoguard_common.config import load_config
+from cryptoguard_common.replay_fx import BTC_POLICY, rate_symbol
 
 log = logging.getLogger("cg.eval")
 
@@ -31,14 +34,17 @@ def load_alerts_jsonl(path: Path) -> list[dict]:
         return [json.loads(line) for line in f if line.strip()]
 
 
-def load_alerts_mongo(run_id: str) -> list[dict]:
+def load_mongo(run_id: str, collection: str) -> list[dict]:
     from pymongo import MongoClient
 
-    from cryptoguard_common.config import load_config
-
     cfg = load_config()
-    db = MongoClient(cfg["mongo"]["uri"])[cfg["mongo"]["db"]]
-    return list(db["alerts_replay"].find({"replay_run_id": run_id}))
+    with MongoClient(cfg["mongo"]["uri"]) as client:
+        db = client[cfg["mongo"]["db"]]
+        return list(
+            db[collection].find(
+                {"replay_run_id": run_id}, {"_id": 0, "computed_at": 0, "_stored_at_ts_us": 0}
+            )
+        )
 
 
 def _mlflow_name(label: str) -> str:
@@ -51,8 +57,6 @@ def log_to_mlflow(report: dict, md_path: Path, json_path: Path) -> None:
     except ImportError:
         log.warning("mlflow not installed; report written locally only")
         return
-    from cryptoguard_common.config import load_config
-
     cfg = load_config()
     mlflow.set_tracking_uri(cfg["mlflow"]["tracking_uri"])
     mlflow.set_experiment(cfg["mlflow"]["experiment"])
@@ -82,6 +86,12 @@ def log_to_mlflow(report: dict, md_path: Path, json_path: Path) -> None:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Evaluate a replay run (MLS-06)")
     parser.add_argument("--events", required=True, type=Path)
+    parser.add_argument(
+        "--btc-manifest", type=Path, help="Proposed BTC cohort only, R2 --btc-usd manifest"
+    )
+    parser.add_argument(
+        "--features-file", type=Path, help="Replay features JSONL for --btc-manifest"
+    )
     src = parser.add_mutually_exclusive_group(required=True)
     src.add_argument("--alerts-file", type=Path)
     src.add_argument("--mongo", action="store_true")
@@ -97,15 +107,45 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     if args.mongo and not args.run_id:
         parser.error("--mongo needs --run-id")
+    if args.features_file and (not args.btc_manifest or args.mongo):
+        parser.error("--features-file requires --btc-manifest and --alerts-file")
+    if args.btc_manifest:
+        if not (args.run_id or "").strip() or not args.version:
+            parser.error("--btc-manifest requires --run-id and --version, even for zero alerts")
+        if not args.mongo and not args.features_file:
+            parser.error("--btc-manifest needs --features-file or --mongo")
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    event_set = load_events(args.events)
     if args.mongo:
-        alerts = load_alerts_mongo(args.run_id)
+        alerts = load_mongo(args.run_id, "alerts_replay")
     else:
         alerts = load_alerts_jsonl(args.alerts_file)
-        if args.run_id:
+        if args.run_id and not args.btc_manifest:
             alerts = [a for a in alerts if a.get("replay_run_id") == args.run_id]
+
+    if args.btc_manifest:
+        manifest = json.loads(args.btc_manifest.read_text(encoding="utf-8"))
+        features = (
+            load_mongo(args.run_id, "symbol_features_replay")
+            if args.mongo
+            else load_alerts_jsonl(args.features_file)
+        )
+        covered = verify_windows(
+            manifest,
+            features,
+            alerts,
+            run_id=args.run_id,
+            native_rate=rate_symbol(load_config()),
+            days_covered=args.days_covered,
+        )
+        event_set, controls = covered_events(
+            read_event_rows(args.events),
+            covered,
+            before_minutes=args.before_minutes,
+            after_minutes=args.after_minutes,
+        )
+    else:
+        event_set = load_events(args.events)
 
     report = build_report(
         alerts,
@@ -116,6 +156,23 @@ def main(argv: list[str] | None = None) -> None:
         run_id=args.run_id,
         expected_versions=args.version,
     )
+    if args.btc_manifest:
+        report["params"].update(
+            usd_policy=BTC_POLICY,
+            rate_symbol=manifest["rate_symbol"],
+            replay_dates=manifest["dates"],
+            control_days=controls,
+            verified_trades=manifest["count"],
+        )
+        report["warnings"].append(
+            f"Thử nghiệm {BTC_POLICY} ({manifest['rate_symbol']}). "
+            "Báo cáo tách riêng, chờ duyệt ADR-0010. Không gộp với replay strict USD."
+        )
+        report["warnings"].append(
+            "Ngày đối chứng UTC theo cặp giao dịch — "
+            + ", ".join(f"{s} ({', '.join(days)})" for s, days in controls.items())
+        )
+        args.out_dir = args.out_dir / BTC_POLICY
     run_id = re.sub(r"[^A-Za-z0-9_.-]", "_", report["run_id"] or "empty")
     args.out_dir.mkdir(parents=True, exist_ok=True)
     json_path = args.out_dir / f"{run_id}.json"

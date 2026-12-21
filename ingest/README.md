@@ -12,6 +12,10 @@
 
 ## Run on the host (fast dev loop)
 
+For the proposed [BTC replay experiment](../ml/R5_COMMANDS.md#replay-btc),
+`--btc-usd` requires full UTC days, mapped BTC pairs, R4 Bronze klines for
+each date and the preceding day, and `--manifest-out`. The default is unchanged.
+
 ```bash
 make up                                   # Kafka reachable at localhost:32100
 source .venv/bin/activate && pip install -r ingest/requirements.txt
