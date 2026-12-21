@@ -39,7 +39,9 @@ class DetectCases(KeyedProcessFunction):
         clock: Callable[[], int] = now_us,
         v2: V2Settings | None = None,
         identity_store: tuple[str, float] | None = None,
+        bounded: bool = False,
     ):
+        self.bounded = bounded
         self.v2 = v2
         self.identity_store = identity_store
         self.identity_client = None
@@ -62,15 +64,18 @@ class DetectCases(KeyedProcessFunction):
             .set_state_visibility(StateTtlConfig.StateVisibility.NeverReturnExpired)
             .build()
         )
-        descriptor = ValueStateDescriptor("detector-case-progress", Types.PICKLED_BYTE_ARRAY())
-        descriptor.enable_time_to_live(ttl)
+        prefix = "detector-replay" if self.bounded else "detector"
+        descriptor = ValueStateDescriptor(f"{prefix}-case-progress", Types.PICKLED_BYTE_ARRAY())
+        if not self.bounded:
+            descriptor.enable_time_to_live(ttl)
         self.progress = runtime_context.get_state(descriptor)
         self.metrics = runtime_context.get_metrics_group()
         self.outcomes = DecisionMetrics(self.metrics)
         self.scorer = load_scorer() if self.v2 and self.v2.model else None
         if self.v2:
-            history = ValueStateDescriptor("detector-v2-history", Types.PICKLED_BYTE_ARRAY())
-            history.enable_time_to_live(ttl)
+            history = ValueStateDescriptor(f"{prefix}-v2-history", Types.PICKLED_BYTE_ARRAY())
+            if not self.bounded:
+                history.enable_time_to_live(ttl)
             self.history = runtime_context.get_state(history)
             self.changed = self.metrics.counter("cg_detector_revised_features_total")
             self.complete_context = self.metrics.counter("cg_detector_complete_5m_total")
@@ -215,6 +220,7 @@ def case_alerts(
     clock: Callable[[], int] = now_us,
     v2: V2Settings | None = None,
     identity_store: tuple[str, float] | None = None,
+    bounded: bool = False,
 ):
     key_type = Types.TUPLE([Types.STRING(), Types.STRING(), Types.STRING()])
     return (
@@ -229,6 +235,7 @@ def case_alerts(
                 clock,
                 v2,
                 identity_store,
+                bounded=bounded,
             )
         )
         .name("Detect alert cases")

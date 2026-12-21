@@ -1,0 +1,84 @@
+# Build: make image-serving. Apply after R1's Mongo/Kafka namespaces and services exist.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: cg-serving-config, namespace: cg-serving}
+data:
+  CG_PROFILE: local
+  CG_MONGO__URI: mongodb://cg-mongo.cg-serving.svc.cluster.local:27017
+  CG_KAFKA__BOOTSTRAP_SERVERS: cg-kafka-kafka-bootstrap.cg-kafka.svc.cluster.local:9092
+  CG_SERVING__GRAFANA_URL: http://localhost:30300
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: cg-api, namespace: cg-serving, labels: {app.kubernetes.io/part-of: cryptoguard}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: cg-api}}
+  template:
+    metadata:
+      labels: {app: cg-api, app.kubernetes.io/part-of: cryptoguard}
+      annotations: {prometheus.io/scrape: "true", prometheus.io/port: "8000", prometheus.io/path: /metrics}
+    spec:
+      initContainers:
+        - name: indexes
+          image: cg-serving:dev
+          imagePullPolicy: IfNotPresent
+          command: [python, -m, cg_serving.mongo_schema]
+          envFrom: [{configMapRef: {name: cg-serving-config}}]
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: 250m, memory: 256Mi}}
+      containers:
+        - name: api
+          image: cg-serving:dev
+          imagePullPolicy: IfNotPresent
+          envFrom: [{configMapRef: {name: cg-serving-config}}]
+          ports: [{name: http, containerPort: 8000}]
+          readinessProbe: {httpGet: {path: /health, port: http}, initialDelaySeconds: 3, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /health, port: http}, initialDelaySeconds: 10, periodSeconds: 10}
+          resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: "1", memory: 512Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: cg-api, namespace: cg-serving, labels: {app: cg-api}}
+spec:
+  selector: {app: cg-api}
+  ports: [{name: http, port: 8000, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: cg-sink-live, namespace: cg-serving}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: cg-sink-live}}
+  template:
+    metadata:
+      labels: {app: cg-sink-live, app.kubernetes.io/part-of: cryptoguard}
+      annotations: {prometheus.io/scrape: "true", prometheus.io/port: "8001"}
+    spec:
+      containers:
+        - name: sink
+          image: cg-serving:dev
+          imagePullPolicy: IfNotPresent
+          command: [python, -m, cg_serving.sink, --mode, live]
+          envFrom: [{configMapRef: {name: cg-serving-config}}]
+          ports: [{name: metrics, containerPort: 8001}]
+          resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: "1", memory: 512Mi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: cg-sink-replay, namespace: cg-serving}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: cg-sink-replay}}
+  template:
+    metadata:
+      labels: {app: cg-sink-replay, app.kubernetes.io/part-of: cryptoguard}
+      annotations: {prometheus.io/scrape: "true", prometheus.io/port: "8001"}
+    spec:
+      containers:
+        - name: sink
+          image: cg-serving:dev
+          imagePullPolicy: IfNotPresent
+          command: [python, -m, cg_serving.sink, --mode, replay]
+          envFrom: [{configMapRef: {name: cg-serving-config}}]
+          ports: [{name: metrics, containerPort: 8001}]
+          resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: "1", memory: 512Mi}}

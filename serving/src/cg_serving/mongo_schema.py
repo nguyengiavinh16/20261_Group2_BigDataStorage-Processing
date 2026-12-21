@@ -4,6 +4,8 @@ Apply with `python -m cg_serving.mongo_schema` (idempotent).
 """
 
 # collection -> list of (keys, options, access pattern)
+from cg_serving.settings import settings
+
 INDEXES: dict[str, list[tuple[list[tuple[str, int]], dict, str]]] = {
     "alerts": [  # Alert v1 documents, _id = alert_id
         ([("detected_at_ts_us", -1)], {}, "GET /alerts latest feed"),
@@ -21,20 +23,61 @@ INDEXES: dict[str, list[tuple[list[tuple[str, int]], dict, str]]] = {
     ],
     "symbol_features_recent": [  # features.symbol_1m.v1, kept 7 days for charts
         (
-            [("symbol", 1), ("exchange", 1), ("window_start_ts_us", 1)],
+            # window_seconds in the key: P4 adds 300 s windows that share window_start with 60 s ones
+            [("symbol", 1), ("exchange", 1), ("window_seconds", 1), ("window_start_ts_us", 1)],
             {"unique": True},
             "GET /symbols/{s}/features",
         ),
         (
             [("computed_at", 1)],
-            {"expireAfterSeconds": 7 * 24 * 3600},
+            {"expireAfterSeconds": settings()["feature_ttl_seconds"]},
             "TTL 7 days (computed_at is a Date)",
         ),
     ],
     "wallet_risk": [  # WalletRisk v1, _id = address (written by batch export, R4)
         ([("risk_score", -1)], {}, "top risky wallets"),
     ],
+    "wallet_edges": [  # copy of gold.wallet_edges (cg_serving.export_edges)
+        ([("dst", 1), ("as_of_date", 1), ("total_usd", -1)], {}, "GET /wallets/{a}/graph"),
+    ],
 }
+
+# Replay charts and cases have their own collections and are always scoped to one run.
+INDEXES["cases_replay"] = [
+    ([("replay_run_id", 1), ("last_alert_ts_us", -1)], {}, "cases of one replay run"),
+]
+INDEXES["symbol_features_replay"] = [
+    (
+        [
+            ("replay_run_id", 1),
+            ("symbol", 1),
+            ("exchange", 1),
+            ("window_seconds", 1),
+            ("window_start_ts_us", 1),
+        ],
+        {"unique": True},
+        "replay chart windows",
+    ),
+    ([("computed_at", 1)], {"expireAfterSeconds": settings()["feature_ttl_seconds"]}, "replay TTL"),
+]
+INDEXES["data_quality_daily"] = [
+    ([("dt", 1), ("source", 1)], {"unique": True}, "O7 by date and source"),
+]
+INDEXES["model_scores_replay"] = [
+    (
+        [
+            ("replay_run_id", 1),
+            ("model_version", 1),
+            ("symbol", 1),
+            ("exchange", 1),
+            ("window_start_ts_us", -1),
+        ],
+        {},
+        "MLS-08 score timeline of one replay and model version",
+    ),
+]
+for collection in ("alerts", "alerts_replay"):
+    INDEXES[collection].append(([("_stored_at_ts_us", 1), ("_id", 1)], {}, "WS arrival order"))
 
 
 def apply(db) -> None:

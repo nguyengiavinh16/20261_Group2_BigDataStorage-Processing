@@ -1,18 +1,12 @@
-# Local S3-compatible object storage (data lake: bronze/ + warehouse/). Cloud replaces it with GCS (ADR-0002).
-# VERIFY (INF-05): MinIO changed its community distribution in 2025; this pins an existing image tag.
-# If the image cannot be pulled, switch to another S3-compatible server (e.g. SeaweedFS/Garage); code is unaffected
-# because everything talks plain S3 API through config `storage.*`.
-apiVersion: v1
-kind: Secret
-metadata: {name: cg-minio, namespace: cg-storage}
-type: Opaque
-stringData:
-  MINIO_ROOT_USER: cgadmin
-  MINIO_ROOT_PASSWORD: cgadmin-change-me   # local only
----
+# Local S3-compatible object storage for the lake (bucket cg-lake). Cloud replaces it with GCS (ADR-0002).
+# Image: pgsty/minio (community fork, ADR-0006): minio/minio no longer exists on Docker Hub.
+# Secrets are NOT in this file: `make secrets` (infra/scripts/create-secrets.sh) creates
+#   cg-storage/cg-minio        MINIO_ROOT_USER / MINIO_ROOT_PASSWORD
+#   cg-storage/cg-minio-users  <ROLE>_SECRET_KEY for each least-privilege service user below
+# Service DNS stays `cg-minio.cg-storage:9000` (R3 checkpoints and R4 jobs already use it).
 apiVersion: v1
 kind: PersistentVolumeClaim
-metadata: {name: cg-minio-data, namespace: cg-storage}
+metadata: {name: cg-minio-data, namespace: cg-storage, labels: {app.kubernetes.io/part-of: cryptoguard}}
 spec:
   accessModes: [ReadWriteOnce]
   resources: {requests: {storage: 40Gi}}
@@ -22,24 +16,30 @@ kind: Deployment
 metadata: {name: cg-minio, namespace: cg-storage, labels: {app: cg-minio, app.kubernetes.io/part-of: cryptoguard}}
 spec:
   replicas: 1
+  strategy: {type: Recreate}
   selector: {matchLabels: {app: cg-minio}}
   template:
     metadata: {labels: {app: cg-minio, app.kubernetes.io/part-of: cryptoguard}}
     spec:
       containers:
         - name: minio
-          image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+          image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
           args: ["server", "/data", "--console-address", ":9001"]
           envFrom: [{secretRef: {name: cg-minio}}]
-          ports: [{containerPort: 9000}, {containerPort: 9001}]
+          env:
+            - {name: MINIO_PROMETHEUS_AUTH_TYPE, value: public}   # /minio/v2/metrics/cluster for Prometheus
+          ports:
+            - {name: s3, containerPort: 9000}
+            - {name: console, containerPort: 9001}
           readinessProbe: {httpGet: {path: /minio/health/ready, port: 9000}, periodSeconds: 10}
+          livenessProbe: {httpGet: {path: /minio/health/live, port: 9000}, periodSeconds: 20, failureThreshold: 6}
           resources: {requests: {memory: 256Mi, cpu: 100m}, limits: {memory: 1Gi}}
           volumeMounts: [{name: data, mountPath: /data}]
       volumes: [{name: data, persistentVolumeClaim: {claimName: cg-minio-data}}]
 ---
 apiVersion: v1
 kind: Service
-metadata: {name: cg-minio, namespace: cg-storage}
+metadata: {name: cg-minio, namespace: cg-storage, labels: {app.kubernetes.io/part-of: cryptoguard}}
 spec:
   type: NodePort
   selector: {app: cg-minio}
@@ -47,22 +47,78 @@ spec:
     - {name: s3, port: 9000, targetPort: 9000, nodePort: 30900}
     - {name: console, port: 9001, targetPort: 9001, nodePort: 30901}
 ---
-# Creates the lake bucket once MinIO is ready (idempotent).
+# Least-privilege policies (IAM JSON). One user per consumer; prefixes = Bronze/warehouse layout of R4 and the
+# checkpoint layout of R3. Changing a prefix here = tell the owning role (docs/integration/r1-interfaces.md).
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: cg-minio-policies, namespace: cg-storage, labels: {app.kubernetes.io/part-of: cryptoguard}}
+data:
+  cg-ingest.json: |
+    {"Version": "2012-10-17", "Statement": [
+      {"Effect": "Allow", "Action": ["s3:ListBucket", "s3:GetBucketLocation"], "Resource": ["arn:aws:s3:::cg-lake"],
+       "Condition": {"StringLike": {"s3:prefix": ["bronze/*", "bronze"]}}},
+      {"Effect": "Allow", "Action": ["s3:GetObject"], "Resource": ["arn:aws:s3:::cg-lake/bronze/*"]},
+      {"Effect": "Allow", "Action": ["s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"],
+       "Resource": ["arn:aws:s3:::cg-lake/bronze/kafka/*"]}]}
+  cg-stream.json: |
+    {"Version": "2012-10-17", "Statement": [
+      {"Effect": "Allow", "Action": ["s3:ListBucket", "s3:GetBucketLocation"], "Resource": ["arn:aws:s3:::cg-lake"],
+       "Condition": {"StringLike": {"s3:prefix": ["flink/*", "flink"]}}},
+      {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"],
+       "Resource": ["arn:aws:s3:::cg-lake/flink/*"]}]}
+  cg-batch.json: |
+    {"Version": "2012-10-17", "Statement": [
+      {"Effect": "Allow", "Action": ["s3:ListBucket", "s3:GetBucketLocation", "s3:ListBucketMultipartUploads"],
+       "Resource": ["arn:aws:s3:::cg-lake"]},
+      {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload",
+                                     "s3:ListMultipartUploadParts"],
+       "Resource": ["arn:aws:s3:::cg-lake/bronze/*", "arn:aws:s3:::cg-lake/warehouse/*", "arn:aws:s3:::cg-lake/tmp/*"]}]}
+  cg-mlflow.json: |
+    {"Version": "2012-10-17", "Statement": [
+      {"Effect": "Allow", "Action": ["s3:ListBucket", "s3:GetBucketLocation"], "Resource": ["arn:aws:s3:::cg-lake"],
+       "Condition": {"StringLike": {"s3:prefix": ["mlflow/*", "mlflow"]}}},
+      {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"],
+       "Resource": ["arn:aws:s3:::cg-lake/mlflow/*"]}]}
+  cg-trino.json: |
+    {"Version": "2012-10-17", "Statement": [
+      {"Effect": "Allow", "Action": ["s3:ListBucket", "s3:GetBucketLocation"], "Resource": ["arn:aws:s3:::cg-lake"],
+       "Condition": {"StringLike": {"s3:prefix": ["warehouse/*", "warehouse"]}}},
+      {"Effect": "Allow", "Action": ["s3:GetObject"], "Resource": ["arn:aws:s3:::cg-lake/warehouse/*"]}]}
+---
+# Idempotent bootstrap: bucket, versioning off, lifecycle for tmp/, policies, users, attachments.
+# Re-run safely: `kubectl -n cg-storage delete job cg-minio-init --ignore-not-found` then apply (up-local.sh does it).
 apiVersion: batch/v1
 kind: Job
-metadata: {name: cg-minio-init, namespace: cg-storage}
+metadata: {name: cg-minio-init, namespace: cg-storage, labels: {app.kubernetes.io/part-of: cryptoguard}}
 spec:
-  backoffLimit: 10
+  backoffLimit: 20
+  ttlSecondsAfterFinished: 3600
   template:
+    metadata: {labels: {app.kubernetes.io/part-of: cryptoguard}}
     spec:
       restartPolicy: OnFailure
       containers:
         - name: init
-          image: amazon/aws-cli:latest
-          envFrom: [{secretRef: {name: cg-minio}}]
-          command: ["/bin/sh", "-c"]
+          image: pgsty/mc:RELEASE.2026-11-12T00-00-00Z
+          envFrom:
+            - secretRef: {name: cg-minio}
+            - secretRef: {name: cg-minio-users}
+          command: ["/bin/sh", "-ec"]
           args:
-            - >
-              export AWS_ACCESS_KEY_ID=$MINIO_ROOT_USER AWS_SECRET_ACCESS_KEY=$MINIO_ROOT_PASSWORD AWS_DEFAULT_REGION=us-east-1;
-              aws --endpoint-url http://cg-minio:9000 s3 ls s3://cg-lake ||
-              aws --endpoint-url http://cg-minio:9000 s3 mb s3://cg-lake
+            - |
+              mc alias set cg http://cg-minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"
+              mc mb --ignore-existing cg/cg-lake
+              mc ilm rule add --prefix tmp/ --expire-days 3 cg/cg-lake 2>/dev/null || true
+              for role in ingest stream batch mlflow trino; do
+                var=$(echo "$role" | tr a-z A-Z)_SECRET_KEY
+                secret=$(eval echo "\$$var")
+                [ -n "$secret" ] || { echo "missing $var in cg-minio-users"; exit 1; }
+                mc admin policy create cg "cg-$role" "/policies/cg-$role.json"
+                mc admin user add cg "cg-$role" "$secret"
+                mc admin policy attach cg "cg-$role" --user "cg-$role" 2>/dev/null || true
+                echo "user cg-$role ready"
+              done
+              mc admin user list cg
+          volumeMounts: [{name: policies, mountPath: /policies}]
+          resources: {requests: {cpu: 20m, memory: 64Mi}, limits: {memory: 128Mi}}
+      volumes: [{name: policies, configMap: {name: cg-minio-policies}}]

@@ -30,7 +30,7 @@ Background and motivation: [brief/CryptoGuard_Project_Brief.html](brief/CryptoGu
                 └─────────────────────────────────────────────────────────────────────┘
                                 │ archiver (all topics → Bronze)      │ sink
                                 ▼                                     ▼
- cg-storage: MinIO/GCS  bronze/ … warehouse/ (Iceberg)      cg-serving: MongoDB, Redis, API, dashboard
+ cg-storage: MinIO      bronze/ … warehouse/ (Iceberg)      cg-serving: MongoDB, Redis, API, dashboard
              Postgres (Iceberg catalog, MLflow, Airflow)
  cg-batch:   Airflow DAGs → SparkApplications (Spark Operator) → silver.*, gold.* → exports to Redis/Mongo
              MLflow (training, registry)
@@ -44,7 +44,7 @@ Background and motivation: [brief/CryptoGuard_Project_Brief.html](brief/CryptoGu
 3. **Same features online and offline**: `cryptoguard_common.features` is called by Flink and Spark.
 4. **Immutable Bronze + replay**: every input is archived as-is, so any layer can be rebuilt.
 5. **Live and replay never mix**: separate `replay.*` topics, Mongo collections and Flink deployments.
-6. **Local first, cloud ready**: same manifests and images; only `config/cloud.yaml` + overlays change (ADR-0001).
+6. **Runs on the team's machines**: WSL2 + kind, layouts `single` (laptops) and `ha` (demo machine), same manifests (ADR-0007).
 7. **Everything observable**: each component exposes `cg_<component>_*` Prometheus metrics; DLQ for every failure.
 
 ## 4. Non-goals

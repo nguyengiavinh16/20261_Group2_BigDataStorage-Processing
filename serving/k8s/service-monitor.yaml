@@ -1,0 +1,10 @@
+# Optional: R1 installs kube-prometheus-stack before this resource.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: cg-api
+  namespace: cg-serving
+  labels: {app.kubernetes.io/part-of: cryptoguard}
+spec:
+  selector: {matchLabels: {app: cg-api}}
+  endpoints: [{port: http, path: /metrics, interval: 30s}]

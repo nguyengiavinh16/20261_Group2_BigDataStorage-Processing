@@ -1,0 +1,49 @@
+# MLflow server (INF-11) for R5 training/evaluation runs. `make image-mlflow up-mlflow`.
+#   Host:        http://localhost:30500        (config mlflow.tracking_uri, local profile)
+#   In-cluster:  http://cg-mlflow.cg-batch:5000 (config/cloud.yaml)
+# Backend store: Postgres DB "mlflow". Artifacts: s3://cg-lake/mlflow/ via MinIO user cg-mlflow (proxied by the
+# server, so clients need NO S3 credentials). Secret cg-batch/cg-mlflow-env from `make secrets`.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cg-mlflow
+  namespace: cg-batch
+  labels: {app: cg-mlflow, app.kubernetes.io/part-of: cryptoguard}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: cg-mlflow}}
+  template:
+    metadata:
+      labels: {app: cg-mlflow, app.kubernetes.io/part-of: cryptoguard}
+    spec:
+      containers:
+        - name: mlflow
+          image: cg-mlflow:dev
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c"]
+          args:
+            - >-
+              exec mlflow server --host 0.0.0.0 --port 5000
+              --backend-store-uri "$MLFLOW_BACKEND_STORE_URI"
+              --artifacts-destination s3://cg-lake/mlflow
+          envFrom: [{secretRef: {name: cg-mlflow-env}}]
+          env:
+            # MLflow >= 3.5 validates the Host header (DNS-rebinding protection). Allow the in-cluster DNS names,
+            # localhost (NodePort / port-forward) and private pod IPs (kubelet probes).
+            - name: MLFLOW_SERVER_ALLOWED_HOSTS
+              value: "localhost,localhost:*,127.0.0.1:*,cg-mlflow,cg-mlflow:*,cg-mlflow.cg-batch,cg-mlflow.cg-batch:*,cg-mlflow.cg-batch.svc*,10.*,172.*,192.168.*"
+          ports: [{name: http, containerPort: 5000}]
+          readinessProbe: {httpGet: {path: /health, port: 5000}, initialDelaySeconds: 10, periodSeconds: 10}
+          livenessProbe: {httpGet: {path: /health, port: 5000}, initialDelaySeconds: 30, periodSeconds: 30, failureThreshold: 5}
+          resources: {requests: {cpu: 100m, memory: 512Mi}, limits: {memory: 1Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cg-mlflow
+  namespace: cg-batch
+  labels: {app.kubernetes.io/part-of: cryptoguard}
+spec:
+  type: NodePort
+  selector: {app: cg-mlflow}
+  ports: [{name: http, port: 5000, targetPort: 5000, nodePort: 30500}]

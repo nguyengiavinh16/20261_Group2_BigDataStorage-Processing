@@ -1,6 +1,6 @@
 # ADR-0001: Local-first Kubernetes (kind), then GCP VMs
 
-- Status: Accepted
+- Status: Accepted (cloud part superseded by ADR-0007: no cloud, everything on WSL2 + kind)
 - Date: 2026-11-16
 - Deciders: whole team
 

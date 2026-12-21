@@ -12,6 +12,7 @@ from cryptoguard_common.contracts import validate
 from cryptoguard_common.paths import contracts_dir
 from cryptoguard_common.timeutil import US_PER_SECOND
 from detector.baseline import ScoredFeature
+from detector.e10_context import first_peak
 from detector.historical_data import check_budget, event_catalog, load_historical_data
 from detector.multibranch import MinuteInputs, decide, v2_settings
 from detector.offline_replay import replay_alerts, replay_records
@@ -95,6 +96,124 @@ def test_e10_uses_bounded_mad_above_floor():
             assert step.hit is None
     assert step.hit.rule_version == "pump-v2-e10+mad-v2"
     assert step.hit.reasons[1]["threshold"] == 15
+
+
+def _context(**flags):
+    return E10 | {"v2": E10["v2"] | flags}
+
+
+def test_weighted_confirmations_are_opt_in_and_bounded():
+    row = _row(volume_z=15, price_change_pct=8, taker_buy_ratio=0.6)
+    assert not replay_alerts([row], E10)
+    cfg = _context(weighted=True)
+    (a,) = replay_alerts([row], cfg)
+    validate(a, "alert.v1")
+    assert a["rule_version"] == "pump-v2-e10-weighted"
+    assert a["risk_score"] == 0.85
+    assert a["reasons"][2]["threshold"] == 0.5
+    assert "required 0.75" in a["reasons"][2]["description"]
+    assert not replay_alerts([_row()], cfg)
+    assert not replay_alerts([row], _context(weighted=True, score={"minimum": 0.9}))
+    (saturated,) = replay_alerts([_row(volume_z=1000, price_change_pct=50)], cfg)
+    validate(saturated, "alert.v1")
+    assert saturated["risk_score"] == 1
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"volume_z": 4.99},
+        {"price_change_pct": 4.99},
+        {"trade_count": 19},
+        {"taker_buy_ratio": 0.5},
+        {"taker_buy_ratio": None},
+        {"volume_usd": None},
+        {"is_complete": False},
+    ],
+)
+def test_weighted_requires_complete_evidence(bad):
+    row = _row(**({"volume_z": 100, "price_change_pct": 20} | bad))
+    assert not replay_alerts([row], _context(weighted=True))
+
+
+@pytest.mark.parametrize(
+    "bad", [{"price_weight": 0.9}, {"volume_cap": 0.99}, {"minimum": True}, {"minimum": 1.1}]
+)
+def test_weighted_config_rejects_invalid_values(bad):
+    with pytest.raises(ValueError):
+        v2_settings(_context(weighted=True, score=bad))
+
+
+def test_weighted_preserves_peak_and_case_dump():
+    row = _row(open=100, high=116, close=100, price_change_pct=0, taker_buy_ratio=0.4)
+    row = replace(row, minute=MinuteInputs((4, 10), peak=(20, 0.9)))
+    cfg = _context(weighted=True, peak=True)
+    pump, dump = replay_alerts([row, _row(1, price_change_pct=-10)], cfg)
+    for alert in (pump, dump):
+        validate(alert, "alert.v1")
+    assert pump["rule_version"] == "pump-v2-e10-weighted"
+    assert "First high" in pump["reasons"][1]["description"]
+    assert dump["alert_type"] == "DUMP_PHASE" and dump["case_id"] == pump["case_id"]
+
+
+def test_peak_is_first_high_in_event_order_and_excludes_reversal():
+    trades = [
+        {
+            "event_ts_us": i,
+            "trade_id": str(i),
+            "price": 100 if i < 19 else 116,
+            "qty": 1 if i < 20 else 90,
+            "taker_side": "buy" if i < 20 else "sell",
+        }
+        for i in range(21)
+    ]
+    peak = first_peak(reversed(trades), 116)
+    assert peak == (20, 1.0)
+    row = _row(
+        open=100, high=116, close=100, price_change_pct=0, trade_count=21, taker_buy_ratio=0.18
+    )
+    row = replace(row, minute=MinuteInputs((20, 110), peak=peak))
+    assert not replay_alerts([row], E10)
+    cfg = _context(peak=True)
+    (alert,) = replay_alerts([row], cfg)
+    validate(alert, "alert.v1")
+    assert alert["rule_version"] == "pump-v2-e10-context"
+    assert alert["reasons"][1]["value"] == 16
+    assert row.feature["price_change_pct"] == 0
+    for bad in ((19, 1), (20, None), (20, 0.69)):
+        assert not replay_alerts([replace(row, minute=MinuteInputs((20, 110), peak=bad))], cfg)
+    for bad in ({"is_complete": False}, {"volume_z": 4.99}, {"high": 114}):
+        assert not replay_alerts([replace(row, feature=row.feature | bad)], cfg)
+
+
+def test_sequence_needs_adjacent_scored_minutes_and_buys_in_both():
+    prev = _row(open=100, close=101, price_change_pct=1)
+    current = _row(1, open=101, close=106, price_change_pct=4.95, volume_z=2)
+    cfg = _context(sequence=True)
+    assert not replay_alerts([prev, current], E10)
+    (alert,) = replay_alerts([prev, current], cfg)
+    validate(alert, "alert.v1")
+    assert alert["window_start_ts_us"] == current.feature["window_start_ts_us"]
+    assert alert["reasons"][0]["description"].startswith("Previous minute")
+    assert alert["reasons"][1]["value"] == 6
+    assert current.feature["volume_z"] == 2
+    for invalid in (
+        _row(-1, open=100, price_change_pct=1),
+        replace(prev, baseline_source="ema"),
+        replace(prev, minute=MinuteInputs((6, 10))),
+        replace(prev, feature=prev.feature | {"volume_z": 4.99}),
+        replace(prev, feature=prev.feature | {"is_complete": False}),
+    ):
+        assert not replay_alerts([invalid, current], cfg)
+    for bad in ({"taker_buy_ratio": 0.69}, {"volume_z": None}, {"trade_count": 19}):
+        assert not replay_alerts([prev, replace(current, feature=current.feature | bad)], cfg)
+
+
+def test_context_flags_are_e10_only():
+    with pytest.raises(ValueError, match="e10"):
+        v2_settings(_context(peak=True, preset="standard"))
+    with pytest.raises(ValueError, match="boolean"):
+        v2_settings(_context(sequence="true"))
 
 
 def test_independent_batches_are_disjoint_and_budget_checked():

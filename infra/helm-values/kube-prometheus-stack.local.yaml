@@ -1,4 +1,4 @@
-# Light monitoring for laptops. Grafana: http://localhost:30300 (admin / cg-admin, local only).
+# Light monitoring for laptops (chart KPS_CHART_VERSION). Grafana: http://localhost:30300 (admin / cg-admin, local only).
 alertmanager:
   enabled: false
 grafana:
@@ -8,16 +8,36 @@ grafana:
     nodePort: 30300
   resources:
     requests: {memory: 128Mi, cpu: 50m}
+    limits: {memory: 384Mi}
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard        # ConfigMaps from infra/grafana (make dashboards)
+      labelValue: "1"
+      searchNamespace: ALL
+      folderAnnotation: grafana_folder
+      provider:
+        foldersFromFilesStructure: true
 prometheus:
   prometheusSpec:
     retention: 2d
-    # Pick up ServiceMonitors/PodMonitors from every namespace (components label theirs with part-of=cryptoguard).
+    scrapeInterval: 15s
+    # Pick up PodMonitors/ServiceMonitors from every namespace regardless of helm labels
     serviceMonitorSelectorNilUsesHelmValues: false
     podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
     resources:
       requests: {memory: 512Mi, cpu: 100m}
       limits: {memory: 1536Mi}
+prometheus-node-exporter:
+  hostRootFsMount:
+    enabled: false                    # kind nodes run in Docker; root fs mount fails on Docker Desktop
 nodeExporter:
   enabled: true
 kubeStateMetrics:
   enabled: true
+# Control-plane component scraping fails on kind (bound to 127.0.0.1) and only adds noise locally
+kubeControllerManager: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeEtcd: {enabled: false}
+kubeProxy: {enabled: false}

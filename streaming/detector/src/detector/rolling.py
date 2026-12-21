@@ -29,6 +29,7 @@ def roll(
     volumes: tuple[float, float],
     *,
     history_minutes: int,
+    baseline_source: str | None = None,
 ) -> tuple[list[dict], dict]:
     """Replace a minute in keyed state and summarize [T-5m, T) as of that minute.
 
@@ -65,6 +66,8 @@ def roll(
         "buy": volumes[0],
         "known": volumes[1],
         "sample": feature["price_change_pct"] if eligible else None,
+        "volume_z": feature.get("volume_z") if eligible else None,
+        "baseline_source": baseline_source,
     }
     latest = max(by_start)
     sample_start = latest - history_minutes * MINUTE_US

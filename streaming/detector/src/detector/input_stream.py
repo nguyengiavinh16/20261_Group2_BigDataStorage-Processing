@@ -58,18 +58,23 @@ class ValidateTrades(ProcessFunction):
 
 
 class DeduplicateTrades(KeyedProcessFunction):
-    def __init__(self, ttl_seconds: int):
+    def __init__(self, ttl_seconds: int, *, bounded: bool = False):
         self.ttl_seconds = ttl_seconds
+        self.bounded = bounded
 
     def open(self, runtime_context):
-        ttl = (
-            StateTtlConfig.new_builder(Time.seconds(self.ttl_seconds))
-            .set_update_type(StateTtlConfig.UpdateType.OnCreateAndWrite)
-            .set_state_visibility(StateTtlConfig.StateVisibility.NeverReturnExpired)
-            .build()
-        )
-        descriptor = ValueStateDescriptor("detector-seen-event", Types.BOOLEAN())
-        descriptor.enable_time_to_live(ttl)
+        # Replay keys already include the run. Retain them for the entire finite
+        # job, including checkpoint recovery, independent of playback speed.
+        name = "detector-replay-seen-event" if self.bounded else "detector-seen-event"
+        descriptor = ValueStateDescriptor(name, Types.BOOLEAN())
+        if not self.bounded:
+            ttl = (
+                StateTtlConfig.new_builder(Time.seconds(self.ttl_seconds))
+                .set_update_type(StateTtlConfig.UpdateType.OnCreateAndWrite)
+                .set_state_visibility(StateTtlConfig.StateVisibility.NeverReturnExpired)
+                .build()
+            )
+            descriptor.enable_time_to_live(ttl)
         self.seen = runtime_context.get_state(descriptor)
         metrics = runtime_context.get_metrics_group()
         self.accepted = metrics.counter("cg_detector_accepted_records_total")
@@ -104,5 +109,5 @@ def prepare_trades(
     malformed = validated.get_side_output(INPUT_DLQ)
     unique = validated.key_by(
         trade_dedup_key, key_type=Types.TUPLE([Types.STRING(), Types.STRING()])
-    ).process(DeduplicateTrades(ttl_seconds))
+    ).process(DeduplicateTrades(ttl_seconds, bounded=mode == "replay"))
     return unique, malformed.union(unique.get_side_output(INPUT_DLQ))

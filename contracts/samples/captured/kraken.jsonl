@@ -1,0 +1,15 @@
+{"channel":"status","type":"update","data":[{"version":"2.0.10","system":"online","api_version":"v2","connection_id":4266201281081939830,"upcoming_maintenance":[{"affected_services":["spot_trading","spot_fix","spot_rest","spot_ws"],"cancel_before_utc":"2026-12-17T08:11:00.000000Z","event_id":87,"expected_end_utc":"2026-12-17T08:31:00.000000Z","expected_start_utc":"2026-12-17T08:16:00.000000Z","order_submission":"allowed","phase":"announced","recommended_action":"continue","source_url":"https://stspg.io/0c7yjhfxwjmq","time_to_start_s":145833,"title":"Kraken Website and API Maintenance"}],"emergency":[]}]}
+{"method":"subscribe","result":{"channel":"trade","snapshot":false,"symbol":"BTC/USD"},"success":true,"time_in":"2026-12-15T15:45:27.201626Z","time_out":"2026-12-15T15:45:27.201675Z"}
+{"method":"subscribe","result":{"channel":"trade","snapshot":false,"symbol":"ETH/USD"},"success":true,"time_in":"2026-12-15T15:45:27.201626Z","time_out":"2026-12-15T15:45:27.201675Z"}
+{"channel":"heartbeat"}
+{"channel":"heartbeat"}
+{"channel":"heartbeat"}
+{"channel":"heartbeat"}
+{"channel":"trade","type":"update","data":[{"symbol":"BTC/USD","side":"buy","price":44975.7,"qty":0.00014436,"ord_type":"limit","trade_id":121800000,"timestamp":"2026-12-15T15:45:30.738416Z"}]}
+{"channel":"heartbeat"}
+{"channel":"heartbeat"}
+{"channel":"heartbeat"}
+{"channel":"heartbeat"}
+{"channel":"heartbeat"}
+{"channel":"heartbeat"}
+{"channel":"trade","type":"update","data":[{"symbol":"BTC/USD","side":"sell","price":44972.1,"qty":0.0001,"ord_type":"limit","trade_id":121800001,"timestamp":"2026-12-15T15:45:36.810051Z"},{"symbol":"BTC/USD","side":"sell","price":44971.5,"qty":0.00037788,"ord_type":"limit","trade_id":121800002,"timestamp":"2026-12-15T15:45:36.810051Z"}]}

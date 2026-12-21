@@ -70,6 +70,23 @@ def test_lookup_rejects_unusable_replay_snapshots(feature, payload, status):
     assert scored.feature["volume_z"] is None
 
 
+def test_hourly_history_coverage_uses_ema_until_three_days(feature):
+    settings = BaselineSettings(min_windows=180, ema_min_windows=2)
+    state = None
+    for i, n in enumerate([60, 120, 179, 180]):
+        minute = feature | {
+            "window_start_ts_us": feature["window_start_ts_us"] + i * MINUTE_US,
+            "window_end_ts_us": feature["window_end_ts_us"] + i * MINUTE_US,
+            "volume_usd": 100 + i,
+        }
+        payload = _snapshot(n_windows=n)
+        lookup = _reader(lambda _key, p=payload: p, settings).lookup(minute)
+        scored, state = score_feature(minute, lookup, state, settings)
+        validate(scored.feature, "symbol_features_1m.v1")
+        assert scored.baseline_source == [None, None, "ema", "redis"][i]
+        assert lookup.status == ("hit" if n == 180 else "insufficient_samples")
+
+
 def test_redis_utc_key_and_std_floor_preserve_schema(feature):
     keys = []
 

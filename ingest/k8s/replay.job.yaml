@@ -1,0 +1,40 @@
+# One-off Job template to replay Bronze binance.vision trades into replay.canonical.trades.v1 (ING-07).
+# Re-run: kubectl delete job replay-binance-vision -n cg-ingest --ignore-not-found && kubectl apply -f ingest/k8s/replay.job.yaml
+# Adjust --symbol / --date / --speed / --run-id before applying. Requires cg-ingest/cg-ingest-env (`make secrets`).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: replay-binance-vision
+  namespace: cg-ingest
+  labels: {app: replay, app.kubernetes.io/part-of: cryptoguard}
+spec:
+  ttlSecondsAfterFinished: 3600
+  backoffLimit: 1
+  template:
+    metadata:
+      labels: {app: replay, app.kubernetes.io/part-of: cryptoguard}
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: replay
+          image: cg-ingest:dev
+          imagePullPolicy: IfNotPresent
+          args:
+            - replay.binance_vision
+            - --symbol
+            - BTCUSDT
+            - --date
+            - "2026-11-16"
+            - --speed
+            - "50"
+            - --run-id
+            - auto
+          envFrom:
+            - secretRef:
+                name: cg-ingest-env
+          env:
+            - {name: CG_PROFILE, value: local}
+            - {name: CG_KAFKA__BOOTSTRAP_SERVERS, value: cg-kafka-kafka-bootstrap.cg-kafka:9092}
+            - {name: CG_STORAGE__ENDPOINT, value: http://cg-minio.cg-storage:9000}
+            - {name: AWS_REGION, value: us-east-1}
+          resources: {requests: {memory: 256Mi, cpu: 100m}, limits: {memory: 512Mi}}

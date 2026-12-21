@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mở rộng CryptoGuard</title>
+<meta name="claude:search" content="Báo cáo đề xuất mở rộng dự án Big Data CryptoGuard: thêm sáu dạng xử lý dữ liệu mới và chín dataset có sẵn đã kiểm chứng. Người đọc xem bảng ưu tiên, chân dung người dùng, kịch bản thực tế, kiến trúc sau mở rộng và lộ trình phân công. Trình bày như một bản báo cáo phân tích, chữ đen trên nền trắng với một mảng vàng làm điểm nhấn.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: báo cáo phân tích cho nhóm kỹ thuật: kết luận trước, số liệu kiểm chứng, giọng điềm tĩnh.
+   IDEA: một bản audit report của bàn giám sát thị trường: bảng ưu tiên như ma trận rủi ro.
+   PICTURE: ma trận đề xuất × chân dung người dùng ngay màn hình đầu, một mảng vàng sau con số chính.
+   COLOUR and TYPE: trắng, mực #101418, vàng #ffd84a chỉ sau con số chính, xám slate; đêm #101418. Manrope.
+   LAYOUT: con số + ma trận trên cùng, rồi các phần có tiêu đề nêu luận điểm, bảng chi tiết bên dưới. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--muted:light-dark(#566270,#9aa6b2);--line:light-dark(#e3e7ec,#26303a);--soft:light-dark(#f4f6f8,#171d24);--slate:light-dark(#3b4a5a,#b8c4cf);--y:#ffd84a;--yink:#101418;--ok:light-dark(#1f7a4d,#5fd09a);--mid:light-dark(#9a6a00,#f0c24b);--hard:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.w{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;font-weight:800;margin:6px 0 14px;text-wrap:balance;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.15;font-weight:800;margin:0 0 8px;text-wrap:balance}
+h3{font-size:19px;line-height:1.3;margin:26px 0 8px;font-weight:700}
+p{margin:0 0 12px;max-width:72ch}
+.kick{font-size:14px;color:var(--muted);font-weight:600}
+.lead{font-size:17px;color:var(--slate);max-width:78ch}
+a{color:inherit;text-underline-offset:3px}
+code{font:13.5px/1.4 ui-monospace,Consolas,monospace;background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.nav{position:static;display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;padding:10px max(5vw,16px);border-block:1px solid var(--line);background:var(--bg)}
+@media(min-width:900px){.nav{position:sticky;top:0;z-index:5}}
+.nav a{flex:none;text-decoration:none;font-size:14px;font-weight:600;padding:8px 12px;border-radius:999px;color:var(--slate);min-height:40px;display:flex;align-items:center}
+.nav a:hover,.nav a:focus-visible{background:var(--soft);color:var(--ink);outline:none}
+html{scroll-padding-top:72px}
+.hero{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.6fr);gap:clamp(20px,3vw,44px);align-items:start}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+.slab{background:var(--y);color:var(--yink);border-radius:10px;padding:18px 20px;margin:16px 0 14px}
+.slab b{display:block;font-size:clamp(34px,4.4vw,48px);line-height:1;font-weight:800}
+.slab span{font-size:15px;font-weight:600}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.facts div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.facts b{display:block;font-size:24px;font-weight:800;line-height:1.1}
+.facts span{font-size:13px;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--muted);font-weight:700;background:var(--soft)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mx td,.mx th{text-align:center;vertical-align:middle}.mx td:first-child,.mx th:first-child{text-align:left}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--ink)}
+.dot.h{background:transparent;border:2px solid var(--ink)}
+.lvl{display:inline-block;font-size:12.5px;font-weight:700;padding:2px 9px;border-radius:999px;border:1.5px solid currentColor;white-space:nowrap}
+.e1{color:var(--ok)}.e2{color:var(--mid)}.e3{color:var(--hard)}
+.tier{font-weight:800}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:860px){.grid2,.grid3{grid-template-columns:1fr}}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h4{margin:0 0 6px;font-size:16px}
+.card p,.card li{font-size:15px}
+.card ul{margin:6px 0 0;padding-left:18px}
+.prop{border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.4vw,26px);margin:16px 0}
+.prop header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;margin-bottom:8px}
+.prop header h3{margin:0;font-size:21px}
+.kv{display:grid;grid-template-columns:150px minmax(0,1fr);gap:6px 16px;font-size:15px;margin-top:10px}
+.kv dt{font-weight:700;color:var(--slate)}.kv dd{margin:0}
+@media(max-width:600px){.kv{grid-template-columns:1fr}.kv dt{margin-top:8px}}
+.lane{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px dashed var(--line);align-items:start}
+.lane:last-child{border-bottom:0}
+@media(max-width:700px){.lane{grid-template-columns:1fr}}
+.lane .lb{font-weight:800;font-size:14px}.lane .lb small{display:block;font-weight:600;color:var(--muted);font-size:12.5px}
+.steps{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.st{border:1.5px solid var(--line);border-radius:8px;padding:5px 9px;font-size:13.5px;background:var(--bg)}
+.st.new{border-color:var(--ink);font-weight:700}
+.ar{color:var(--muted)}
+.lane.isnew .lb::after{content:"mới";display:inline-block;margin-left:8px;font-size:11.5px;background:var(--y);color:var(--yink);padding:1px 7px;border-radius:999px;vertical-align:2px}
+.note{font-size:13.5px;color:var(--muted)}
+.callout{border-left:4px solid var(--y);background:var(--soft);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+.scroll{overflow-x:auto}
+footer{color:var(--muted);font-size:13.5px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:700;color:var(--muted)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+
+<section class="band"><div class="w hero">
+  <div>
+    <div class="kick">CryptoGuard · Đề xuất mở rộng xử lý dữ liệu · 08/12/2026</div>
+    <h1>Thêm 6 dạng xử lý, dùng 9 dataset có sẵn để huấn luyện và đánh giá</h1>
+    <p class="lead">Hiện dự án có hai luồng: real-time và batch. Các nền tảng thật trong lĩnh vực này (giám sát thị trường, KYT, điều tra on-chain) còn dùng thêm graph ML, chấm điểm trực tuyến, kiểm định thống kê, phân tích order book, mô phỏng và vòng phản hồi từ người điều tra. Đề xuất ưu tiên những hướng <b>có dataset gắn nhãn sẵn</b>, vì đó là điểm yếu lớn nhất hiện nay: dữ liệu pump có thật rất ít.</p>
+    <div class="slab"><b>9 dataset</b><span>đều đã kiểm tra là còn tải được ngày 08/12/2026, gồm 5 bộ có nhãn để huấn luyện</span></div>
+    <div class="facts">
+      <div><b>822.942</b><span>ví Bitcoin trong Elliptic++, 14.266 ví gắn nhãn bất hợp pháp</span></div>
+      <div><b>122 nghìn</b><span>subgraph rửa tiền gắn nhãn trong Elliptic2</span></div>
+      <div><b>28</b><span>typology rửa tiền trong SAML-D (theo tác giả)</span></div>
+      <div><b>~30 giây</b><span>một bản ghi độ sâu order book futures Binance (bookDepth)</span></div>
+    </div>
+  </div>
+  <div>
+    <h3 style="margin-top:4px">Đề xuất nào phục vụ ai</h3>
+    <div class="scroll"><table class="mx">
+      <thead><tr><th>Đề xuất (dạng xử lý mới)</th><th>Giám sát thị trường</th><th>AML / KYT</th><th>Điều tra viên</th><th>Nhà đầu tư</th><th>Quản lý / nghiên cứu</th><th>Dataset sẵn</th><th>Độ khó</th></tr></thead>
+      <tbody>
+        <tr><td><b>P1</b> Graph ML trên ví và giao dịch</td><td></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td></td><td><span class="dot h"></span></td><td>Có nhãn</td><td><span class="lvl e2">Vừa</span></td></tr>
+        <tr><td><b>P2</b> Mô phỏng typology + bơm sự kiện giả</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td></td><td></td><td><span class="dot h"></span></td><td>Có nhãn</td><td><span class="lvl e1">Dễ</span></td></tr>
+        <tr><td><b>P3</b> Kiểm định thống kê volume ảo</td><td><span class="dot"></span></td><td></td><td></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td>Có, không nhãn</td><td><span class="lvl e1">Dễ</span></td></tr>
+        <tr><td><b>P4</b> Order book và phái sinh</td><td><span class="dot"></span></td><td></td><td></td><td><span class="dot h"></span></td><td><span class="dot h"></span></td><td>Có, không nhãn</td><td><span class="lvl e2">Vừa</span></td></tr>
+        <tr><td><b>P5</b> Chấm điểm ví nạp trực tuyến (KYT)</td><td></td><td><span class="dot"></span></td><td><span class="dot h"></span></td><td></td><td></td><td>Có nhãn</td><td><span class="lvl e2">Vừa</span></td></tr>
+        <tr><td><b>P6</b> Vòng phản hồi và mô hình bóng</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot h"></span></td><td></td><td></td><td>Tự tạo</td><td><span class="lvl e3">Khó</span></td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">● phục vụ trực tiếp · ○ phục vụ gián tiếp. Thứ tự khuyến nghị: làm P3, P1, P2 trước (dataset sẵn, rủi ro thấp), sau đó P4, P5; P6 nếu còn thời gian.</p>
+  </div>
+</div></section>
+
+<nav class="nav" aria-label="Mục lục">
+  <a href="#platforms">Nền tảng tương tự</a><a href="#personas">Chân dung người dùng</a><a href="#scenarios">Kịch bản</a><a href="#proposals">6 đề xuất</a><a href="#datasets">Dataset</a><a href="#arch">Kiến trúc</a><a href="#plan">Lộ trình</a><a href="#risks">Lưu ý</a>
+</nav>
+
+<section class="band" id="platforms"><div class="w">
+  <h2>Các nền tảng thật đều dùng nhiều hơn hai luồng xử lý</h2>
+  <p>Mỗi nền tảng dưới đây giải một phần của cùng bài toán. Cột cuối là điều CryptoGuard nên học, chứ không phải sao chép sản phẩm.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Nền tảng</th><th>Làm gì</th><th>Dạng xử lý nổi bật</th><th>CryptoGuard học được</th></tr></thead>
+    <tbody>
+      <tr><td><b>Chainalysis</b> (KYT, Reactor)</td><td>Giám sát giao dịch theo thời gian thực cho sàn; công cụ điều tra dòng tiền</td><td>Chấm điểm rủi ro trực tuyến; duyệt graph nhiều bước</td><td>Tách hai sản phẩm: API chấm điểm nhanh (P5) và màn hình điều tra graph (P1)</td></tr>
+      <tr><td><b>Elliptic</b></td><td>Sàng lọc ví và giao dịch; đã công bố dataset Elliptic và Elliptic2</td><td>Graph ML, phân loại subgraph</td><td>Dùng chính dataset họ công bố để huấn luyện và so sánh (P1)</td></tr>
+      <tr><td><b>TRM Labs</b></td><td>Giám sát giao dịch, điều tra đa chuỗi</td><td>Gom ví theo thực thể, truy vết qua cầu nối</td><td>Gom địa chỉ theo thực thể trước khi chấm điểm (P1, P5)</td></tr>
+      <tr><td><b>Solidus Labs</b> (HALO)</td><td>Giám sát thao túng thị trường crypto, kết hợp dữ liệu on-chain</td><td>Phát hiện mẫu trên lệnh và giao dịch, quản lý case</td><td>Đúng hướng của CryptoGuard; bổ sung order book (P4) và case workflow (P6)</td></tr>
+      <tr><td><b>Nasdaq SMARTS</b>, <b>Eventus Validus</b></td><td>Giám sát giao dịch truyền thống cho sàn và công ty môi giới</td><td>Phát hiện spoofing/layering trên order book, phát lại thị trường</td><td>Spoofing cần dữ liệu độ sâu order book, không chỉ trade (P4)</td></tr>
+      <tr><td><b>Kaiko</b></td><td>Dữ liệu thị trường chuẩn hóa từ nhiều sàn</td><td>Chuẩn hóa đa nguồn, chất lượng dữ liệu</td><td>Normalizer của R2 chính là lớp này; đo chất lượng (O7)</td></tr>
+      <tr><td><b>Nansen</b>, <b>Arkham</b></td><td>Nhãn ví, theo dõi dòng tiền của các thực thể</td><td>Gán nhãn và gom thực thể ở quy mô lớn</td><td>Dùng bộ nhãn công khai (eth-labels) làm nhãn ví sàn (P5)</td></tr>
+      <tr><td><b>Dune</b></td><td>SQL trên dữ liệu blockchain đã giải mã</td><td>Truy vấn ad-hoc; engine DuneSQL xây trên Trino</td><td>Trino + Iceberg của nhóm cho phép điều tra viên tự truy vấn (P1)</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section class="band" id="personas" style="background:var(--soft)"><div class="w">
+  <h2>Năm chân dung người dùng, mỗi người cần một kiểu xử lý khác</h2>
+  <div class="grid3" style="margin-top:14px">
+    <div class="card" style="background:var(--bg)"><h4>Chuyên viên giám sát thị trường (ở sàn)</h4><p>Muốn biết trong vài chục giây coin nào đang bị thao túng, và xem lại order book quanh thời điểm đó.</p><ul><li>Cần: cảnh báo real-time ít báo sai, phát lại thị trường</li><li>Đo bằng: độ trễ phát hiện, số cảnh báo sai mỗi ngày</li></ul></div>
+    <div class="card" style="background:var(--bg)"><h4>Chuyên viên AML / KYT (ở sàn)</h4><p>Mỗi lệnh nạp tiền phải được chấm điểm trước khi ghi có vào tài khoản khách.</p><ul><li>Cần: API trả điểm rủi ro trong vài trăm mili giây, có lý do</li><li>Đo bằng: độ trễ API, tỷ lệ phải xem xét thủ công</li></ul></div>
+    <div class="card" style="background:var(--bg)"><h4>Điều tra viên</h4><p>Sau một vụ hack hay lừa đảo, cần truy tiền đi qua nhiều lớp ví và biết ví nào cùng một chủ.</p><ul><li>Cần: duyệt graph, gom thực thể, SQL tự do, xuất báo cáo</li><li>Đo bằng: thời gian từ địa chỉ ban đầu tới ví sàn</li></ul></div>
+    <div class="card" style="background:var(--bg)"><h4>Nhà đầu tư / nhà phân tích</h4><p>Trước khi mua một coin nhỏ, muốn biết volume là thật hay ảo và coin có đang bị bơm không.</p><ul><li>Cần: điểm "volume ảo" theo cặp và theo sàn, lịch sử pump</li><li>Đo bằng: độ ổn định của chỉ số theo thời gian</li></ul></div>
+    <div class="card" style="background:var(--bg)"><h4>Cơ quan quản lý / nhà nghiên cứu</h4><p>Cần ước tính quy mô wash trading theo sàn và báo cáo định kỳ có phương pháp rõ ràng.</p><ul><li>Cần: kiểm định thống kê lặp lại được, dữ liệu lịch sử dài</li><li>Đo bằng: tính tái lập của kết quả</li></ul></div>
+    <div class="card" style="background:var(--bg)"><h4>Điều nhóm rút ra</h4><p>Hai luồng hiện tại chủ yếu phục vụ người đầu tiên. Bốn người còn lại cần <b>graph</b>, <b>chấm điểm trực tuyến</b>, <b>kiểm định thống kê</b> và <b>vòng phản hồi</b>: đó là P1–P6.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="scenarios"><div class="w">
+  <h2>Chín kịch bản thực tế, mỗi kịch bản gắn với một dạng xử lý</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Kịch bản</th><th>Ai gặp</th><th>Dữ liệu</th><th>Dạng xử lý</th><th>Đề xuất</th></tr></thead>
+    <tbody>
+      <tr><td>Một nhóm Telegram hẹn giờ bơm coin nhỏ</td><td>Giám sát, nhà đầu tư</td><td>Trades WS, pump dataset</td><td>Stream + CEP (đã có)</td><td>Hiện có · P2 đo recall</td></tr>
+      <tr><td>Một cặp giao dịch có volume lớn nhưng giá gần như không đổi</td><td>Nhà đầu tư, quản lý</td><td>binance.vision trades</td><td>Kiểm định phân phối (Benford, số tròn)</td><td>P3</td></tr>
+      <tr><td>Lệnh lớn xuất hiện ở order book rồi biến mất trước khi khớp</td><td>Giám sát</td><td>bookDepth, Tardis mẫu, WS depth</td><td>Chuỗi thời gian + mẫu sự kiện</td><td>P4</td></tr>
+      <tr><td>Open interest tăng vọt, tỷ lệ long/short lệch rồi giá sập</td><td>Giám sát, quản lý</td><td>Futures metrics (5 phút)</td><td>Phát hiện điểm gãy chuỗi thời gian</td><td>P4</td></tr>
+      <tr><td>Khách nạp USDT từ một ví cách ví bị hack 2 bước</td><td>AML / KYT</td><td>wallet_risk, nhãn ví</td><td>Chấm điểm trực tuyến + feature store</td><td>P5</td></tr>
+      <tr><td>Tiền chia nhỏ qua nhiều lớp ví (peel chain, gom rồi tỏa)</td><td>AML, điều tra</td><td>Elliptic++, Elliptic2, ETH transfers</td><td>Motif graph, GNN phân loại subgraph</td><td>P1</td></tr>
+      <tr><td>Điều tra viên truy vết sau một vụ hack</td><td>Điều tra</td><td>wallet_edges, nhãn</td><td>Duyệt graph + SQL ad-hoc (Trino)</td><td>P1</td></tr>
+      <tr><td>Mô hình báo sai nhiều hơn khi thị trường đổi trạng thái</td><td>Giám sát</td><td>Nhãn từ case</td><td>Theo dõi drift, mô hình bóng</td><td>P6</td></tr>
+      <tr><td>Không đủ vụ pump thật để đo độ chính xác</td><td>Cả nhóm</td><td>IBM AML, SAML-D, sự kiện giả</td><td>Mô phỏng và bơm sự kiện có nhãn</td><td>P2</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section class="band" id="proposals" style="background:var(--soft)"><div class="w">
+  <h2>Sáu đề xuất chi tiết</h2>
+  <p>Mỗi đề xuất ghi rõ dữ liệu, dạng xử lý mới so với hai luồng hiện có, công nghệ, đầu ra, người làm và cách demo.</p>
+
+  <article class="prop" style="background:var(--bg)"><header><h3>P1 · Graph ML: phân loại ví và subgraph rửa tiền</h3><span class="lvl e2">Vừa</span><span class="tier">Đợt 1</span></header>
+    <p>Hiện tại graph chỉ dùng để lan truyền taint bằng công thức. Có thể học từ dữ liệu đã gắn nhãn thật, rồi áp phương pháp lên graph Ethereum của nhóm.</p>
+    <dl class="kv">
+      <dt>Dữ liệu</dt><dd><b>Elliptic</b> (Kaggle): 203.769 giao dịch Bitcoin, 4.545 bất hợp pháp, 42.019 hợp pháp. <b>Elliptic++</b> (GitHub): thêm 822.942 ví, 14.266 ví bất hợp pháp, 251.088 hợp pháp. <b>Elliptic2</b> (Kaggle): 122 nghìn subgraph gắn nhãn trong graph nền 49 triệu node, 196 triệu cạnh. <b>Ethereum Fraud Detection</b> (Kaggle): đặc trưng dạng bảng của khoảng 9.800 tài khoản Ethereum (theo trang dataset).</dd>
+      <dt>Dạng xử lý mới</dt><dd>Graph analytics và graph ML: tìm motif (gom rồi tỏa, chuỗi bóc tách), node classification bằng GNN, subgraph classification; so sánh với baseline cây quyết định trên đặc trưng bảng.</dd>
+      <dt>Công nghệ</dt><dd>GraphFrames (Spark) để tìm motif ở quy mô lớn; PyTorch Geometric chạy CPU cho Elliptic/Elliptic++; MLflow lưu kết quả. Elliptic2 đầy đủ quá lớn cho laptop: dùng một phần subgraph, chạy bản đầy đủ trên máy demo.</dd>
+      <dt>Đầu ra</dt><dd>Bảng so sánh mô hình (F1 lớp bất hợp pháp, chia theo thời gian), danh mục "hình dạng" rửa tiền, đặc trưng graph mới đưa vào <code>wallet_risk</code>.</dd>
+      <dt>Người làm</dt><dd>R4 (đặc trưng graph, GraphFrames), R5 (huấn luyện, đánh giá).</dd>
+      <dt>Demo</dt><dd>Huấn luyện trên các bước thời gian đầu, kiểm tra trên các bước sau; chỉ ra một subgraph bị phát hiện kèm hình vẽ.</dd>
+    </dl>
+  </article>
+
+  <article class="prop" style="background:var(--bg)"><header><h3>P2 · Mô phỏng typology và bơm sự kiện giả có nhãn</h3><span class="lvl e1">Dễ</span><span class="tier">Đợt 1</span></header>
+    <p>Giải hai vấn đề cùng lúc: thiếu nhãn (rất ít vụ pump thật còn dữ liệu) và cần chứng minh "Volume" của Big Data trên máy cá nhân.</p>
+    <dl class="kv">
+      <dt>Dữ liệu</dt><dd><b>IBM Transactions for AML</b> (Kaggle): sinh bằng mô phỏng agent hiệu chỉnh theo giao dịch thật, nhãn đầy đủ, có nhiều kích thước từ khoảng 5 triệu tới khoảng 180 triệu giao dịch (kiểm lại trên trang dataset). <b>SAML-D</b> (Kaggle): khoảng 9,5 triệu giao dịch, 28 typology gồm 11 bình thường và 17 đáng ngờ (theo mô tả của tác giả).</dd>
+      <dt>Dạng xử lý mới</dt><dd>Mô phỏng và bơm sự kiện: viết bộ sinh pump và wash trading giả rồi trộn vào luồng replay của R2 với nhãn chính xác; benchmark batch quy mô lớn trên IBM AML để đo thông lượng Spark theo số executor.</dd>
+      <dt>Công nghệ</dt><dd>Spark trên Iceberg, Kafka replay topic <code>replay.*</code> đã có, Airflow để chạy lặp, Grafana để vẽ thông lượng.</dd>
+      <dt>Đầu ra</dt><dd>Đường cong recall theo cường độ pump giả; bảng thông lượng theo kích thước dữ liệu (Small chạy trên laptop, Medium/Large trên máy demo).</dd>
+      <dt>Người làm</dt><dd>R2 (bơm vào replay), R3 (chạy detector), R4 (IBM AML, SAML-D trên Spark), R5 (đánh giá).</dd>
+      <dt>Demo</dt><dd>Bơm 50 pump giả với độ mạnh khác nhau và cho thấy detector bắt được bao nhiêu; phát lại các typology "gom rồi tỏa" và "vòng tròn" của IBM AML.</dd>
+    </dl>
+  </article>
+
+  <article class="prop" style="background:var(--bg)"><header><h3>P3 · Kiểm định thống kê để ước tính volume ảo</h3><span class="lvl e1">Dễ</span><span class="tier">Đợt 1</span></header>
+    <p>Wash trading rất khó bắt bằng một rule, nhưng để lại dấu vết trong <b>phân phối</b> kích thước lệnh. Hướng này đã được dùng trong nghiên cứu "Crypto Wash Trading" của Cong và cộng sự.</p>
+    <dl class="kv">
+      <dt>Dữ liệu</dt><dd>binance.vision trades (đã dùng ở BAT-04), mở rộng ra nhiều cặp; trade live của các sàn khác từ collector.</dd>
+      <dt>Dạng xử lý mới</dt><dd>Kiểm định thống kê theo lô: luật Benford cho chữ số đầu của khối lượng, độ tập trung tại số tròn (0,1; 0,5; 1 coin), đuôi phân phối dạng luật lũy thừa, so sánh với cặp đối chứng có volume thật.</dd>
+      <dt>Công nghệ</dt><dd>Spark (tổng hợp phân phối theo sàn, cặp, ngày), Iceberg <code>gold.wash_index_daily</code>, Trino + Superset để xem.</dd>
+      <dt>Đầu ra</dt><dd>"Chỉ số nghi ngờ volume ảo" cho từng cặp và từng sàn theo ngày, kèm giá trị p của từng kiểm định.</dd>
+      <dt>Người làm</dt><dd>R4 (job Spark), R3 (định nghĩa kiểm định, dùng chung hàm thuần), R5 (dashboard).</dd>
+      <dt>Demo</dt><dd>Bảng xếp hạng các cặp đáng ngờ nhất và biểu đồ phân phối chữ số đầu so với đường Benford.</dd>
+    </dl>
+  </article>
+
+  <article class="prop" style="background:var(--bg)"><header><h3>P4 · Order book và thị trường phái sinh</h3><span class="lvl e2">Vừa</span><span class="tier">Đợt 2</span></header>
+    <p>Spoofing và thao túng qua phái sinh không nhìn thấy được nếu chỉ có dữ liệu trade. Binance công khai sẵn độ sâu order book và chỉ số phái sinh theo ngày.</p>
+    <dl class="kv">
+      <dt>Dữ liệu</dt><dd><b>Binance futures bookDepth</b>: độ sâu theo các mức ±1% tới ±5% so với giá, khoảng 30 giây một bản ghi (cột <code>timestamp, percentage, depth, notional</code>, đã đọc thử ngày 01/06/2025). <b>Binance futures metrics</b>: 5 phút một bản ghi, gồm open interest, tỷ lệ long/short của top trader, tỷ lệ khối lượng taker mua/bán. <b>Tardis.dev</b>: file mẫu order book 25 mức miễn phí (ví dụ ngày 01/01/2024, tải không cần key). Luồng live: WebSocket depth của Binance (task ING-13).</dd>
+      <dt>Dạng xử lý mới</dt><dd>Phân tích chuỗi thời gian: chỉ số mất cân bằng độ sâu, độ sâu "biến mất" ngay trước khi giá chạy, phát hiện điểm gãy trên open interest; mẫu sự kiện kiểu CEP (độ sâu lớn xuất hiện, giá dịch chuyển, độ sâu rút đi).</dd>
+      <dt>Công nghệ</dt><dd>Flink (cửa sổ và CEP) cho luồng live; Spark cho lịch sử; hàm đặc trưng thuần trong <code>cryptoguard_common</code> dùng chung như hiện tại.</dd>
+      <dt>Đầu ra</dt><dd>Loại cảnh báo mới <code>SPOOFING_SUSPECTED</code> và <code>DERIVATIVES_SQUEEZE</code> (cần PR contract), biểu đồ độ sâu quanh từng cảnh báo.</dd>
+      <dt>Người làm</dt><dd>R2 (thu thập, chuẩn hóa depth), R3 (đặc trưng và mẫu), R4 (lịch sử).</dd>
+      <dt>Demo</dt><dd>Phát lại một ngày bookDepth, đánh dấu những lúc độ sâu một phía tăng gấp nhiều lần rồi biến mất.</dd>
+    </dl>
+  </article>
+
+  <article class="prop" style="background:var(--bg)"><header><h3>P5 · Chấm điểm ví nạp tiền trực tuyến (KYT)</h3><span class="lvl e2">Vừa</span><span class="tier">Đợt 2</span></header>
+    <p>Kiểu xử lý thứ ba ngoài stream và batch: <b>request–response</b>. Sàn hỏi "ví này có an toàn không" và cần câu trả lời ngay, với cùng đặc trưng đã dùng khi huấn luyện.</p>
+    <dl class="kv">
+      <dt>Dữ liệu</dt><dd><code>wallet_risk</code> và <code>wallet_edges</code> của R4; <b>eth-labels</b> (GitHub, vẫn được cập nhật năm 2026): nhãn địa chỉ công khai cho Ethereum và nhiều chuỗi EVM, dùng để điền <code>exchange_wallets.csv</code>; OFAC; Ethereum Fraud Detection (Kaggle) làm nhãn huấn luyện.</dd>
+      <dt>Dạng xử lý mới</dt><dd>Phục vụ trực tuyến và feature store: đặc trưng offline ở Iceberg, online ở Redis, ghép đúng thời điểm (point-in-time) để không rò rỉ tương lai khi huấn luyện.</dd>
+      <dt>Công nghệ</dt><dd>FastAPI (R5), Redis (đã có), Feast làm feature store (R1 dựng), mô hình từ MLflow, giải thích bằng SHAP.</dd>
+      <dt>Đầu ra</dt><dd><code>POST /screen</code> trả điểm, mức độ, lý do và đường đi tới ví bẩn gần nhất; đo p95 độ trễ.</dd>
+      <dt>Người làm</dt><dd>R5 (API, mô hình), R4 (đặc trưng), R1 (Feast, Redis, đo tải).</dd>
+      <dt>Demo</dt><dd>Gửi liên tiếp các địa chỉ: ví sàn, ví cách ví OFAC 1 bước, ví sạch; hiển thị điểm và lý do trong dưới 300 ms.</dd>
+    </dl>
+  </article>
+
+  <article class="prop" style="background:var(--bg)"><header><h3>P6 · Vòng phản hồi từ điều tra viên và mô hình bóng</h3><span class="lvl e3">Khó</span><span class="tier">Đợt 3</span></header>
+    <p>Nền tảng thật cải thiện nhờ người dùng đánh dấu cảnh báo đúng hay sai. Nhóm có thể làm phiên bản nhỏ: nhãn từ trang case quay lại huấn luyện.</p>
+    <dl class="kv">
+      <dt>Dữ liệu</dt><dd>Nhãn do người dùng gán trên trang case (Mongo), kết hợp nhãn từ P2.</dd>
+      <dt>Dạng xử lý mới</dt><dd>Học chủ động (ưu tiên cho người gán nhãn những case mô hình phân vân nhất); mô hình bóng: hai phiên bản cùng chấm điểm trong Flink nhưng chỉ bản chính phát cảnh báo; theo dõi drift của phân phối đặc trưng.</dd>
+      <dt>Công nghệ</dt><dd>MLflow registry (champion/challenger), Flink, Grafana cho drift.</dd>
+      <dt>Đầu ra</dt><dd>Bảng so sánh bản chính và bản bóng trên cùng luồng dữ liệu; biểu đồ drift theo ngày.</dd>
+      <dt>Người làm</dt><dd>R5 (giao diện gán nhãn, huấn luyện lại), R3 (chấm điểm song song).</dd>
+      <dt>Demo</dt><dd>Gán nhãn 20 case, huấn luyện lại, cho thấy bản mới giảm báo sai trên cùng một lần replay.</dd>
+    </dl>
+  </article>
+
+  <div class="callout"><b>Hướng phụ, làm nếu còn thời gian:</b> tín hiệu bối cảnh (chỉ số Fear &amp; Greed hằng ngày, API miễn phí không cần key; GDELT đã có) để giảm báo sai khi cả thị trường biến động; rug pull và MEV trên sàn phi tập trung, giải mã từ log Ethereum có sẵn trên AWS (khó, không có nhãn dễ lấy); gom địa chỉ theo thực thể bằng heuristic ví nạp tiền của sàn.</div>
+</div></section>
+
+<section class="band" id="datasets"><div class="w">
+  <h2>Chín dataset đã kiểm tra là còn tải được</h2>
+  <p>Kiểm tra ngày 08/12/2026: trang tồn tại và nội dung đúng như mô tả. Dataset trên Kaggle cần tài khoản miễn phí và API token.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Dataset</th><th>Nguồn</th><th>Quy mô</th><th>Nhãn</th><th>Dùng cho</th></tr></thead>
+    <tbody>
+      <tr><td><b>Elliptic</b></td><td>kaggle.com/datasets/ellipticco/elliptic-data-set</td><td>203.769 giao dịch Bitcoin</td><td>4.545 bất hợp pháp, 42.019 hợp pháp, còn lại chưa biết</td><td>P1</td></tr>
+      <tr><td><b>Elliptic++</b></td><td>github.com/git-disl/EllipticPlusPlus</td><td>203.769 giao dịch (183 đặc trưng), 822.942 ví</td><td>14.266 ví bất hợp pháp, 251.088 hợp pháp</td><td>P1</td></tr>
+      <tr><td><b>Elliptic2</b></td><td>kaggle.com/datasets/ellipticco/elliptic2-data-set</td><td>Graph nền 49 triệu node, 196 triệu cạnh</td><td>122 nghìn subgraph</td><td>P1 (máy demo)</td></tr>
+      <tr><td><b>IBM Transactions for AML</b></td><td>kaggle.com/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml</td><td>Nhiều kích thước, khoảng 5 triệu tới 180 triệu giao dịch</td><td>Đầy đủ (dữ liệu mô phỏng)</td><td>P2</td></tr>
+      <tr><td><b>SAML-D</b></td><td>kaggle.com/datasets/berkanoztas/synthetic-transaction-monitoring-dataset-aml</td><td>Khoảng 9,5 triệu giao dịch</td><td>28 typology</td><td>P2</td></tr>
+      <tr><td><b>Ethereum Fraud Detection</b></td><td>kaggle.com/datasets/vagifa/ethereum-frauddetection-dataset</td><td>Khoảng 9.800 tài khoản, dạng bảng</td><td>Gian lận / hợp lệ</td><td>P1, P5</td></tr>
+      <tr><td><b>eth-labels</b></td><td>github.com/dawsbot/eth-labels</td><td>Nhãn địa chỉ Ethereum và nhiều chuỗi EVM</td><td>Loại thực thể (sàn, dự án…)</td><td>P5, ví sàn</td></tr>
+      <tr><td><b>Binance futures bookDepth + metrics</b></td><td>data.binance.vision/data/futures/um/daily/</td><td>~27 nghìn dòng/ngày (bookDepth BTCUSDT), 288 dòng/ngày (metrics)</td><td>Không</td><td>P4</td></tr>
+      <tr><td><b>Tardis.dev mẫu miễn phí</b></td><td>datasets.tardis.dev (book_snapshot_25)</td><td>Order book 25 mức, file mẫu theo ngày</td><td>Không</td><td>P4</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">Đã thử nhưng loại: API blocks của Flashbots trả về 410 (ngừng hoạt động); trang tải dữ liệu lịch sử của OKX trả về 404; CryptoScamDB không cập nhật từ 04/2023. Vẫn giữ các nguồn đang dùng: binance.vision, AWS Public Blockchain, OFAC, pump-and-dump dataset của Sapienza.</p>
+</div></section>
+
+<section class="band" id="arch" style="background:var(--soft)"><div class="w">
+  <h2>Kiến trúc sau khi mở rộng: thêm bốn luồng, không thay đổi hai luồng cũ</h2>
+  <p>Mọi luồng mới dùng lại Kafka, Iceberg, Redis, MLflow và bộ hàm thuần đã có; vẫn chạy trên kind trong WSL2.</p>
+  <div class="card" style="background:var(--bg)">
+    <div class="lane"><div class="lb">Real-time<small>đã có</small></div><div class="steps"><span class="st">Sàn WS</span><span class="ar">→</span><span class="st">Kafka</span><span class="ar">→</span><span class="st">Flink normalizer + detector</span><span class="ar">→</span><span class="st">alerts</span><span class="ar">→</span><span class="st">API + dashboard</span><span class="ar">+</span><span class="st new">depth stream, CEP spoofing (P4)</span></div></div>
+    <div class="lane"><div class="lb">Batch<small>đã có</small></div><div class="steps"><span class="st">Airflow</span><span class="ar">→</span><span class="st">Bronze</span><span class="ar">→</span><span class="st">Spark</span><span class="ar">→</span><span class="st">Silver / Gold Iceberg</span><span class="ar">+</span><span class="st new">wash index (P3)</span><span class="st new">bookDepth, metrics (P4)</span></div></div>
+    <div class="lane isnew"><div class="lb">Graph ML<small>P1</small></div><div class="steps"><span class="st">wallet_edges, Elliptic++</span><span class="ar">→</span><span class="st new">motif GraphFrames</span><span class="ar">→</span><span class="st new">GNN (PyTorch Geometric)</span><span class="ar">→</span><span class="st">MLflow</span><span class="ar">→</span><span class="st">wallet_risk</span></div></div>
+    <div class="lane isnew"><div class="lb">Phục vụ trực tuyến<small>P5</small></div><div class="steps"><span class="st">POST /screen</span><span class="ar">→</span><span class="st new">Feast online (Redis)</span><span class="ar">→</span><span class="st">mô hình</span><span class="ar">→</span><span class="st">điểm + lý do &lt; 300 ms</span></div></div>
+    <div class="lane isnew"><div class="lb">Mô phỏng<small>P2</small></div><div class="steps"><span class="st new">bộ sinh pump / wash giả</span><span class="st new">IBM AML, SAML-D</span><span class="ar">→</span><span class="st">replay.* topic</span><span class="ar">→</span><span class="st">detector chế độ replay</span><span class="ar">→</span><span class="st">đánh giá có nhãn đầy đủ</span></div></div>
+    <div class="lane isnew"><div class="lb">Phản hồi<small>P6</small></div><div class="steps"><span class="st">trang case</span><span class="ar">→</span><span class="st new">nhãn người dùng</span><span class="ar">→</span><span class="st">huấn luyện lại</span><span class="ar">→</span><span class="st new">mô hình bóng trong Flink</span><span class="ar">→</span><span class="st new">drift</span></div></div>
+  </div>
+</div></section>
+
+<section class="band" id="plan"><div class="w">
+  <h2>Lộ trình: ba đợt, đợt 1 chỉ dùng dữ liệu đã có sẵn nhãn hoặc đã có trong hệ thống</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Đợt</th><th>Đề xuất</th><th>Việc cụ thể</th><th>Người làm</th><th>Ra sản phẩm gì</th></tr></thead>
+    <tbody>
+      <tr><td class="tier">1</td><td>P3</td><td>Job Spark tính phân phối và 3 kiểm định; bảng <code>gold.wash_index_daily</code></td><td>R4, R3</td><td>Bảng xếp hạng cặp đáng ngờ</td></tr>
+      <tr><td class="tier">1</td><td>P1</td><td>Tải Elliptic, Elliptic++; baseline bảng; GNN trên CPU; chia theo thời gian</td><td>R5, R4</td><td>Báo cáo so sánh mô hình trong MLflow</td></tr>
+      <tr><td class="tier">1</td><td>P2</td><td>Bộ sinh pump giả trộn vào replay; IBM AML bản Small trên laptop</td><td>R2, R3, R4</td><td>Đường cong recall, bảng thông lượng</td></tr>
+      <tr><td class="tier">2</td><td>P4</td><td>Thu thập bookDepth và metrics vào Bronze; đặc trưng độ sâu; luồng depth live</td><td>R2, R3, R4</td><td>Cảnh báo spoofing, biểu đồ độ sâu</td></tr>
+      <tr><td class="tier">2</td><td>P5</td><td>Feast (R1), API <code>/screen</code>, nhãn ví từ eth-labels</td><td>R5, R4, R1</td><td>API chấm điểm có p95 &lt; 300 ms</td></tr>
+      <tr><td class="tier">3</td><td>P6</td><td>Gán nhãn trên trang case; mô hình bóng; drift</td><td>R5, R3</td><td>So sánh bản chính và bản bóng</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">Phần R1: script tải dataset từ Kaggle (token để trong <code>.env</code>), bucket và quyền MinIO cho prefix mới (<code>research/</code>, <code>features/</code>), Feast + Redis cho P5, tăng tài nguyên trên máy demo cho Elliptic2 và IBM AML bản lớn. Loại cảnh báo mới ở P4 cần một PR thay đổi contract <code>alert.v1</code> theo quy trình.</p>
+</div></section>
+
+<section class="band" id="risks" style="background:var(--soft)"><div class="w">
+  <h2>Lưu ý trước khi bắt đầu</h2>
+  <div class="grid2">
+    <div class="card" style="background:var(--bg)"><h4>Bitcoin khác Ethereum</h4><p>Elliptic là dữ liệu Bitcoin (mô hình UTXO), graph của nhóm là Ethereum (mô hình tài khoản). Dùng Elliptic để học phương pháp và so sánh mô hình; khi áp lên Ethereum phải tính lại đặc trưng và nói rõ điều này trong báo cáo.</p></div>
+    <div class="card" style="background:var(--bg)"><h4>Dữ liệu mô phỏng không thay dữ liệu thật</h4><p>IBM AML, SAML-D và pump giả chỉ chứng minh hệ thống bắt được những mẫu đã biết. Kết quả trên vụ pump thật (protocol O6) vẫn là thước đo chính.</p></div>
+    <div class="card" style="background:var(--bg)"><h4>Giới hạn của máy cá nhân</h4><p>Elliptic2 đầy đủ và IBM AML bản lớn cần máy demo hoặc chạy theo phần. Laptop 16 GB nên dùng Elliptic++ và IBM AML bản Small, đúng với <code>data_budget</code>.</p></div>
+    <div class="card" style="background:var(--bg)"><h4>Giấy phép và trích dẫn</h4><p>Mỗi dataset có điều khoản riêng: đọc license trên trang dataset trước khi dùng, trích dẫn bài báo gốc trong báo cáo, không đưa dữ liệu tải về vào git.</p></div>
+  </div>
+</div></section>
+
+<footer class="band"><div class="w">CryptoGuard · Đề xuất mở rộng xử lý dữ liệu · Nguồn và số liệu kiểm tra ngày 08/12/2026; số có chữ "khoảng" lấy từ mô tả của tác giả dataset, cần đối chiếu khi tải về · Chạy hoàn toàn trên WSL2 + kind (ADR-0007).</div></footer>
+</body>
+</html>
