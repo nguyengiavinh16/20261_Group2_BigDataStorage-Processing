@@ -190,6 +190,30 @@ def test_outage_marks_the_minutes_on_both_sides_until_the_day_is_filled(lakehous
     assert gold_symbol_features.incomplete_windows(only_vision).where("gap").count() == 0
 
 
+def test_late_trade_recomputes_only_its_minute_and_the_neighbours(lakehouse):
+    spark = lakehouse
+    minute = 60 * SECOND
+
+    def load(n, *trades):
+        stream_trades.load_batch(
+            frame(spark, [message(t, i, at_us=t["event_ts_us"]) for i, t in enumerate(trades)]),
+            n,
+            CFG,
+        )
+        return features(spark)
+
+    before = load(0, *(trade(i, ts_us=MIN_0 + i * minute) for i in (0, 1, 3, 4, 5, 6)))
+    assert {k[1] for k, r in before.items() if not r["is_complete"]} == {1, 3}
+    after = load(
+        1, trade(2, ts_us=MIN_0 + 1 * minute)
+    )  # hours of later minutes must not be recomputed
+    changed = {
+        k[1] for k, r in after.items() if r["computed_at_ts_us"] != before[k]["computed_at_ts_us"]
+    }
+    assert changed == {0, 1, 3}
+    assert all(r["is_complete"] for r in after.values())
+
+
 def test_stream_features_equal_the_batch_job(lakehouse):
     spark = lakehouse
     msgs = [message(trade(i, ts_us=MIN_0 + i * 7 * SECOND, qty=i + 1), i) for i in range(30)]

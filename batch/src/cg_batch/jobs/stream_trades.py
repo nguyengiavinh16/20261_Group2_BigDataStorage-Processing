@@ -231,9 +231,10 @@ def previous_windows(spark, catalog: str, first: dict[str, int], lookback_days: 
 def refresh_windows(spark, catalog: str, trades, lookback_days: int) -> int:
     """Recompute the windows of `trades` from everything Silver holds for them; returns how many.
 
-    Binance windows from the one before `trades` on are recomputed too: these trades can open a gap after it
-    (restart after an outage) or close one (late trades), which changes its is_complete.
+    The Binance windows right before and after them are recomputed too: these trades can open a gap there
+    (restart after an outage) or close one (late trades), which changes is_complete.
     """
+    from pyspark.sql import Window
     from pyspark.sql import functions as sf
 
     in_silver = spark.table(f"{catalog}.silver.trades")
@@ -244,19 +245,20 @@ def refresh_windows(spark, catalog: str, trades, lookback_days: int) -> int:
         .agg(sf.min(window_start()))
         .collect()
     }
-    scope, near = ["false"], ["false"]
+    scope = ["false"]
     for s, before in previous_windows(spark, catalog, first, lookback_days).items():
         start = min([*before, first[s]])
         scope.append(f"(symbol = '{s}' AND event_ts >= timestamp_micros({start}))")
-        # the older of two windows is read only as the left neighbour of the other one
-        near.append(f"(symbol = '{s}' AND window_start_ts_us >= {start + (len(before) == 2)})")
     windows = incomplete_windows(in_silver.where(" OR ".join(scope))).persist()
-    touched = (
-        trades.select("symbol", window_start().alias("w"))
-        .union(windows.where(" OR ".join(near)).select("symbol", "window_start_ts_us"))
-        .distinct()
-        .persist()
+    loaded = trades.select("symbol", window_start().alias("w")).distinct()
+    by_time = Window.partitionBy("symbol").orderBy("w")
+    near = (
+        windows.select("symbol", sf.col("window_start_ts_us").alias("w"))
+        .join(loaded.withColumn("hit", sf.lit(True)), ["symbol", "w"], "left")
+        .withColumn("near", sf.coalesce(sf.lag("hit").over(by_time), sf.lead("hit").over(by_time)))
+        .where("near")
     )
+    touched = loaded.union(near.select("symbol", "w")).distinct().persist()
     refresh = touched.collect()
     symbols = sorted({r["symbol"] for r in refresh})
     days = sorted({gold.utc_date(r["w"]).isoformat() for r in refresh})
