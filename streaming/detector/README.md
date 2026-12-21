@@ -1,5 +1,8 @@
 # Streaming detector
 
+[Bàn giao R3 và MLS-06 · Replay BTC và E-10 (HTML)](report/HANDOFF_R3_MLS06.vi.html)
+— Open the downloaded file in a browser for the run IDs, checks and remaining work.
+
 ## Modular Multi-Branch V2 · R3 local
 
 [Plan and architecture](NEXT_STEPS_R3.vi.html) · [Local results](report/V2.vi.md) ·
