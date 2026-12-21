@@ -68,6 +68,24 @@ def test_symbol_features_matches_the_shared_function_per_exchange_and_all():
         validate(f, "symbol_features_1m.v1")
 
 
+def test_window_source_is_the_published_file_when_it_has_any_trade_of_the_window():
+    trades = [
+        trade(DAY0 + 1, i=1) | {"source": "live"},
+        trade(DAY0 + 2, i=2)
+        | {"source": "binance_vision"},  # hole of the live stream, filled later
+        trade(DAY0 + 3, i=3) | {"source": "live"},
+        trade(DAY0 + 4, i=4, exchange="okx") | {"source": "live"},
+        trade(DAY0 + MIN, i=5) | {"source": "live"},
+    ]
+    assert gold.window_sources(trades, window_seconds=60) == {
+        ("binance", DAY0): "binance_vision",
+        ("ALL", DAY0): "binance_vision",
+        ("okx", DAY0): "live",
+        ("binance", DAY0 + MIN): "live",
+        ("ALL", DAY0 + MIN): "live",
+    }
+
+
 def test_baseline_counts_quiet_minutes_as_zero_and_skips_unknown_usd():
     feats = [
         minute(DAY0 + d * DAY, 600.0, d) for d in (0, 1)

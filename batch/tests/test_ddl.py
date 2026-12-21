@@ -1,4 +1,5 @@
 from cg_batch.ddl import created_object, default_ddl_path, split_statements, with_catalog
+from cg_batch.jobs import apply_ddl
 from cg_batch.spark_session import PACKAGES, spark_conf
 from cryptoguard_common.config import load_config
 from cryptoguard_common.paths import repo_root
@@ -16,6 +17,14 @@ def test_real_ddl_file_parses_into_namespaces_and_tables():
     assert len(tables) == 14
     assert {"cg.silver.trades", "cg.gold.pump_cases", "cg.gold.data_quality_daily"} <= set(tables)
     assert all("--" not in s for s in statements)
+
+
+def test_old_tables_get_the_added_columns_once(lakehouse):
+    table = "cg.gold.symbol_features_1m"
+    assert apply_ddl.add_columns(lakehouse, "cg") == []  # a new table already has them
+    lakehouse.sql(f"ALTER TABLE {table} DROP COLUMN source")
+    assert apply_ddl.add_columns(lakehouse, "cg") == [f"{table}.source"]
+    assert lakehouse.table(table).columns[-1] == "source"
 
 
 def test_split_keeps_quoted_semicolons_and_dashes():

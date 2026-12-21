@@ -104,7 +104,7 @@ def test_micro_batches_are_idempotent_and_late_trades_fix_their_window(lakehouse
     first = [
         message(trade(1), 0),
         message(trade(1), 1),  # same trade delivered twice
-        message(trade(2, ts_us=MIN_0 + 61 * SECOND), 2),
+        message(trade(3, ts_us=MIN_0 + 61 * SECOND), 2),
         message("{oops", 3),
     ]
     out = stream_trades.load_batch(frame(spark, first), 0, CFG)
@@ -118,6 +118,9 @@ def test_micro_batches_are_idempotent_and_late_trades_fix_their_window(lakehouse
     f = features(spark)
     assert set(f) == {("binance", 0), ("ALL", 0), ("binance", 1), ("ALL", 1)}
     assert f["binance", 0]["volume_usd"] == 2.0 and f["binance", 0]["volume_z"] == 0.0
+    assert not any(
+        r["is_complete"] for r in f.values()
+    )  # trade 2 is missing between the two minutes
 
     # crash before the checkpoint commit → Spark replays the same batch
     again = stream_trades.load_batch(frame(spark, first), 0, CFG)
@@ -130,15 +133,61 @@ def test_micro_batches_are_idempotent_and_late_trades_fix_their_window(lakehouse
         "{oops",
     )
 
-    # 10 minutes late, next micro-batch: minute 0 is recomputed from both trades, minute 1 is untouched
-    before = features(spark)["binance", 1]
-    late = [message(trade(3, qty=4.0), 4, at_us=MIN_0 + 600 * SECOND)]
+    # 10 minutes late, next micro-batch: minute 0 is recomputed from both trades; minute 1 only becomes complete
+    before = features(spark)["binance", 1].asDict()
+    late = [message(trade(2, qty=4.0), 4, at_us=MIN_0 + 600 * SECOND)]
     out = stream_trades.load_batch(frame(spark, late), 1, CFG)
-    assert (out["late"], out["windows"]) == (1, 1)
+    assert (out["late"], out["windows"]) == (1, 2)
     f = features(spark)
     assert f["binance", 0]["trade_count"] == 2 and f["binance", 0]["volume_usd"] == 10.0
     assert f["binance", 0]["volume_z"] == pytest.approx(volume_zscore(10.0, 2.0, 1.0))
-    assert f["binance", 1] == before
+    new = {"is_complete": True, "computed_at_ts_us": f["binance", 1]["computed_at_ts_us"]}
+    assert f["binance", 1].asDict() == before | new
+    assert all(r["is_complete"] for r in f.values())
+
+
+def test_outage_marks_the_minutes_on_both_sides_until_the_day_is_filled(lakehouse):
+    from pyspark.sql import functions as sf
+
+    spark = lakehouse
+    minute = 60 * SECOND
+
+    def load(n, *trades):
+        stream_trades.load_batch(
+            frame(spark, [message(t, i, at_us=t["event_ts_us"]) for i, t in enumerate(trades)]),
+            n,
+            CFG,
+        )
+        return {k: r["is_complete"] for k, r in features(spark).items()}
+
+    okx = {"exchange": "okx", "event_id": "okx:CGT-USDT:9", "trade_id": "9"}
+    assert all(load(0, *(trade(i, ts_us=MIN_0 + i * minute) for i in (0, 1, 2))).values())
+    assert {r["source"] for r in features(spark).values()} == {"live"}
+    # collector off for a day (gap across midnight), back at trade 9; OKX ids are not checked
+    back = 1440
+    got = load(
+        1, trade(9, ts_us=MIN_0 + back * minute), trade(9, ts_us=MIN_0 + back * minute, **okx)
+    )
+    incomplete = {("binance", 2), ("ALL", 2), ("binance", back), ("ALL", back)}
+    assert {k for k, ok in got.items() if not ok} == incomplete
+    assert ("okx", back) in got
+    # the next minute has no hole of its own, and does not hide the earlier one
+    got = load(2, trade(10, ts_us=MIN_0 + (back + 1) * minute))
+    assert {k for k, ok in got.items() if not ok} == incomplete
+
+    # binance.vision brings the lost trades: the batch job sees no gap, whatever days are loaded around
+    lost = [trade(i, ts_us=MIN_0 + 2 * minute + i * SECOND) for i in range(3, 9)]
+    trades = spark.table("cg.silver.trades")
+    filled = trades.unionByName(
+        spark.createDataFrame([t | {"source": "binance_vision"} for t in lost]).drop(
+            "schema_version"
+        ),
+        allowMissingColumns=True,
+    )
+    assert gold_symbol_features.incomplete_windows(trades).where("gap").count() == 2
+    assert gold_symbol_features.incomplete_windows(filled).where("gap").count() == 0
+    only_vision = trades.withColumn("source", sf.lit("binance_vision"))
+    assert gold_symbol_features.incomplete_windows(only_vision).where("gap").count() == 0
 
 
 def test_stream_features_equal_the_batch_job(lakehouse):
@@ -148,7 +197,10 @@ def test_stream_features_equal_the_batch_job(lakehouse):
         stream_trades.load_batch(frame(spark, part), n, CFG)
     cols = [c for c in gold.FEATURE_COLUMNS if c != "computed_at_ts_us"]
     streamed = spark.table("cg.gold.symbol_features_1m").select(*cols)
-    batch = gold_symbol_features.features_df(spark.table("cg.silver.trades"), 0).select(*cols)
+    trades = spark.table("cg.silver.trades")
+    batch = gold_symbol_features.mark_incomplete(
+        gold_symbol_features.features_df(trades, 0), gold_symbol_features.incomplete_windows(trades)
+    ).select(*cols)
     assert sorted(map(str, streamed.collect())) == sorted(map(str, batch.collect()))
 
 
