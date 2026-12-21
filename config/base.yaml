@@ -79,6 +79,7 @@ detector:
     price_change_pct_max: -10.0
 
 replay:
+  btc_rate_symbol: BTC-USDT                # opt-in replay only, previous closed 1m candle
   speed: 50.0                             # 1.0 = real time
   topic_prefix: replay.
 
