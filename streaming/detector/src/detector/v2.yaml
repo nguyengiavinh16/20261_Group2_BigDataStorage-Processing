@@ -4,6 +4,9 @@ preset: standard
 # E-10 reuses the price floor. The configured V1 price gate remains the MAD ceiling.
 e10_buy_ratio: 0.70
 e10_dump_pct: -10.0
+# Independent E-10 experiments. The peak uses pump_rule.price_change_pct_min.
+peak: false
+sequence: false
 alert_id_ttl_seconds: 86400
 history_minutes: 60
 min_samples: 12

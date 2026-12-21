@@ -308,6 +308,39 @@ into the four missing slots for both engines, solely to exercise scoring.
 Exclude this controlled run from threshold tuning and O6. See the
 [DET-02 findings](report/DET-02.vi.md) for the boundaries of this check.
 
+### DET-05 · Optional E-10 replay experiments
+
+Keep both switches off for the original E-10. To test the combined rule in an
+isolated replay, set the following variables before starting the Flink driver.
+
+```bash
+export CG_DETECTOR__PIPELINE=v2 CG_DETECTOR__V2__PRESET=e10
+export CG_DETECTOR__V2__CROSS=true CG_DETECTOR__V2__WASH=true
+export CG_DETECTOR__V2__PEAK=true CG_DETECTOR__V2__SEQUENCE=true
+```
+
+Use R4 hourly snapshots in the replay Redis database for the historical arm.
+Derive them with `cg_batch.gold.baseline_rows` and `redis_baseline_value` from
+prior UTC days with the same FX convention. Keep the snapshot date strictly
+before each scored replay day and respect M06 freshness. Use a separate empty
+database for the EMA arm. Save the snapshot payload, switches and run ID together.
+
+Either switch selects `pump-v2-e10-context` for the pump rule. The ordinary
+E-10 decision takes priority. Additional checks run only on complete, scored
+minutes and use the existing trade count, buy and volume gates.
+
+- **Peak** checks the high against the open using at least the original
+  configured pump price threshold. Buy share and trade count stop at the first
+  high in event order. Volume z-score uses the full minute.
+- **Sequence** requires a volume spike in the immediately preceding minute,
+  sufficient trades and buy dominance in both minutes, and the same baseline
+  source. Current volume must reach its baseline mean and the minute must rise.
+  The current close versus the previous open must clear the adaptive price gate.
+
+Both decisions are timestamped at the confirming window. Read each reason's
+description for its time span. Evidence retains the actual one-minute feature.
+Count unique events separately from repeated windows and the ALL mirror.
+
 ## M06 · Redis baseline and EMA
 
 ### DET-03 · Compare three baseline policies
