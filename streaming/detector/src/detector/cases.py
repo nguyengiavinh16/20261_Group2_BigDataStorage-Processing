@@ -1,6 +1,7 @@
 """Case grouping, window transitions and Alert v1 construction (DET-06)."""
 
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from cryptoguard_common.features import severity
@@ -82,7 +83,21 @@ def advance_case(
     gap_us: int,
 ) -> tuple[CaseProgress, RuleHit | None]:
     """Advance one key, retaining the first alert for each observed window."""
-    feature = scored.feature
+    return transition_case(
+        previous,
+        scored.feature,
+        gap_us,
+        lambda active: evaluate_scored_feature(scored, pump_rule, dump_rule, pump_case_open=active),
+    )
+
+
+def transition_case(
+    previous: CaseProgress | None,
+    feature: dict,
+    gap_us: int,
+    decide: Callable[[bool], RuleHit | None],
+) -> tuple[CaseProgress, RuleHit | None]:
+    """Use the pre-window case for every branch. Assign only the final decision."""
     start_us = feature["window_start_ts_us"]
     if previous is not None:
         if start_us < previous.window_start_ts_us:
@@ -91,9 +106,7 @@ def advance_case(
             return previous, None
 
     case = _active_case(previous.case if previous else None, start_us, gap_us)
-    hit = evaluate_scored_feature(
-        scored, pump_rule, dump_rule, pump_case_open=bool(case and case.has_pump)
-    )
+    hit = decide(bool(case and case.has_pump))
     if hit is not None:
         case = _assign_case(
             case,

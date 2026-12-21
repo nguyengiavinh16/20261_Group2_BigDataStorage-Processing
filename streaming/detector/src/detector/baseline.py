@@ -13,6 +13,7 @@ from cryptoguard_common.features import volume_zscore
 from cryptoguard_common.timeutil import US_PER_SECOND, UTC
 
 if TYPE_CHECKING:
+    from detector.multibranch import MinuteInputs
     from detector.onchain import InflowSignal
 
 
@@ -77,6 +78,7 @@ class ScoredFeature:
     baseline_source: str | None
     redis_status: str
     inflow: "InflowSignal | None" = None
+    minute: "MinuteInputs | None" = None
 
 
 def _finite_number(value) -> bool:

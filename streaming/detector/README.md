@@ -1,5 +1,167 @@
 # Streaming detector
 
+## Modular Multi-Branch V2 · R3 local
+
+[Plan and architecture](NEXT_STEPS_R3.vi.html) · [Local results](report/V2.vi.md) ·
+[Measurements and Kafka offsets](report/V2.local.json) ·
+[E-10, recovery, R2 and R5 follow-up](report/V2.next.vi.md) ·
+[Event metrics](report/V2.next.json) · [Flink runs](report/V2.next.flink.json)
+
+V1 remains the default. The same job selects one reducer on startup. For a local
+trial, follow M12 below to prepare a disposable Kafka broker, the connector JAR,
+separate live and replay Redis URLs and cached GVT/GTO inputs. Run from the repo
+root with Python 3.11. Use a fresh output path for each trial.
+
+```bash
+export PYTHONPATH="$PWD/libs/common/src:$PWD/streaming/detector/src:$PWD/ml/src"
+export CG_PROFILE=local CG_DETECTOR__PIPELINE=v2
+export CG_DETECTOR__V2__CROSS=true CG_DETECTOR__V2__WASH=true
+python -m detector.job --mode replay --replay-run-id "$RUN_ID" --preview
+```
+
+Finish producing the selected run first. Remove `--preview` for Kafka output.
+Keep separate checkpoints, Redis DBs and replay IDs. Stop V2 before switching
+back to `CG_DETECTOR__PIPELINE=v1`. Restore a compatible V1 checkpoint and verify
+the input offsets and open cases before resuming. Do not restore V2 case state
+as V1. The alert sink remains at-least-once.
+
+### Settings and evidence
+
+The local profile supplies the pump, dump, watermark, case and baseline settings.
+The driver merges [R3 experiment defaults](src/detector/v2.yaml) with
+`detector.v2` from `load_config()`. Override a leaf with e.g.
+`CG_DETECTOR__V2__RULES__CROSS_BOOST=0.04`. No shared profile edit is needed.
+
+| Switch under `CG_DETECTOR__V2__` | Default | Scope |
+|---|---|---|
+| `ADAPTIVE` | true | Clamp the median plus six MADs of prior scored minute returns to 5% through the static price threshold. Use at least 12 valid minutes in the preceding hour. Fallback on zero MAD, insufficient history or incomplete data. |
+| `PRESET` | standard | `e10` uses a 5% price floor, buy ratio ≥ 0.70 and dump ≤ −10%. The adaptive branch can raise the price gate to the configured ceiling. |
+| `CROSS` | false | Require price ≥ 1.03× and volume ≥ 2× against a strict majority of other complete venues in that minute. Each venue needs ≥ 3 trades and ≥ 100 USD. At most one boost. |
+| `WASH` | false | Check quantity entropy, repeats, alternating sides, narrow price range and volume. Diagnostic only, since public data lacks account IDs. |
+| `WALLET` | false | Live only. Read confirmed ETH transfers and Redis wallet data, then freeze the exchange total at the market decision. |
+| `MODEL` | false | Load one pinned R5 model at worker startup. Demo artifacts may only contribute to replay. |
+| `ALERT_ID_TTL_SECONDS` | 86400 | Reuse the first alert on retry via Redis 7. Zero disables this guard. Preview is read-only. |
+
+Use the standard preset with all five switches off to check V1 parity. The private five-minute context
+uses actual side volumes and a time-bounded history keyed by run, symbol and
+venue. It never delays a minute, creates a second alert or changes feature JSON.
+Revisions replace their own minute. An already emitted alert keeps its original
+evidence. Pump decisions with a modified price threshold carry `+mad-v2` and
+the actual threshold. Contributing optional rules append their versions.
+
+New metrics include `cg_detector_decisions_total{outcome}` for the first
+decision per minute, `cg_detector_signals_total{branch,status}`,
+`cg_detector_complete_5m_total`, `cg_detector_revised_features_total`,
+`cg_detector_baseline_lookups_total` and the `cg_detector_redis_get_us`
+histogram. For a common interval, the cache hit fraction is one minus the GET
+count divided by lookups. A failed GET still consumes time. Invalid future
+timestamps are rejected before deduplication and event-time assignment using
+the processing clock plus the configured watermark tolerance.
+
+#### Recovery and handoff checks
+
+Redis 7 `SET NX GET EX` retains the first complete alert before publication.
+The key includes mode, run, venue, symbol, case, window, type and rule/model
+versions. A duplicate is sent again with its original UUIDv4 and evidence.
+R5 can safely replace the document and count distinct IDs. Observe
+`cg_detector_alert_id_reused_total` and `cg_detector_alert_id_errors_total`.
+When Redis is unavailable, the entry expires or an entry is invalid, the job
+still emits the alert. A new ID and downstream duplicates are then possible.
+
+Run each cohort separately within the local budget. The comparison reads
+cached files unless `--download` is requested. Use dedicated test services.
+
+```bash
+export CG_DETECTOR_TEST_INDEPENDENT="$HOME/.cache/cg-independent"
+for cohort in new1 new2 new3; do
+  python -m detector.v2_evaluation --cohort "$cohort" --cache-dir "$CG_DETECTOR_TEST_INDEPENDENT" --download
+done
+python -m detector.venue_probe
+pytest -m integration -qs streaming/detector/tests/test_e10.py
+export CG_DETECTOR_TEST_R2_ROOT="$(mktemp -d)"
+git archive da9901d ingest/src streaming/normalizer/src config contracts | tar -x -C "$CG_DETECTOR_TEST_R2_ROOT"
+CG_DETECTOR_TEST_R2_KAFKA=1 pytest -m integration -qs streaming/detector/tests/test_r2_handoff.py
+```
+
+Use the normal R2 Python dependencies for its collectors. The last command
+checks recorded packets, a simulated gap, synthetic ETH status changes, missing
+BTC conversion on GTO and a bounded two-venue Kafka replay. Run the recovery
+test below with `CG_DETECTOR_TEST_R5_SRC` to check the actual R5 case reducer.
+
+#### Optional R5 scoring
+
+Use a trusted R5 checkout with `cg_ml.scoring` on each worker. The plain image
+keeps rules only. For the optional image, use BuildKit with the separate R5
+source directory. No registry credentials or model artifacts go into the image.
+
+```bash
+R5="$(mktemp -d)"
+git archive da9901d ml/src ml/mlruns.zip | tar -x -C "$R5"
+docker buildx build --target detector-r5 --build-context r5="$R5/ml/src" \
+  -f streaming/detector/Dockerfile --load -t cg-detector:r5-local .
+```
+
+For local Python use an isolated detector environment with
+`streaming/detector/requirements-model.txt` installed. The first test registers
+R5's demo booster and logged threshold in temporary SQLite. The second needs a
+separate persistent local registry with a demo model, the M12 fixtures and Kafka.
+
+```bash
+export PYTHONPATH="$R5/ml/src:$PYTHONPATH"
+export CG_DETECTOR_TEST_R5_MLRUNS="$R5/ml/mlruns.zip"
+pytest -o pythonpath= -m integration -qs streaming/detector/tests/test_model_scoring.py::test_r5_demo_registry_round_trip
+export CG_DETECTOR__V2__MODEL=true CG_DETECTOR__MODEL_EXCHANGE=binance
+export CG_MLFLOW__TRACKING_URI="${LOCAL_MLFLOW_URI:?supply local registry URI}"
+export CG_DETECTOR__MODEL_VERSION="${R5_PIN:?supply registered name/version}"
+CG_DETECTOR_TEST_MODEL_KAFKA=1 pytest -o pythonpath= -m integration -qs streaming/detector/tests/test_model_scoring.py::test_gto_flink_worker_scores_from_registry
+```
+
+Use an integer pin such as `cg-pump-model-demo/1` only if that version exists in
+the selected registry. Reload by restarting the job. The demo is restricted to
+replay. Scoring skips ALL, incomplete minutes and missing inputs. A missing
+model or failed inference leaves the rules in effect. Only a qualifying pump
+can receive `MODEL_SCORE_HIGH` and `model_version`.
+
+### Repeat the V2 checks
+
+Use two cache directories for the six regression dates and the three DNT
+holdout dates. Populate each separately with M12 (`--engine python --event DNT`
+for the holdout). The comparison itself performs no downloads. It compares
+A-10 and E-10 with the V2 primary, adaptive, cross, wash and combined runs.
+
+```bash
+export CG_DETECTOR_TEST_ARCHIVE="$HOME/.cache/cg-historical"
+export CG_DETECTOR_TEST_HOLDOUT="$HOME/.cache/cg-dnt"
+python -m detector.v2_evaluation --cache-dir "$CG_DETECTOR_TEST_ARCHIVE"
+python -m detector.v2_evaluation --holdout --cache-dir "$CG_DETECTOR_TEST_HOLDOUT"
+pytest -q streaming/detector/tests
+```
+
+For integration, set the M12 test broker and Redis variables as well as
+`CG_DETECTOR_TEST_LIVE_REDIS_URL` and `CG_DETECTOR_TEST_LATENCY_REDIS_URL`
+to distinct disposable DBs. Start with empty live topics and no other writers.
+The tests below reuse the same broker sequentially. Inspect the pytest summary
+for skipped prerequisites.
+
+```bash
+export CG_DETECTOR_TEST_R5_EXPORTS="$(mktemp -d)"
+pytest -q -rs -s -m integration streaming/detector/tests/test_v2_replays.py
+pytest -q -rs -s -m integration streaming/detector/tests/test_mode_isolation.py
+pytest -q -rs -s -m integration streaming/detector/tests/test_v2_event_time.py
+pytest -q -rs -s -m integration streaming/detector/tests/test_v2_recovery.py
+pytest -q -rs -s -m integration streaming/detector/tests/test_v2_latency.py
+pytest -q -rs -s -m integration streaming/detector/tests/test_signals.py streaming/detector/tests/test_onchain.py
+```
+
+The first two commands export captures locally. Do not commit them. To check
+the same captures through R5, set `CG_DETECTOR_TEST_R5_SRC` to the unchanged
+`serving/src` checkout from `da9901d` and `CG_DETECTOR_TEST_MONGO_URL` to a
+disposable loopback MongoDB. Run `pytest -q -s -rs -m integration
+streaming/detector/tests/test_v2_serving.py` separately. This creates and
+drops a uniquely named test database. The captured-record test calls the
+sink writer and FastAPI, while the live Kafka consumer and browser checks
+are documented separately in the local results.
+
 ## M02 · Kafka input
 
 The source reads the Kafka topic for the selected mode and exposes a PyFlink
@@ -287,7 +449,16 @@ cannot identify an asset purchase. Case assignment and the feature schema
 stay unchanged.
 
 The test settings in `inflow_simulation.py` apply only to the experiment.
-The live and replay jobs have no transfer source or wallet client.
+In V2 live mode `CG_DETECTOR__V2__WALLET=true` adds a second Kafka source
+for `canonical.onchain_transfers.v1` to the same job. Replay never subscribes.
+Configure `CG_DETECTOR__V2__INFLOW__THRESHOLD_USD` and related leaves in
+[v2.yaml](src/detector/v2.yaml). The defaults are experimental. Redis eligibility
+is checked on receipt of confirmation. Only deltas received by the time of
+the decision can contribute. A retraction changes later totals without editing
+an emitted alert. Records delayed beyond the retained interval can be missed.
+The feature output stays independent. To test both the bounded retraction
+fixture and a Kafka pump, use a fresh disposable ETH topic and Redis DB with
+`CG_DETECTOR_TEST_ETH_KAFKA=1 pytest -m integration -qs streaming/detector/tests/test_live_inflow.py`.
 See the [experiment report](report/DET-08.vi.md) and
 [off/on alerts](report/DET-08.results.json) for assumptions and limitations.
 

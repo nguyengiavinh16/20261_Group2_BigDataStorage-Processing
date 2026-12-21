@@ -188,20 +188,17 @@ def attach_inflow(scored: ScoredFeature, total: Decimal, window: InflowWindow) -
     return replace(scored, inflow=signal)
 
 
-def enrich_pump(hit: RuleHit, scored: ScoredFeature, *, detected_at_ts_us: int) -> RuleHit:
-    """Apply once, after case assignment. Inflow alone can never open a case."""
+def inflow_reason(scored: ScoredFeature, *, detected_at_ts_us: int) -> dict | None:
+    """Share the same frozen exchange snapshot and decision cutoff across V1 and V2."""
     signal = scored.inflow
-    if signal is None or hit.alert_type != "PUMP_SUSPECTED":
-        return hit
-    window = signal.window
-    settings = window.settings
     if (
-        not signal.matches(scored.feature)
-        or window.decision_ts_us > detected_at_ts_us
-        or any(reason["code"] == REASON for reason in hit.reasons)
+        signal is None
+        or not signal.matches(scored.feature)
+        or signal.window.decision_ts_us > detected_at_ts_us
     ):
-        return hit
-    reason = {
+        return None
+    settings = signal.window.settings
+    return {
         "code": REASON,
         "value": float(signal.usd),
         "threshold": settings.threshold_usd,
@@ -210,6 +207,16 @@ def enrich_pump(hit: RuleHit, scored: ScoredFeature, *, detected_at_ts_us: int) 
             "The transfers do not identify which asset, if any, was purchased."
         ),
     }
+
+
+def enrich_pump(hit: RuleHit, scored: ScoredFeature, *, detected_at_ts_us: int) -> RuleHit:
+    """Apply once, after case assignment. Inflow alone can never open a case."""
+    if hit.alert_type != "PUMP_SUSPECTED" or any(r["code"] == REASON for r in hit.reasons):
+        return hit
+    reason = inflow_reason(scored, detected_at_ts_us=detected_at_ts_us)
+    if reason is None:
+        return hit
+    settings = scored.inflow.window.settings
     return replace(
         hit,
         risk_score=min(1.0, round(hit.risk_score + settings.max_boost, 4)),

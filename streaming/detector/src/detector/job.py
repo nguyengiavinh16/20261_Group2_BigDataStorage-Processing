@@ -6,8 +6,15 @@ import os
 
 from cryptoguard_common.config import load_config
 from detector.baseline import BaselineSettings, ScoredFeature
+from detector.multibranch import v2_settings
 from detector.outputs import attach_kafka_outputs, kafka_outputs
-from detector.source import MODES, baseline_redis_url, kafka_source_options, kafka_trade_source
+from detector.source import (
+    MODES,
+    baseline_redis_url,
+    kafka_source_options,
+    kafka_trade_source,
+    transfer_options,
+)
 
 DEFAULT_DEDUP_TTL_SECONDS = 600
 DEFAULT_WATERMARK_IDLE_TIMEOUT_SECONDS = 10
@@ -88,6 +95,8 @@ def main(argv: list[str] | None = None) -> None:
             if type(checkpoint_interval) is not int or checkpoint_interval <= 0:
                 raise ValueError("flink.checkpoint_interval_seconds must be a positive integer")
         detector = config["detector"]
+        v2 = v2_settings(detector)
+        eth_options = transfer_options(options, args.mode, enabled=bool(v2 and v2.wallet))
         replay_run_id = args.replay_run_id
         if replay_run_id is not None:
             if args.mode != "replay":
@@ -154,22 +163,44 @@ def main(argv: list[str] | None = None) -> None:
 
     table_env = StreamTableEnvironment.create(env)
     records = kafka_trade_source(table_env, options)
-    trades, dlq = prepare_trades(records, args.mode, ttl_seconds, replay_run_id=replay_run_id)
+    trades, dlq = prepare_trades(
+        records,
+        args.mode,
+        ttl_seconds,
+        replay_run_id=replay_run_id,
+        max_future_seconds=watermark_seconds,
+    )
     timestamped = assign_trade_watermarks(trades, watermark_seconds, idle_timeout_seconds)
     windows, late_dlq = window_trades(timestamped, allowed_lateness_seconds)
     errors = dlq.union(late_dlq)
     # Keep metric increments in record processing, outside the Python window timer.
     features = (
-        windows.flat_map(BuildWindowFeatures()).name("Build window features").disable_chaining()
+        windows.flat_map(BuildWindowFeatures(v2)).name("Build window features").disable_chaining()
     )
     scored = enrich_features(features, redis_url, baseline)
+    decisions = scored
+    if eth_options:
+        from detector.live_inflow import attach_live_inflow
+
+        decisions = attach_live_inflow(
+            scored,
+            kafka_trade_source(table_env, eth_options),
+            v2.inflow,
+            redis_url,
+            baseline.socket_timeout_seconds,
+            idle_timeout_seconds,
+        )
     alerts = case_alerts(
-        scored,
+        decisions,
         pump_rule,
         dump_rule,
         case_merge_minutes=case_merge_minutes,
         window_seconds=WINDOW_SECONDS,
         allowed_lateness_seconds=allowed_lateness_seconds,
+        v2=v2,
+        identity_store=(redis_url, baseline.socket_timeout_seconds)
+        if v2 and not args.preview
+        else None,
     )
     if args.preview:
         trades.map(_accepted_preview, output_type=Types.STRING()).union(

@@ -1,0 +1,569 @@
+{
+  "scope": "Local Kafka, PyFlink and Redis. Replay compares business fields, multiplicities and schema with offline outputs. Kafka offsets are partition-local. Recovery uses a durable test output and the R5 case reducer.",
+  "upstream_revision": "da9901d81f2820139f8797507f19e7a96b42c710",
+  "e10_independent": [
+    {
+      "run_id": "det01-snm-btc-a8c7b41d4837",
+      "speed": 0,
+      "trades": 12451,
+      "features": 2610,
+      "alerts": 0,
+      "send_seconds": 11.405,
+      "flink_seconds": 87.662,
+      "offsets": [
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 0,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 1,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 2,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 0,
+          "start": 0,
+          "end_exclusive": 12451
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 1,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 2,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 0,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 1,
+          "start": 0,
+          "end_exclusive": 2610
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 2,
+          "start": 0,
+          "end_exclusive": 0
+        }
+      ],
+      "symbol": "SNM-BTC"
+    },
+    {
+      "run_id": "det01-stpt-btc-cf6b4bacb6c1",
+      "speed": 0,
+      "trades": 45795,
+      "features": 4514,
+      "alerts": 0,
+      "send_seconds": 7.044,
+      "flink_seconds": 127.572,
+      "offsets": [
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 0,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 1,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 2,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 0,
+          "start": 12451,
+          "end_exclusive": 58246
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 1,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 2,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 0,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 1,
+          "start": 2610,
+          "end_exclusive": 2610
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 2,
+          "start": 0,
+          "end_exclusive": 4514
+        }
+      ],
+      "symbol": "STPT-BTC"
+    },
+    {
+      "run_id": "det01-cdt-btc-73e636ad4ca7",
+      "speed": 0,
+      "trades": 3285,
+      "features": 886,
+      "alerts": 0,
+      "send_seconds": 0.33,
+      "flink_seconds": 33.16,
+      "offsets": [
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 0,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 1,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 2,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 0,
+          "start": 58246,
+          "end_exclusive": 58246
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 1,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 2,
+          "start": 0,
+          "end_exclusive": 3285
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 0,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 1,
+          "start": 2610,
+          "end_exclusive": 3496
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 2,
+          "start": 4514,
+          "end_exclusive": 4514
+        }
+      ],
+      "symbol": "CDT-BTC"
+    },
+    {
+      "run_id": "det01-dlt-btc-f649893d6a18",
+      "speed": 0,
+      "trades": 27162,
+      "features": 2304,
+      "alerts": 8,
+      "send_seconds": 2.994,
+      "flink_seconds": 97.101,
+      "offsets": [
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 0,
+          "start": 0,
+          "end_exclusive": 4
+        },
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 1,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 2,
+          "start": 0,
+          "end_exclusive": 4
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 0,
+          "start": 58246,
+          "end_exclusive": 58246
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 1,
+          "start": 0,
+          "end_exclusive": 27162
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 2,
+          "start": 3285,
+          "end_exclusive": 3285
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 0,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 1,
+          "start": 3496,
+          "end_exclusive": 5800
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 2,
+          "start": 4514,
+          "end_exclusive": 4514
+        }
+      ],
+      "symbol": "DLT-BTC"
+    },
+    {
+      "run_id": "det01-nav-btc-9f69957067ad",
+      "speed": 0,
+      "trades": 14085,
+      "features": 3008,
+      "alerts": 4,
+      "send_seconds": 1.183,
+      "flink_seconds": 95.728,
+      "offsets": [
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 0,
+          "start": 4,
+          "end_exclusive": 5
+        },
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 1,
+          "start": 0,
+          "end_exclusive": 1
+        },
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 2,
+          "start": 4,
+          "end_exclusive": 6
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 0,
+          "start": 58246,
+          "end_exclusive": 58246
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 1,
+          "start": 27162,
+          "end_exclusive": 41247
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 2,
+          "start": 3285,
+          "end_exclusive": 3285
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 0,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 1,
+          "start": 5800,
+          "end_exclusive": 8808
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 2,
+          "start": 4514,
+          "end_exclusive": 4514
+        }
+      ],
+      "symbol": "NAV-BTC"
+    },
+    {
+      "run_id": "det01-evx-btc-8fce463b06c8",
+      "speed": 0,
+      "trades": 20280,
+      "features": 1914,
+      "alerts": 4,
+      "send_seconds": 4.151,
+      "flink_seconds": 104.424,
+      "offsets": [
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 0,
+          "start": 5,
+          "end_exclusive": 6
+        },
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 1,
+          "start": 1,
+          "end_exclusive": 3
+        },
+        {
+          "topic": "replay.alerts.v1",
+          "partition": 2,
+          "start": 6,
+          "end_exclusive": 7
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 0,
+          "start": 58246,
+          "end_exclusive": 58246
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 1,
+          "start": 41247,
+          "end_exclusive": 41247
+        },
+        {
+          "topic": "replay.canonical.trades.v1",
+          "partition": 2,
+          "start": 3285,
+          "end_exclusive": 23565
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 0,
+          "start": 0,
+          "end_exclusive": 0
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 1,
+          "start": 8808,
+          "end_exclusive": 10722
+        },
+        {
+          "topic": "replay.features.symbol_1m.v1",
+          "partition": 2,
+          "start": 4514,
+          "end_exclusive": 4514
+        }
+      ],
+      "symbol": "EVX-BTC"
+    }
+  ],
+  "recovery": [
+    {
+      "guarded": false,
+      "checkpoint": "chk-11",
+      "writes": 5,
+      "unique_ids": 5,
+      "decisions": 4,
+      "missing": 0,
+      "duplicate_deliveries": 1,
+      "r5_case_counts": [
+        3,
+        2
+      ]
+    },
+    {
+      "guarded": true,
+      "checkpoint": "chk-8",
+      "writes": 5,
+      "unique_ids": 4,
+      "decisions": 4,
+      "missing": 0,
+      "duplicate_deliveries": 1,
+      "r5_case_counts": [
+        2,
+        2
+      ]
+    }
+  ],
+  "r2_captured_market_replay": {
+    "run_id": "det01-btc-usdt-8b28c7e45924",
+    "speed": 0,
+    "trades": 235,
+    "features": 6,
+    "alerts": 0,
+    "alert_rows": [],
+    "send_seconds": 0.07,
+    "flink_seconds": 46.364,
+    "offsets": [
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 0,
+        "start": 6,
+        "end_exclusive": 6
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 1,
+        "start": 3,
+        "end_exclusive": 3
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 2,
+        "start": 7,
+        "end_exclusive": 7
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 0,
+        "start": 58246,
+        "end_exclusive": 58361
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 1,
+        "start": 41247,
+        "end_exclusive": 41247
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 2,
+        "start": 23565,
+        "end_exclusive": 23685
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 0,
+        "start": 0,
+        "end_exclusive": 0
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 1,
+        "start": 10722,
+        "end_exclusive": 10722
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 2,
+        "start": 4514,
+        "end_exclusive": 4520
+      }
+    ]
+  },
+  "gto_local_demo_registry": {
+    "run_id": "det01-gto-btc-fc3ead626b94",
+    "speed": 0,
+    "trades": 2712,
+    "features": 662,
+    "alerts": 2,
+    "send_seconds": 0.271,
+    "flink_seconds": 71.38,
+    "offsets": [
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 0,
+        "start": 6,
+        "end_exclusive": 6
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 1,
+        "start": 3,
+        "end_exclusive": 4
+      },
+      {
+        "topic": "replay.alerts.v1",
+        "partition": 2,
+        "start": 7,
+        "end_exclusive": 8
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 0,
+        "start": 58361,
+        "end_exclusive": 58361
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 1,
+        "start": 41247,
+        "end_exclusive": 41247
+      },
+      {
+        "topic": "replay.canonical.trades.v1",
+        "partition": 2,
+        "start": 23685,
+        "end_exclusive": 26397
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 0,
+        "start": 0,
+        "end_exclusive": 0
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 1,
+        "start": 10722,
+        "end_exclusive": 11384
+      },
+      {
+        "topic": "replay.features.symbol_1m.v1",
+        "partition": 2,
+        "start": 4520,
+        "end_exclusive": 4520
+      }
+    ],
+    "model_version": "cg-pump-model-demo/1",
+    "scores": [
+      {
+        "code": "MODEL_SCORE_HIGH",
+        "value": 0.9973117113113403,
+        "threshold": 0.5
+      }
+    ]
+  }
+}

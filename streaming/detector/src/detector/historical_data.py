@@ -48,9 +48,9 @@ class ReplayEvent:
         return iso_to_us(f"{day}T{self.hour_utc}:00Z")
 
 
-def event_catalog() -> dict[str, ReplayEvent]:
+def event_catalog(path: Path | None = None) -> dict[str, ReplayEvent]:
     events = {}
-    with CATALOG.open(encoding="utf-8", newline="") as file:
+    with (path or CATALOG).open(encoding="utf-8", newline="") as file:
         for row in csv.DictReader(file):
             event = ReplayEvent(
                 row["base"],
