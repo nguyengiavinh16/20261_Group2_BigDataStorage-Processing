@@ -1,0 +1,6 @@
+# Explicit offline case study; model and threshold are fitted only on earlier windows.
+n_estimators: 200
+random_state: 42
+threads: 1
+threshold_quantile: 0.999
+min_usd_fraction: 0.9
