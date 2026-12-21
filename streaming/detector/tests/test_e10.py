@@ -102,6 +102,60 @@ def _context(**flags):
     return E10 | {"v2": E10["v2"] | flags}
 
 
+def test_weighted_confirmations_are_opt_in_and_bounded():
+    row = _row(volume_z=15, price_change_pct=8, taker_buy_ratio=0.6)
+    assert not replay_alerts([row], E10)
+    cfg = _context(weighted=True)
+    (a,) = replay_alerts([row], cfg)
+    validate(a, "alert.v1")
+    assert a["rule_version"] == "pump-v2-e10-weighted"
+    assert a["risk_score"] == 0.85
+    assert a["reasons"][2]["threshold"] == 0.5
+    assert "required 0.75" in a["reasons"][2]["description"]
+    assert not replay_alerts([_row()], cfg)
+    assert not replay_alerts([row], _context(weighted=True, score={"minimum": 0.9}))
+    (saturated,) = replay_alerts([_row(volume_z=1000, price_change_pct=50)], cfg)
+    validate(saturated, "alert.v1")
+    assert saturated["risk_score"] == 1
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"volume_z": 4.99},
+        {"price_change_pct": 4.99},
+        {"trade_count": 19},
+        {"taker_buy_ratio": 0.5},
+        {"taker_buy_ratio": None},
+        {"volume_usd": None},
+        {"is_complete": False},
+    ],
+)
+def test_weighted_requires_complete_evidence(bad):
+    row = _row(**({"volume_z": 100, "price_change_pct": 20} | bad))
+    assert not replay_alerts([row], _context(weighted=True))
+
+
+@pytest.mark.parametrize(
+    "bad", [{"price_weight": 0.9}, {"volume_cap": 0.99}, {"minimum": True}, {"minimum": 1.1}]
+)
+def test_weighted_config_rejects_invalid_values(bad):
+    with pytest.raises(ValueError):
+        v2_settings(_context(weighted=True, score=bad))
+
+
+def test_weighted_preserves_peak_and_case_dump():
+    row = _row(open=100, high=116, close=100, price_change_pct=0, taker_buy_ratio=0.4)
+    row = replace(row, minute=MinuteInputs((4, 10), peak=(20, 0.9)))
+    cfg = _context(weighted=True, peak=True)
+    pump, dump = replay_alerts([row, _row(1, price_change_pct=-10)], cfg)
+    for alert in (pump, dump):
+        validate(alert, "alert.v1")
+    assert pump["rule_version"] == "pump-v2-e10-weighted"
+    assert "First high" in pump["reasons"][1]["description"]
+    assert dump["alert_type"] == "DUMP_PHASE" and dump["case_id"] == pump["case_id"]
+
+
 def test_peak_is_first_high_in_event_order_and_excludes_reversal():
     trades = [
         {

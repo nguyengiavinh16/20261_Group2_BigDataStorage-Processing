@@ -341,6 +341,45 @@ Both decisions are timestamped at the confirming window. Read each reason's
 description for its time span. Evidence retains the actual one-minute feature.
 Count unique events separately from repeated windows and the ALL mirror.
 
+### DET-05 · Weighted E-10 trial
+
+The original and context configurations remain available. Select the weighted
+trial with these overrides in the same environment for Flink and offline replay.
+
+```bash
+export CG_DETECTOR__PIPELINE=v2 CG_DETECTOR__V2__PRESET=e10
+export CG_DETECTOR__V2__CROSS=true CG_DETECTOR__V2__WASH=true
+export CG_DETECTOR__V2__WEIGHTED=true CG_DETECTOR__V2__PEAK=true
+export CG_DETECTOR__V2__SEQUENCE=false CG_DETECTOR__BASELINE__MIN_WINDOWS=180
+```
+
+For each symbol, venue and UTC hour, compute R4 Gold statistics from the three
+complete UTC days before the snapshot date. Use the same historical quote
+conversion as the market replay. Each day contributes up to 60 observations
+per hour, including quiet minutes, so a 180-window minimum requires at least
+three days. The existing Redis reader falls back to prior-window EMA when the
+sample count or freshness check fails. Until warm-up completes, an unavailable
+baseline prevents a decision. Inspect the input dates too. Sample count alone
+does not establish archive completeness or the number of active minutes.
+
+The weighted rule requires a complete scored minute, the configured minimum
+trades, the volume and adaptive price gates, and more buying than selling by
+known quantity. The default score is
+
+```text
+0.40 * min(1, price_change_pct / (1.5 * effective_price_gate))
++ 0.30 * min(1, volume_z / (3 * volume_z_min))
++ 0.30 * min(1, (buy_share - 0.50) / (e10_buy_ratio - 0.50))
+```
+
+The minimum is 0.75 before rounding. Individual contributions appear in the
+existing reason descriptions. The buy target for full credit is 0.70. An
+unconfirmed minute can still qualify via the existing peak rule. The sequence
+check is disabled for this trial. Every pump uses the version
+`pump-v2-e10-weighted` with the usual optional suffixes. Dump handling, case
+merging and public schemas are unchanged. Repeated alerts in adjacent minutes
+are still possible. Report event recall and alert precision separately.
+
 ## M06 · Redis baseline and EMA
 
 ### DET-03 · Compare three baseline policies

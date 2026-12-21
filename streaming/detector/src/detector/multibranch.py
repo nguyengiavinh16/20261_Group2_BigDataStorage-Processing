@@ -10,6 +10,7 @@ import yaml
 from detector.baseline import ScoredFeature
 from detector.cases import CaseProgress, advance_case, transition_case
 from detector.e10_context import context_pump, first_peak
+from detector.e10_score import ScoreSettings, weighted_pump
 from detector.features import features_for_window
 from detector.model_scoring import Prediction
 from detector.onchain import InflowSettings, enrich_pump
@@ -36,6 +37,8 @@ class V2Settings:
     e10_dump_pct: float
     peak: bool
     sequence: bool
+    weighted: bool
+    score: ScoreSettings
     alert_id_ttl_seconds: int
     history_minutes: int
     min_samples: int
@@ -66,7 +69,12 @@ def v2_settings(detector: dict) -> V2Settings | None:
     if not isinstance(inflow, dict) or "enabled" in inflow:
         raise ValueError("use detector.v2.wallet to enable detector.v2.inflow")
     inflow_settings = InflowSettings(enabled=wallet, **(defaults.pop("inflow") | inflow))
-    settings = V2Settings(**(defaults | overrides | {"rules": rules, "inflow": inflow_settings}))
+    if not isinstance(overrides.get("score", {}), dict):
+        raise ValueError("detector.v2.score must be a mapping")
+    score = ScoreSettings(**(defaults.pop("score") | overrides.get("score", {})))
+    settings = V2Settings(
+        **(defaults | overrides | {"rules": rules, "inflow": inflow_settings, "score": score})
+    )
     if settings.preset not in ("standard", "e10"):
         raise ValueError("detector.v2.preset must be standard or e10")
     if type(settings.alert_id_ttl_seconds) is not int or settings.alert_id_ttl_seconds < 0:
@@ -78,11 +86,15 @@ def v2_settings(detector: dict) -> V2Settings | None:
         or not -100 < settings.e10_dump_pct < 0
     ):
         raise ValueError("invalid E-10 gates")
-    for switch in ("adaptive", "cross", "wash", "wallet", "model", "peak", "sequence"):
+    for switch in ("adaptive", "cross", "wash", "wallet", "model", "peak", "sequence", "weighted"):
         if type(getattr(settings, switch)) is not bool:
             raise ValueError(f"detector.v2.{switch} must be boolean")
-    if (settings.peak or settings.sequence) and settings.preset != "e10":
-        raise ValueError("peak and sequence require the e10 preset")
+    if (settings.peak or settings.sequence or settings.weighted) and settings.preset != "e10":
+        raise ValueError("peak, sequence and weighted require the e10 preset")
+    if settings.weighted and (
+        settings.e10_buy_ratio <= 0.5 or detector["pump_rule"]["volume_z_min"] <= 0
+    ):
+        raise ValueError("weighted requires buy target above 0.5 and positive z gate")
     if (
         type(settings.history_minutes) is not int
         or type(settings.min_samples) is not int
@@ -171,6 +183,8 @@ def decide(
             "version": "pump-v2-e10-context" if v2.peak or v2.sequence else "pump-v2-e10",
         }
         dump_rule = dump_rule | {"price_change_pct_max": v2.e10_dump_pct, "version": "dump-v2-e10"}
+        if v2.weighted:
+            pump_rule["version"] = "pump-v2-e10-weighted"
     context = None
     if minute is not None:
         history, context = roll(
@@ -215,6 +229,8 @@ def decide(
     def evaluate(active: bool) -> RuleHit | None:
         nonlocal model_version
         primary = evaluate_scored_feature(scored, pump_rule, dump_rule, pump_case_open=active)
+        if v2.weighted and (primary is None or primary.alert_type == "PUMP_SUSPECTED"):
+            primary = weighted_pump(scored, pump_rule, v2.score)
         if primary is None and minute is not None and (v2.peak or v2.sequence):
             primary = context_pump(
                 scored,
