@@ -1,23 +1,26 @@
 #!/usr/bin/env bash
-# Preflight check for a team member's laptop (INF-02). Prints PASS/WARN/FAIL; exit 1 on any FAIL.
-#   make doctor
+# Preflight check of a laptop (kind) or of the VPS (kubeadm) (INF-02). PASS/WARN/FAIL; exit 1 on any FAIL.
+#   make doctor                          laptop: WSL2 + Docker + kind
+#   CLUSTER_DRIVER=kubeadm make doctor   VPS: containerd, kubelet, BuildKit, node, NodePort exposure
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck source=../versions.env
 source "$ROOT/infra/versions.env"
+# shellcheck source=lib/cluster.sh
+source "$ROOT/infra/scripts/lib/cluster.sh"
 
 fails=0
 pass() { printf '  \033[32mPASS\033[0m %s\n' "$*"; }
 warn() { printf '  \033[33mWARN\033[0m %s\n' "$*"; }
 fail() { printf '  \033[31mFAIL\033[0m %s\n' "$*"; fails=$((fails + 1)); }
 
-echo "== Tools"
-for t in docker kind kubectl helm git make; do
+echo "== Tools (CLUSTER_DRIVER=$CLUSTER_DRIVER)"
+for t in $(cluster_tools) git make; do
   if command -v "$t" >/dev/null; then pass "$t: $(command -v "$t")"; else fail "$t not installed (docs/local-setup.md §1)"; fi
 done
 if command -v python3.11 >/dev/null; then pass "python3.11"; else warn "python3.11 not found (needed for make dev-install)"; fi
 if command -v java >/dev/null; then pass "java (PyFlink/PySpark host runs)"; else warn "java not found (only R2/R3/R4 need it)"; fi
-if command -v kind >/dev/null; then
+if [ "$CLUSTER_DRIVER" = kind ] && command -v kind >/dev/null; then
   have=$(kind version | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | head -1)
   [ "$have" = "$KIND_VERSION" ] && pass "kind $have (pinned)" || warn "kind $have, pinned $KIND_VERSION"
 fi
@@ -51,13 +54,44 @@ else
   else fail "host memory ${host_gib} GiB < 20 GiB: too small for the full flow"; fi
   # Docker publishes ports through its own iptables chain, so ufw does not protect them: the kind
   # configs bind every NodePort to 127.0.0.1. Anything on 0.0.0.0 here is reachable from the internet.
-  if command -v ss >/dev/null; then
+  # (kubeadm: kube-proxy opens no socket for NodePorts; checked in the kubeadm section below.)
+  if [ "$CLUSTER_DRIVER" = kind ] && command -v ss >/dev/null; then
     exposed=$(ss -ltnH 2>/dev/null | awk '{print $4}' | grep -E '^(0\.0\.0\.0|\[::\]|\*):(3[0-2][0-9]{3})$' || true)
     [ -z "$exposed" ] && pass "no NodePort published on a public address" \
       || fail "NodePorts open to the internet: $(echo "$exposed" | tr '\n' ' ') (kind config must use listenAddress 127.0.0.1)"
   fi
 fi
 
+if [ "$CLUSTER_DRIVER" = kubeadm ]; then
+  echo "== kubeadm node (ADR-0012)"
+  for svc in containerd kubelet buildkit; do
+    systemctl is-active --quiet "$svc" && pass "service $svc active" || fail "service $svc not active (sudo infra/vps/bootstrap-node.sh all)"
+  done
+  if [ -S /run/buildkit/buildkitd.sock ] && [ -w /run/buildkit/buildkitd.sock ]; then
+    pass "BuildKit socket writable: make image-* works for $(id -un)"
+  else
+    fail "cannot write /run/buildkit/buildkitd.sock: add $(id -un) to group cg-build (infra/vps/users.sh add), log in again"
+  fi
+  if kubectl get --raw /readyz >/dev/null 2>&1; then
+    pass "API server reachable as $(kubectl auth whoami -o jsonpath='{.status.userInfo.username}' 2>/dev/null || echo '?')"
+    kubectl wait node --all --for=condition=Ready --timeout=5s >/dev/null 2>&1 && pass "node(s) Ready" || fail "a node is not Ready"
+    sc=$(kubectl get storageclass -o jsonpath='{.items[?(@.metadata.annotations.storageclass\.kubernetes\.io/is-default-class=="true")].metadata.name}' 2>/dev/null)
+    [ -n "$sc" ] && pass "default StorageClass $sc" || fail "no default StorageClass (bootstrap-node.sh addons)"
+    npa=$(kubectl -n kube-system get configmap kube-proxy -o jsonpath='{.data.config\.conf}' 2>/dev/null \
+            | awk '/^nodePortAddresses:/ {f = 1; sub(/^nodePortAddresses:/, ""); print; next} f && /^- / {print; next} {f = 0}' | tr -d ' []-' | tr '\n' ,)
+    case "$npa" in
+      "" | *null*) fail "kube-proxy nodePortAddresses unset: every NodePort answers on the public IP (bootstrap-node.sh init)" ;;
+      *0.0.0.0/0*) fail "kube-proxy nodePortAddresses includes 0.0.0.0/0: NodePorts are public" ;;
+      *) pass "NodePorts limited to ${npa%,}" ;;
+    esac
+  else
+    fail "API server not reachable with $(kubectl config current-context 2>/dev/null || echo 'no kubeconfig') (~/.kube/config from users.sh)"
+  fi
+  command -v ufw >/dev/null && { sudo -n ufw status 2>/dev/null | grep -q "Status: active" && pass "ufw active" \
+    || warn "ufw not active or no sudo (bootstrap-node.sh harden)"; }
+fi
+
+if [ "$CLUSTER_DRIVER" = kind ]; then
 echo "== Docker"
 if docker info >/dev/null 2>&1; then
   flavor=$(docker info --format '{{.OperatingSystem}}' 2>/dev/null)
@@ -71,6 +105,7 @@ if docker info >/dev/null 2>&1; then
   [ "$cpus" -ge 4 ] && pass "docker CPUs $cpus" || warn "docker CPUs $cpus (< 4 is slow: processors= in .wslconfig)"
 else
   fail "docker daemon not reachable (start Docker Desktop with WSL integration, or: sudo systemctl start docker)"
+fi
 fi
 
 echo "== Disk"
@@ -94,6 +129,7 @@ if [ -r /proc/sys/fs/inotify/max_user_instances ]; then
     || warn "inotify max_user_instances $inst < 512: kind pods may crash ('too many open files'). Fix: sudo sysctl fs.inotify.max_user_instances=512"
 fi
 
+if [ "$CLUSTER_DRIVER" = kind ]; then
 echo "== Ports (must be free before 'make up', or already used by kind)"
 kind_running=0
 grep -qx cryptoguard < <(kind get clusters 2>/dev/null) && kind_running=1
@@ -105,6 +141,7 @@ for p in 32100 32000 32001 32002 30900 30901 30432 30017 30379 30500 30300 30808
     pass "port $p free"
   fi
 done
+fi
 
 echo
 if [ "$fails" -eq 0 ]; then echo "doctor: OK"; else echo "doctor: $fails problem(s)"; exit 1; fi

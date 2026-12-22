@@ -1,0 +1,108 @@
+# Grafana Alloy: ships the logs of every pod in the cg-* namespaces to Loki (ADR-0013, INF-12).
+# It reads them through the Kubernetes API (pods/log), so it needs no host mount and runs the same on
+# kind and on the kubeadm VPS. One replica is enough for one node and a few dozen pods.
+# Labels in Loki: namespace, pod, container, app (label app or app.kubernetes.io/name).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cg-alloy
+  namespace: cg-monitoring
+  labels: {app.kubernetes.io/part-of: cryptoguard, app: cg-alloy}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cg-alloy
+  labels: {app.kubernetes.io/part-of: cryptoguard}
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, namespaces, nodes]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cg-alloy
+  labels: {app.kubernetes.io/part-of: cryptoguard}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cg-alloy}
+subjects: [{kind: ServiceAccount, name: cg-alloy, namespace: cg-monitoring}]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cg-alloy-config
+  namespace: cg-monitoring
+  labels: {app.kubernetes.io/part-of: cryptoguard, app: cg-alloy}
+data:
+  config.alloy: |
+    discovery.kubernetes "pods" {
+      role = "pod"
+      namespaces {
+        names = ["cg-ingest", "cg-kafka", "cg-stream", "cg-batch", "cg-storage", "cg-serving", "cg-monitoring"]
+      }
+    }
+
+    discovery.relabel "pods" {
+      targets = discovery.kubernetes.pods.targets
+      rule {
+        source_labels = ["__meta_kubernetes_namespace"]
+        target_label  = "namespace"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_name"]
+        target_label  = "pod"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_container_name"]
+        target_label  = "container"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_label_app", "__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+        separator     = ";"
+        regex         = "([^;]*);?(.*)"
+        replacement   = "$1$2"
+        target_label  = "app"
+      }
+    }
+
+    loki.source.kubernetes "pods" {
+      targets    = discovery.relabel.pods.output
+      forward_to = [loki.write.local.receiver]
+    }
+
+    loki.write "local" {
+      endpoint {
+        url = "http://cg-loki.cg-monitoring:3100/loki/api/v1/push"
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cg-alloy
+  namespace: cg-monitoring
+  labels: {app.kubernetes.io/part-of: cryptoguard, app: cg-alloy}
+spec:
+  replicas: 1                          # more replicas would ship every line twice
+  selector: {matchLabels: {app: cg-alloy}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/part-of: cryptoguard, app: cg-alloy}
+    spec:
+      serviceAccountName: cg-alloy
+      containers:
+        - name: alloy
+          image: grafana/alloy:v1.22.0
+          args: [run, /etc/alloy/config.alloy, --storage.path=/tmp/alloy, --server.http.listen-addr=0.0.0.0:12345]
+          ports:
+            - {name: metrics, containerPort: 12345}
+          readinessProbe: {httpGet: {path: /-/ready, port: metrics}, initialDelaySeconds: 10, periodSeconds: 10}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - {name: config, mountPath: /etc/alloy}
+            - {name: tmp, mountPath: /tmp/alloy}
+      volumes:
+        - {name: config, configMap: {name: cg-alloy-config}}
+        - {name: tmp, emptyDir: {}}

@@ -1,0 +1,19 @@
+# API server audit policy of the VPS cluster (ADR-0012). Copied to /etc/kubernetes/audit/policy.yaml.
+# Goal: know which team member changed what. Controllers, nodes and service accounts are left out
+# (high volume, not people); Secret and ConfigMap bodies are never logged (Metadata level only).
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages: [RequestReceived]
+rules:
+  - level: None
+    users: [system:kube-proxy, system:kube-scheduler, system:kube-controller-manager, system:apiserver]
+  - level: None
+    userGroups: [system:nodes, system:serviceaccounts]
+  - level: None
+    nonResourceURLs: ["/healthz*", "/livez*", "/readyz*", "/version", "/metrics", "/openapi*", "/api", "/apis*"]
+  - level: None
+    verbs: [get, list, watch]
+    resources: [{group: "", resources: [events]}]
+  - level: Metadata
+    resources: [{group: "", resources: [secrets, configmaps]}]
+  - level: Metadata

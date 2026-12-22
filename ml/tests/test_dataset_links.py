@@ -90,7 +90,7 @@ def feature_rows(events):
                 vwap=1.1 if pump else 1.0,
             )
             validate(record, "symbol_features_1m.v1")
-            rows.append(record)
+            rows.append({**record, "source": "binance_vision"})  # Gold = v1 + source (BAT-15)
     return pd.DataFrame(rows)
 
 
@@ -212,9 +212,7 @@ def test_check_data_rejects_missing_baselines_even_with_three_event_days(tmp_pat
     directory = tmp_path / "links"
     write_package(directory, events, links)
     features = tmp_path / "features.parquet"
-    # Gold carries source since BAT-15; without it check_data asks for Silver trades instead
-    rows = feature_rows(events).assign(volume_z=float("nan"), source="binance_vision")
-    rows.to_parquet(features, index=False)
+    feature_rows(events).assign(volume_z=float("nan")).to_parquet(features, index=False)
     assert check_data.main(["--features", str(features), "--dataset-dir", str(directory)]) == 1
     assert "Gold baselines missing" in capsys.readouterr().out
 

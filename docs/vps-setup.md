@@ -1,7 +1,8 @@
-# Run the whole flow: one Linux VPS (or a WSL2 machine)
+# Run the whole flow on one Linux VPS: kubeadm + containerd, no Docker
 
-The same kind tooling as `docs/local-setup.md`, on one rented Linux VPS (ADR-0012). Use it when a laptop
-cannot hold the full flow (it needs ~30-34 GB RAM with every component on).
+Upstream Kubernetes installed with kubeadm on one rented VPS (ADR-0012). Same manifests and `make`
+targets as the laptops (`docs/local-setup.md`, kind); the switch is `CLUSTER_DRIVER=kubeadm`.
+Team access and permissions: `docs/vps-access.html`.
 
 | | Minimum | Recommended (one week of data) |
 |---|---|---|
@@ -14,65 +15,77 @@ Mongo/checkpoints/Prometheus ~8, images ~30, OS ~15).
 
 ## 0. Before anything else: check the flow offline
 
-On any machine with the dev venv (`make dev-install`):
+On any machine with the dev venv (`make dev-install`): `make e2e-offline`. It runs captured exchange
+frames through collectors → normalizer → Bronze/Silver parser → detector → sink → API and fails if a
+hand-off between roles breaks. No cluster needed.
+
+## 1. First login (root, once)
 
 ```bash
-make e2e-offline
+apt-get update && apt-get -y upgrade && apt-get -y install git make
+curl -s https://api.binance.com/api/v3/ping          # must print {} (HTTP 451 = region blocked)
+git clone -b infra/kubeadm https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing.git /opt/cryptoguard
+cd /opt/cryptoguard
+infra/vps/users.sh add r1 /root/r1.pub                # R1's own account first (key copied to /root)
+passwd r1                                             # the password sudo asks for
+chown -R r1:r1 /opt/cryptoguard                       # one checkout: root runs the scripts, r1 runs make
 ```
 
-It runs captured exchange frames through collectors → normalizer → Bronze/Silver parser → detector →
-sink (mongomock) → API and fails if any hand-off between roles breaks. No cluster needed.
+No VPN: the team reaches the UIs through SSH tunnels (`docs/vps-access.html`). Only port 22 is public.
 
-## 1. Harden the VPS (once, as root)
+## 2. Kubernetes node (root, once, ~10 min)
 
 ```bash
-adduser cg && usermod -aG sudo cg
-mkdir -p /home/cg/.ssh && cp ~/.ssh/authorized_keys /home/cg/.ssh/ && chown -R cg:cg /home/cg/.ssh
-sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/; s/^#\?PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config
-systemctl restart ssh
-apt update && apt -y upgrade && apt -y install ufw fail2ban unattended-upgrades git make curl jq python3.11 python3.11-venv
-ufw default deny incoming && ufw allow OpenSSH && ufw enable
-fallocate -l 8G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo '/swapfile none swap sw 0 0' >> /etc/fstab
-sysctl -w fs.inotify.max_user_instances=512 fs.inotify.max_user_watches=524288
-curl -s https://api.binance.com/api/v3/ping    # must print {} (HTTP 451 = region blocked)
+cd /opt/cryptoguard
+infra/vps/bootstrap-node.sh all      # prereqs, containerd, kubeadm/kubelet/kubectl, BuildKit, init, CNI + storage
+infra/vps/bootstrap-node.sh harden   # SSH keys only, no root login, tunnel limits, fail2ban, ufw 22 only (refuses if r1 lacks a key)
 ```
 
-**ufw does not protect ports that Docker publishes.** That is why `infra/local/kind-config*.yaml` bind
-every NodePort to `127.0.0.1`. `make doctor` fails if one of them listens on a public address.
+`bootstrap-node.sh` stops on a download 404 or a checksum mismatch: bump the version in
+`infra/versions.env` (the release page lists the current one) and run the same step again. Each step can
+be re-run alone (`prereqs`, `containerd`, `kube`, `buildkit`, `init`, `addons`).
 
-Team access: install Tailscale on the VPS and on each laptop (`tailscale up`), or use an SSH tunnel:
+What it sets up, and why:
+
+| Piece | Setting | Why |
+|---|---|---|
+| containerd + runc | from GitHub releases, `SystemdCgroup = true` | Kubernetes 1.36 needs containerd 2.x; Ubuntu's apt has 1.7 |
+| kubeadm/kubelet/kubectl | pkgs.k8s.io, held at `KUBEADM_K8S_VERSION` | no surprise upgrades |
+| BuildKit | containerd worker, namespace `k8s.io`, socket group `cg-build` | `make image-*` without Docker or a registry |
+| kubeadm init | `infra/vps/kubeadm-config.yaml.tmpl`, no control-plane taint | one node runs everything (`LAYOUT=single`) |
+| kube-proxy | `nodePortAddresses: 127.0.0.1/32` | NodePorts only for SSH tunnels, never on the public IP (ufw does not see them) |
+| sshd | keys only, no root, `AllowGroups cg`; r2-r5 `PermitOpen` UI ports only | tunnels reach Grafana/Airflow/MLflow/MinIO/API, not Kafka or the databases |
+| API audit log | `infra/vps/audit-policy.yaml` → `/var/log/kubernetes/audit/` | who changed what |
+| flannel, local-path | default StorageClass `local-path` | PVCs of Kafka, MinIO, Postgres, Mongo |
+
+## 3. Team accounts (root)
 
 ```bash
-ssh -N -L 30800:127.0.0.1:30800 -L 30300:127.0.0.1:30300 -L 30808:127.0.0.1:30808 -L 30901:127.0.0.1:30901 cg@<vps>
-# dashboard http://localhost:30800/ui · Grafana :30300 · Airflow :30808 · MinIO console :30901
+cd /opt/cryptoguard
+for u in r2 r3 r4 r5; do infra/vps/users.sh add $u /root/keys/$u.pub; done   # keys sent by each member
+infra/vps/users.sh rbac              # infra/k8s/rbac/team.yaml (creates the cg-* namespaces first)
+infra/vps/users.sh kubeconfig r1     # R1 too works with a personal certificate: the audit log shows "r1"
+infra/vps/users.sh list
 ```
 
-## 2. Tools (as user `cg`)
+App accounts come after the platform (step 4): `infra/vps/users.sh apps r1` … `apps r5`.
 
-Install Docker Engine (docs.docker.com/engine/install/ubuntu), then `sudo usermod -aG docker cg` and
-log in again. Install kind, kubectl and helm at the versions in `infra/versions.env` (same commands as
-`docs/local-setup.md` §3).
+## 4. Platform, images, applications (as r1)
 
 ```bash
-git clone https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing.git cryptoguard
-cd cryptoguard && make dev-install && make doctor
-```
-
-## 3. Platform, then images, then applications
-
-The order matters: Airflow is only installed when its image exists, and images are loaded into kind
-only when the cluster exists.
-
-```bash
-make up                      # kind + secrets + Kafka/topics + MinIO + Postgres
-make app-images              # ingest streaming detector serving batch airflow -> loaded into kind
-make image-mlflow            # optional
-make up-all                  # + Flink op, Spark op, Airflow, Mongo, Redis, Prometheus/Grafana
+cd /opt/cryptoguard                                   # teammates clone their own copy into ~/repo
+echo 'export CLUSTER_DRIVER=kubeadm' >> ~/.bashrc && export CLUSTER_DRIVER=kubeadm
+make dev-install PY=python3 && make doctor   # Ubuntu 24.04 ships 3.12: fine for the R1 scripts on the VPS
+make up                      # secrets + Kafka/topics + MinIO + Postgres (no cluster creation: kubeadm did it)
+make app-images              # BuildKit -> containerd k8s.io
+make image-mlflow
+make up-all && make up-mlflow
 make smoke PROFILE=all
-make dashboards              # R1 + R4 + R5 dashboards into Grafana
+make dashboards
+sudo infra/vps/users.sh apps r1   # then r2..r5: personal Grafana, Airflow, MinIO accounts
 ```
 
-## 4. Open the flow
+## 5. Open the flow
 
 ```bash
 make deploy-apps APPS=realtime   # API + sinks -> Flink normalizer + detector -> collectors + archiver
@@ -80,31 +93,33 @@ make deploy-apps APPS=batch      # Iceberg DDL -> Spark streaming lakehouse + fl
 make apps-status
 ```
 
-Then in Airflow (http://localhost:30808) unpause and trigger, in this order:
+Then in Airflow (`http://localhost:30808` through the tunnel) unpause and trigger, in this order:
 `binance_vision_daily` (set `replay_btc_usd` when replaying BTC-quoted pumps), `labels_refresh`,
 `aws_eth_transfers_daily` (wallet graph → Redis/Mongo), `data_quality_daily`, then `ml_retrain_daily`
-(Spark MLlib retraining, needs `make up-mlflow`; docs/integration/ml-retraining.md).
+(Spark MLlib retraining; docs/integration/ml-retraining.md).
 
-## 5. Check every hop
+## 6. Check every hop
 
 | Hop | Check |
 |---|---|
-| exchanges → raw | `kubectl -n cg-ingest logs deploy/cg-collector-binance --tail=5`; Grafana *CG Kafka* rate of `raw.trades.*` |
+| exchanges → raw | `kubectl -n cg-ingest logs deploy/collector-binance --tail=5`; Grafana *CG Kafka* rate of `raw.trades.*` |
 | raw → canonical | rate of `canonical.trades.v1` ≈ sum of raw; `dlq.normalizer.v1` near 0 |
 | canonical → features/alerts | `features.symbol_1m.v1` grows once a minute per symbol and exchange |
 | alerts → Mongo → API | `curl -s localhost:30800/health`, `curl -s 'localhost:30800/alerts?limit=5'`, dashboard /ui |
 | Kafka → Bronze | MinIO console: `cg-lake/bronze/kafka/canonical.trades.v1/dt=<today>/` |
 | Bronze → Silver/Gold | Grafana *CG flows* (Iceberg rows), or Trino `select count(*) from iceberg.silver.trades` |
 | wallet graph → serving | `curl -s localhost:30800/wallets/<address>/risk` |
+| logs of any pod | Grafana → Explore → Loki: `{namespace="cg-stream"}` |
 
 A quiet market produces features but few or no alerts; replay a known pump to see alerts
 (`ingest/k8s/replay.job.yaml`, detector-replay is deployed suspended).
 
-## 6. Before the demo, and when done
+## 7. Before the demo, and when done
 
 ```bash
 make backup                       # Postgres + MinIO into backups/<ts>; copy it off the VPS
 ```
 
 Take a Contabo snapshot from the control panel. Cancel the plan right after ordering if you only need
-one month: contracts renew automatically and need four weeks' notice.
+one month: contracts renew automatically and need four weeks' notice. Personal certificates expire after
+30 days (`users.sh kubeconfig <user>` issues a new one).

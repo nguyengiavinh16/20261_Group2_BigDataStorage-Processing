@@ -44,7 +44,7 @@ smoke_core() {
   if [ "$LAYOUT" = ha ]; then
     local nodes
     nodes=$(kubectl -n cg-kafka get pod -l strimzi.io/broker-role=true -o jsonpath='{range .items[*]}{.spec.nodeName}{"\n"}{end}' | sort -u | wc -l)
-    [ "$nodes" -eq 3 ] && pass "3 Kafka brokers on 3 different kind workers" || fail "brokers spread over $nodes node(s), want 3"
+    [ "$nodes" -eq 3 ] && pass "3 Kafka brokers on 3 different worker nodes" || fail "brokers spread over $nodes node(s), want 3"
   fi
 
   # produce/consume round trip on a throw-away topic (never pollutes contract topics)
@@ -155,6 +155,12 @@ smoke_monitoring() {
   echo "== monitoring"
   check "Grafana /api/health (localhost:30300)" curl -fsS http://localhost:30300/api/health
   check "PodMonitor cg-components" kubectl -n cg-monitoring get podmonitor cg-components
+  check "Loki ready" kubectl -n cg-monitoring rollout status deploy/cg-loki --timeout=10s
+  check "Alloy ready (pod logs -> Loki)" kubectl -n cg-monitoring rollout status deploy/cg-alloy --timeout=10s
+  check "Loki has cg-* logs" sh -c "kubectl get --raw \
+    /api/v1/namespaces/cg-monitoring/services/cg-loki:3100/proxy/loki/api/v1/label/namespace/values | grep -q cg-"
+  check "Postgres role grafana_ro (Airflow/MLflow datasources)" \
+    kubectl -n cg-storage wait --for=condition=complete job/cg-grafana-reader --timeout=10s
   local dash
   dash=$(kubectl -n cg-monitoring get configmap -l grafana_dashboard=1,app.kubernetes.io/part-of=cryptoguard --no-headers 2>/dev/null | wc -l)
   [ "$dash" -ge 3 ] && pass "$dash CryptoGuard dashboards loaded" || fail "dashboards loaded: $dash"

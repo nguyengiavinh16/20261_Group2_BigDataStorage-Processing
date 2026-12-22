@@ -1,0 +1,5 @@
+# VPS overlay on airflow.local.yaml (CLUSTER_DRIVER=kubeadm, ADR-0012). Five people share this Airflow:
+# no shared admin/admin account. R1 creates one account per person: sudo infra/vps/users.sh apps <user>.
+webserver:
+  defaultUser:
+    enabled: false

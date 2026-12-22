@@ -16,7 +16,8 @@ Status legend: ✅ provided and matched today · 🔶 provided, the role still h
 | MongoDB | `cg-mongo.cg-serving:27017` | `localhost:30017` |
 | Redis | `cg-redis.cg-serving:6379` | `localhost:30379` |
 | MLflow | `http://cg-mlflow.cg-batch:5000` | `http://localhost:30500` |
-| Grafana | `kps-grafana.cg-monitoring` | `http://localhost:30300` |
+| Grafana | `kps-grafana.cg-monitoring` | `http://localhost:30300` (VPS: same address through the SSH tunnel); start at *CryptoGuard · Operations* |
+| Loki (logs, ADR-0013) | `cg-loki.cg-monitoring:3100` | Grafana → Explore → Loki: `{namespace="cg-stream", app="cg-detector"}` |
 | Airflow UI | `airflow-webserver.cg-batch:8080` | `http://localhost:30808` |
 | Trino (optional) | `trino.cg-serving:8080`, catalog `cg` | `localhost:30880` |
 

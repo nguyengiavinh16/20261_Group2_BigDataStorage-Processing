@@ -62,7 +62,7 @@ make chaos-kafka-broker            # proves acks=all writes continue while one b
 | Postgres | `localhost:30432` (DBs `iceberg_catalog`, `mlflow`, `airflow`) | `CG_POSTGRES__USER/PASSWORD` in `.env` |
 | MongoDB / Redis | `localhost:30017` / `localhost:30379` | none (local only) |
 | MLflow | `http://localhost:30500` | none |
-| Grafana | `http://localhost:30300` → folder CryptoGuard | `admin` / `cg-admin` (local only) |
+| Grafana | `http://localhost:30300` → folder CryptoGuard | `admin` / `CG_GRAFANA_ADMIN_PASSWORD` from `.env` |
 | Airflow | `http://localhost:30808` | `admin` / `admin` (chart default user, local only) |
 | Trino (optional) | `localhost:30880` | none |
 

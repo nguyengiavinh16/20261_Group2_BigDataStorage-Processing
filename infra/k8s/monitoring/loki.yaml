@@ -1,0 +1,99 @@
+# Loki, single binary on a filesystem PVC: the log store behind Grafana → Explore (ADR-0013, INF-12).
+# Logs arrive from Alloy (alloy.yaml). Retention 3 days, like Prometheus (2 days): this is for debugging,
+# not an archive. Service cg-loki.cg-monitoring:3100 is the Grafana datasource `Loki` (uid loki).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cg-loki-config
+  namespace: cg-monitoring
+  labels: {app.kubernetes.io/part-of: cryptoguard, app: cg-loki}
+data:
+  loki.yaml: |
+    auth_enabled: false
+    server:
+      http_listen_port: 3100
+      grpc_listen_port: 9096
+      log_level: warn
+    common:
+      instance_addr: 127.0.0.1
+      path_prefix: /loki
+      replication_factor: 1
+      ring:
+        kvstore:
+          store: inmemory
+      storage:
+        filesystem:
+          chunks_directory: /loki/chunks
+          rules_directory: /loki/rules
+    schema_config:
+      configs:
+        - from: "2026-01-01"
+          store: tsdb
+          object_store: filesystem
+          schema: v13
+          index:
+            prefix: index_
+            period: 24h
+    limits_config:
+      retention_period: 72h
+      ingestion_rate_mb: 8
+      ingestion_burst_size_mb: 16
+      volume_enabled: true
+    compactor:
+      working_directory: /loki/compactor
+      retention_enabled: true
+      delete_request_store: filesystem
+    analytics:
+      reporting_enabled: false
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cg-loki-data
+  namespace: cg-monitoring
+  labels: {app.kubernetes.io/part-of: cryptoguard, app: cg-loki}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 10Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cg-loki
+  namespace: cg-monitoring
+  labels: {app.kubernetes.io/part-of: cryptoguard, app: cg-loki}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}           # one writer on the RWO volume
+  selector: {matchLabels: {app: cg-loki}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/part-of: cryptoguard, app: cg-loki}
+    spec:
+      securityContext: {runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001}
+      containers:
+        - name: loki
+          image: grafana/loki:3.7.10
+          args: [-config.file=/etc/loki/loki.yaml, -target=all]
+          ports:
+            - {name: http, containerPort: 3100}
+          readinessProbe: {httpGet: {path: /ready, port: http}, initialDelaySeconds: 10, periodSeconds: 10}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: config, mountPath: /etc/loki}
+            - {name: data, mountPath: /loki}
+      volumes:
+        - {name: config, configMap: {name: cg-loki-config}}
+        - {name: data, persistentVolumeClaim: {claimName: cg-loki-data}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cg-loki
+  namespace: cg-monitoring
+  labels: {app.kubernetes.io/part-of: cryptoguard, app: cg-loki}
+spec:
+  selector: {app: cg-loki}
+  ports: [{name: http, port: 3100, targetPort: http}]

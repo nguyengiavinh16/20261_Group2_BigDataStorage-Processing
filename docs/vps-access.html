@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Truy cập VPS CryptoGuard</title>
+<meta name="claude:search" content="Hướng dẫn cho thành viên nhóm cách truy cập máy chủ VPS chạy cụm Kubernetes (kubeadm) của dự án. Trang trình bày các lớp truy cập, bảng phân quyền theo vai trò, các bước kết nối lần đầu, lệnh dùng hằng ngày và quy tắc dùng chung. Giống một runbook hoặc onboarding guide cho hạ tầng.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--card:light-dark(#ffffff,#0c3242);--line:light-dark(#b9dbe6,#1d4c5e);--acc:#ff2e7e;--mute:light-dark(#3d5a66,#9cc3d0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font:14px/1.5 ui-monospace,Consolas,monospace}
+html{scroll-padding-top:72px}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;line-height:1.1;margin:0 0 .5em}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(24px,3vw,32px);margin-top:1.6em}h3{font-size:19px;margin-top:1.4em}
+main,header>div,nav>div{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding:40px 0 28px}
+.lede{font-size:18px;max-width:70ch}
+.status{display:inline-block;background:var(--acc);color:#fff;border-radius:4px;padding:2px 10px;font-size:14px;font-weight:600;margin-bottom:14px}
+nav{border-block:1px solid var(--line);background:var(--bg)}
+nav .scroll{display:flex;gap:18px;white-space:nowrap;padding:10px 0}
+nav a{color:var(--ink);text-decoration:none;font-size:15px}nav a:hover{color:var(--acc)}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:2}}
+.layers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:26px 0 8px}
+.layer{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;position:relative}
+.layer b{display:block;font-family:"Space Grotesk",sans-serif;font-size:19px;font-weight:500;margin-bottom:4px}
+.layer small{display:block;color:var(--mute);font-size:14px}
+.layer .who{margin-top:10px;font-size:13px;font-weight:600;color:var(--acc)}
+@media(max-width:900px){.layers{grid-template-columns:minmax(0,1fr)}}
+p,li{max-width:75ch}
+table{border-collapse:collapse;width:100%;background:var(--card);border-radius:8px;overflow:hidden;font-size:15px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;background:light-dark(#c9e7f1,#0f3a4c)}
+tr.me td:first-child{box-shadow:inset 4px 0 var(--acc)}
+.wrap{position:relative;margin:12px 0}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:0}
+.copy{position:absolute;top:8px;right:8px;font:600 13px Inter,sans-serif;background:var(--ink);color:var(--bg);border:0;border-radius:4px;padding:6px 10px;min-height:32px;cursor:pointer}
+.copy:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.note{border-left:4px solid var(--acc);background:var(--card);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+.bar{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:15px}
+.bar span:first-child{width:11em;flex:none}
+.bar i{display:block;height:14px;border-radius:3px;background:var(--ink)}
+.bar i.a{background:var(--acc)}
+footer{max-width:1240px;margin:40px auto;padding:0 20px;color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div>
+  <span class="status">Áp dụng khi R1 chạy xong docs/vps-setup.md (kubeadm, không Docker)</span>
+  <h1>Mỗi người một tài khoản, chỉ ghi được phần việc của mình</h1>
+  <p class="lede">VPS dùng chung cho cả 5 người, nhưng không ai dùng chung mật khẩu hay quyền root. Bạn vào bằng <b>SSH key của riêng bạn</b>, chạy <code>kubectl</code> bằng <b>chứng chỉ của riêng bạn</b>, và chỉ ghi được vào namespace của vai trò mình. Muốn biết hệ thống có khỏe không, mở <b>Grafana</b> trước tiên.</p>
+  <p class="lede"><b>Việc của bạn ngay bây giờ:</b> tạo SSH key, gửi <i>public key</i> cho R1 (mục <a href="#prep">Chuẩn bị</a>). Không cần cài thêm gì khác.</p>
+
+  <div class="layers" aria-label="Các lớp truy cập, từ ngoài vào trong">
+    <div class="layer"><b>1. Contabo panel</b><small>Thuê, cài lại, snapshot, console cứu hộ.</small><div class="who">R1 + 1 người dự phòng</div></div>
+    <div class="layer"><b>2. Mạng</b><small>Chỉ cổng SSH mở ra Internet, chỉ nhận key. Giao diện đi qua SSH tunnel.</small><div class="who">Cả 5 người</div></div>
+    <div class="layer"><b>3. Linux</b><small>Tài khoản riêng r1…r5. Chỉ R1 có sudo.</small><div class="who">Cả 5 người</div></div>
+    <div class="layer"><b>4. Kubernetes RBAC</b><small>Đọc mọi namespace, ghi namespace của mình. Không đọc Secret nhóm khác.</small><div class="who">Theo vai trò</div></div>
+    <div class="layer"><b>5. Giao diện</b><small>Grafana, Airflow, MinIO, MLflow: tài khoản riêng từng người.</small><div class="who">Theo vai trò</div></div>
+  </div>
+</div></header>
+
+<nav><div class="scroll">
+  <a href="#prep">Chuẩn bị</a><a href="#matrix">Phân quyền</a><a href="#connect">Kết nối lần đầu</a><a href="#urls">Địa chỉ</a><a href="#watch">Theo dõi</a><a href="#daily">Lệnh hằng ngày</a><a href="#rules">Quy tắc</a><a href="#admin">Việc của R1</a>
+</div></nav>
+
+<main>
+<section id="prep">
+<h2>Chuẩn bị trên laptop (mỗi người, 10 phút)</h2>
+<p><b>1. Tạo SSH key</b> (Windows PowerShell, macOS và Linux dùng cùng lệnh). Đặt passphrase cho key.</p>
+<div class="wrap"><pre><code>ssh-keygen -t ed25519 -C "r3@cryptoguard"
+cat ~/.ssh/id_ed25519.pub</code></pre></div>
+<p>Gửi <b>dòng in ra của file <code>.pub</code></b> cho R1 qua tin nhắn riêng. Không bao giờ gửi file không có đuôi <code>.pub</code>: đó là khóa bí mật.</p>
+<p><b>2. Cài <code>kubectl</code> trên laptop</b> là tùy chọn. Cách mặc định là SSH vào VPS rồi chạy <code>kubectl</code> ở đó, kubeconfig đã có sẵn trong thư mục home của bạn.</p>
+</section>
+
+<section id="matrix">
+<h2>Ai được làm gì</h2>
+<p>Nguyên tắc: <b>ai cũng xem được toàn bộ</b> (để debug luồng), nhưng <b>chỉ ghi vào phần mình phụ trách</b>. Cần sửa phần của người khác thì nhắn người đó hoặc R1.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Vai trò</th><th>Linux</th><th>Kubernetes: ghi</th><th>Kubernetes: đọc</th><th>Grafana</th><th>Airflow</th><th>MinIO console</th></tr></thead>
+<tbody>
+<tr class="me"><td>R1 Platform</td><td>r1, có sudo</td><td>Toàn cụm (cluster-admin)</td><td>Toàn cụm</td><td>Admin</td><td>Admin</td><td>Admin</td></tr>
+<tr><td>R2 Ingest + normalizer</td><td>r2</td><td>cg-ingest, cg-stream</td><td>Mọi namespace, trừ Secret</td><td>Editor</td><td>Viewer</td><td>Chỉ đọc</td></tr>
+<tr><td>R3 Detector</td><td>r3</td><td>cg-stream</td><td>Mọi namespace, trừ Secret</td><td>Editor</td><td>Viewer</td><td>Chỉ đọc</td></tr>
+<tr><td>R4 Batch + graph</td><td>r4</td><td>cg-batch</td><td>Mọi namespace, trừ Secret</td><td>Editor</td><td>User (bật, tắt, chạy DAG)</td><td>Chỉ đọc</td></tr>
+<tr><td>R5 ML + serving</td><td>r5</td><td>cg-batch, cg-serving</td><td>Mọi namespace, trừ Secret</td><td>Editor</td><td>User (bật, tắt, chạy DAG)</td><td>Chỉ đọc</td></tr>
+</tbody></table></div>
+<p><b>Chỉ R1 ghi</b> vào <code>cg-kafka</code> (topic sinh từ <code>contracts/</code>), <code>cg-storage</code> (MinIO, Postgres) và <code>cg-monitoring</code>. "Ghi" gồm tạo, sửa, xóa Deployment, Job, FlinkDeployment, SparkApplication, xem log, <code>exec</code>, <code>port-forward</code> và Secret trong namespace của bạn.</p>
+<div class="note"><b>Dữ liệu ghi vào MinIO là do các job làm</b>, mỗi job có tài khoản S3 riêng (<code>cg-ingest</code>, <code>cg-stream</code>, <code>cg-batch</code>, <code>cg-mlflow</code>, <code>cg-trino</code>), do <code>make secrets</code> tạo. Tài khoản cá nhân trên MinIO console chỉ để xem, nên không ai lỡ tay xóa nhầm dữ liệu.</div>
+</section>
+
+<section id="connect">
+<h2>Kết nối lần đầu</h2>
+<p>Thêm đoạn này vào <code>~/.ssh/config</code> trên laptop (Windows: <code>C:\Users\&lt;tên&gt;\.ssh\config</code>). Đổi <code>r3</code> thành tài khoản của bạn, IP do R1 gửi riêng:</p>
+<div class="wrap"><pre><code>Host cg-vps
+  HostName &lt;IP-của-VPS&gt;
+  User r3
+  IdentityFile ~/.ssh/id_ed25519
+  ServerAliveInterval 30
+  # mở sẵn tunnel tới các giao diện mỗi lần ssh cg-vps
+  LocalForward 30300 127.0.0.1:30300
+  LocalForward 30808 127.0.0.1:30808
+  LocalForward 30500 127.0.0.1:30500
+  LocalForward 30901 127.0.0.1:30901
+  LocalForward 30800 127.0.0.1:30800</code></pre></div>
+<p>Từ giờ <code>ssh cg-vps</code> vừa mở shell trên VPS, vừa mở tunnel. Giữ cửa sổ đó, rồi mở các địa chỉ <code>http://localhost:…</code> ở mục dưới trên trình duyệt của laptop. Kiểm tra:</p>
+<div class="wrap"><pre><code>ssh cg-vps
+kubectl get pods -n cg-stream              # thấy pod là kết nối ổn
+kubectl auth can-i --list -n cg-stream     # xem mình được làm gì
+kubectl auth can-i create pods -n cg-kafka # phải in "no" (trừ R1)</code></pre></div>
+<p>Lần đầu đăng nhập, clone repo vào <code>~/repo</code> (mỗi người một bản riêng) và bật chế độ VPS cho các lệnh <code>make</code>:</p>
+<div class="wrap"><pre><code>git clone https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing.git ~/repo
+echo 'export CLUSTER_DRIVER=kubeadm' &gt;&gt; ~/.bashrc &amp;&amp; source ~/.bashrc
+cd ~/repo &amp;&amp; make doctor            # kiểm tra quyền build image, kubeconfig, node
+cat ~/cryptoguard-credentials.txt   # mật khẩu Grafana, Airflow, MinIO của riêng bạn</code></pre></div>
+<p><code>~/.kube/config</code> là chứng chỉ cá nhân, hiệu lực 30 ngày. Hết hạn thì nhắn R1 cấp lại (<code>users.sh kubeconfig r3</code>).</p>
+<p>Chỉ cần tunnel, không cần shell: <code>ssh -N cg-vps</code>. Tunnel chỉ được tới các cổng giao diện ở mục dưới (và 6443, 8081); cổng Kafka và database bị chặn với r2–r5.</p>
+</section>
+
+<section id="urls">
+<h2>Địa chỉ các giao diện</h2>
+<p>Các cổng này <b>không bao giờ mở ra Internet</b>: chỉ nghe trên localhost của VPS, bạn tới được nhờ SSH tunnel. Đăng nhập bằng tài khoản cá nhân R1 cấp.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Mở khi</th><th>Giao diện</th><th>Địa chỉ trên laptop (khi đang <code>ssh cg-vps</code>)</th></tr></thead>
+<tbody>
+<tr class="me"><td>Luôn mở trước: hệ thống có khỏe không, log, cảnh báo</td><td>Grafana</td><td><code>http://localhost:30300</code></td></tr>
+<tr><td>Chạy lại hoặc xem DAG batch, retrain</td><td>Airflow</td><td><code>http://localhost:30808</code></td></tr>
+<tr><td>So sánh lần train, xem model champion</td><td>MLflow</td><td><code>http://localhost:30500</code></td></tr>
+<tr><td>Duyệt file bronze, silver, gold</td><td>MinIO console</td><td><code>http://localhost:30901</code></td></tr>
+<tr><td>Xem cảnh báo và case (sản phẩm)</td><td>CryptoGuard API</td><td><code>http://localhost:30800/ui</code></td></tr>
+<tr><td>Soi chi tiết một job Flink (backpressure, checkpoint)</td><td>Flink UI</td><td><code>kubectl -n cg-stream port-forward svc/cg-detector-rest 8081</code> trên VPS, rồi ở laptop <code>ssh -N -L 8081:127.0.0.1:8081 cg-vps</code>, mở <code>http://localhost:8081</code></td></tr>
+</tbody></table></div>
+</section>
+
+<section id="watch">
+<h2>Theo dõi hệ thống: chỉ cần Grafana</h2>
+<p>Mở Grafana, vào dashboard <b>CryptoGuard · Operations (start here)</b>. Một trang trả lời "có gì hỏng, ở đâu":</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Muốn biết</th><th>Xem ở</th><th>Trước đây phải mở</th></tr></thead>
+<tbody>
+<tr><td>Pod nào lỗi, khởi động lại</td><td>Operations › Now, dashboard Platform</td><td><code>kubectl get pods</code></td></tr>
+<tr><td>Log lỗi của mọi pod, kể cả pod đã chết</td><td>Operations › Logs, hoặc Explore › Loki: <code>{namespace="cg-stream", app="cg-detector"}</code></td><td><code>kubectl logs</code> từng pod</td></tr>
+<tr><td>DAG nào chạy hỏng, task nào lỗi</td><td>Operations › Airflow</td><td>Airflow UI</td></tr>
+<tr><td>Lần train mới nhất, PR-AUC, model champion</td><td>Operations › MLflow</td><td>MLflow UI</td></tr>
+<tr><td>Kafka lag, Flink, collector, API</td><td>Dashboard Kafka, Pipeline</td><td>Flink UI, Kafka CLI</td></tr>
+<tr><td>Có ai cần biết ngay không</td><td>Alerting › Alert rules (6 luật), báo về kênh chat của nhóm</td><td>Không có</td></tr>
+</tbody></table></div>
+<p>Airflow, MLflow, MinIO và Flink UI vẫn còn, nhưng chỉ mở khi cần <b>thao tác</b>: chạy lại DAG, promote model, xem file, soi đồ thị job.</p>
+</section>
+
+<section id="daily">
+<h2>Lệnh hằng ngày</h2>
+<p>Lệnh build và deploy giữ nguyên như trên kind. Trên VPS (<code>CLUSTER_DRIVER=kubeadm</code>), image build bằng BuildKit và nằm thẳng trong containerd của cụm, không cần Docker và không cần <code>kind load</code>. Bạn build được vì tài khoản thuộc nhóm <code>cg-build</code>.</p>
+<div class="wrap"><pre><code>cd ~/repo && git pull
+make image-detector                                       # build image của bạn
+kubectl -n cg-stream apply -f streaming/k8s/detector.flinkdeployment.yaml
+kubectl -n cg-stream get flinkdeployment                  # chờ RUNNING
+kubectl -n cg-stream logs -l app=cg-detector --tail=100   # hoặc xem log trong Grafana</code></pre></div>
+<div class="two">
+<div><h3>Airflow DAG (R4, R5)</h3><p>DAG nằm trong image <code>cg-airflow:dev</code>. Sửa DAG xong thì chạy <code>make image-airflow</code>, rồi <code>kubectl -n cg-batch rollout restart deploy/airflow-scheduler deploy/airflow-webserver</code>.</p></div>
+<div><h3>Cần thêm Secret, topic, hoặc tài nguyên?</h3><p>Topic Kafka sinh từ <code>contracts/kafka-topics.yaml</code>, nên phải qua R1. Secret có khóa API chỉ R1 giữ, trong <code>.env</code> trên VPS.</p></div>
+</div>
+</section>
+
+<section id="rules">
+<h2>Quy tắc dùng chung</h2>
+<p>VPS có 48 GB RAM cho cả cụm. Ước lượng chia như sau khi toàn bộ luồng chạy:</p>
+<div aria-label="Ước lượng RAM">
+  <div class="bar"><span>Kafka + Flink</span><i style="width:30%"></i><span>~11 GB</span></div>
+  <div class="bar"><span>Spark + Airflow</span><i style="width:30%"></i><span>~11 GB</span></div>
+  <div class="bar"><span>MinIO, Postgres, Mongo, Redis</span><i style="width:14%"></i><span>~5 GB</span></div>
+  <div class="bar"><span>Giám sát + Kubernetes</span><i style="width:14%"></i><span>~5 GB</span></div>
+  <div class="bar"><span>Dự phòng cho thử nghiệm</span><i class="a" style="width:44%"></i><span>~16 GB, chia chung</span></div>
+</div>
+<ul>
+<li><b>Không chia sẻ key, không đăng nhập bằng tài khoản người khác.</b> Mọi lệnh <code>kubectl</code> đều ghi vào nhật ký audit theo tên của bạn.</li>
+<li><b>Dọn job thử nghiệm sau khi xong</b> (<code>kubectl delete sparkapplication …</code>). Job chạy lâu hơn 2 giờ thì báo nhóm.</li>
+<li><b>Không chép Secret, dữ liệu MinIO hay <code>.env</code> về laptop.</b> Cần dữ liệu mẫu thì lấy <code>contracts/samples/</code>.</li>
+<li><b>Thay đổi lớn</b> (xóa dữ liệu, đổi topic, nâng phiên bản): báo trong nhóm trước, để R1 chụp snapshot.</li>
+<li><b>Code chỉ lên <code>main</code> qua review</b>, như hiện tại. Bản đang chạy trên VPS là <code>main</code>, trừ khi bạn đang thử component của mình.</li>
+</ul>
+</section>
+
+<section id="admin">
+<h2>Việc của R1 khi dựng</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Lớp</th><th>Cách làm</th><th>Thu hồi quyền</th></tr></thead>
+<tbody>
+<tr><td>Contabo panel</td><td>Tài khoản chính của R1. Thêm 1 sub-user dự phòng (Account › User Management), vai trò <b>Technician</b> (quản lý máy, không xem thanh toán), tích "Force User to Setup 2FA". 3 bạn còn lại không cần tài khoản Contabo.</td><td>Xóa sub-user</td></tr>
+<tr><td>Node</td><td><code>sudo infra/vps/bootstrap-node.sh all</code> rồi <code>harden</code>: chỉ mở cổng 22, SSH chỉ nhận key, không root, <code>AllowGroups cg</code>, fail2ban; r2–r5 chỉ tunnel được tới cổng giao diện (<code>PermitOpen</code>); NodePort chỉ trên localhost; audit log của apiserver.</td><td>-</td></tr>
+<tr><td>Linux + Kubernetes</td><td><code>sudo infra/vps/users.sh add r3 r3.pub</code>: tài khoản, nhóm <code>cg</code> và <code>cg-build</code>, SSH key, kubeconfig cá nhân (chứng chỉ CN=r3, 30 ngày). <code>users.sh rbac</code> áp <code>infra/k8s/rbac/team.yaml</code>.</td><td><code>users.sh revoke r3</code>: khóa tài khoản, xóa key, gỡ khỏi mọi RoleBinding (chứng chỉ còn nhưng hết quyền)</td></tr>
+<tr><td>Ứng dụng</td><td><code>sudo infra/vps/users.sh apps r3</code>: tài khoản Grafana, Airflow, MinIO (readonly); mật khẩu vào <code>~r3/cryptoguard-credentials.txt</code>. Airflow trên VPS không có tài khoản admin/admin chung. MLflow không có đăng nhập, chỉ tới được qua SSH tunnel.</td><td>Xóa tài khoản trong từng giao diện</td></tr>
+<tr><td>Cảnh báo</td><td>Sau lần deploy đầu: Grafana › Alerting › Contact points, thêm webhook Discord hoặc Telegram của nhóm, đặt làm mặc định.</td><td>-</td></tr>
+</tbody></table></div>
+<p>Mỗi chứng chỉ chỉ hiệu lực 30 ngày, đúng thời gian thuê VPS. Hết hạn thì R1 cấp lại. Muốn chặn ai ngay lập tức thì xóa RoleBinding của người đó, không cần chờ chứng chỉ hết hạn.</p>
+</section>
+</main>
+<footer>CryptoGuard nhóm 2, R1 Platform &amp; Infra. Cập nhật 22/12/2026, khớp với ADR-0012, ADR-0013 và docs/vps-setup.md trên branch infra/kubeadm.</footer>
+<script>
+{
+  for (const w of document.querySelectorAll('.wrap')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(w.querySelector('code').textContent); b.textContent = 'Đã copy'; }
+      catch { b.textContent = 'Không copy được'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    w.appendChild(b);
+  }
+}
+</script>
+</body>
+</html>
