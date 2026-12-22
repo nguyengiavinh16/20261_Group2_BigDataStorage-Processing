@@ -84,6 +84,7 @@ def test_load_event_set_reads_gold_pump_cases_layout(tmp_path):
 def test_check_data_reports_events_accepted_through_usd_volume(tmp_path, capsys):
     features, events = tmp_path / "f.csv", tmp_path / "e.csv"
     frame(n=30).assign(
+        source="binance_vision",
         window_start_ts_us=lambda d: d.window_start_ts_us - 5 * 60_000_000,
         window_end_ts_us=lambda d: d.window_end_ts_us - 5 * 60_000_000,
     ).to_csv(features, index=False)

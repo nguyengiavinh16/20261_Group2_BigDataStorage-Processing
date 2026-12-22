@@ -3,3 +3,5 @@ single_day_min_normal_rows: 20
 single_day_xgb_threshold: 0.5
 single_day_normal_guard_minutes: 10
 forest_threshold_quantile: 0.999
+live_min_train_rows: 20
+live_holdout_fraction: 0.2

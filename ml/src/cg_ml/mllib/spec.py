@@ -1,9 +1,9 @@
 """Pure logic of the MLlib retraining loop: features, labels, split, metrics, promotion gate. No Spark.
 
 The Spark job (cg_ml.jobs.train_mllib) evaluates FEATURE_SQL and LABEL rules on gold.symbol_features_1m;
-the functions here are the reference the tests (and the Spark parity test) compare against.
+the functions here are the reference for the Spark parity tests.
 
-Status (scaffold for R5): the definitions below are deliberately the same as cg_ml.training.dataset
+Feature order and label bands match cg_ml.training.dataset
 (FEATURE_COLUMNS, label window [-2, +10] min) so MLlib and the existing sklearn/XGBoost path are
 comparable. R5 owns any change; R3 must agree if the detector is to score the same features online.
 """
@@ -40,7 +40,7 @@ def _num(v) -> float | None:
         x = float(v)
     except (TypeError, ValueError):
         return None
-    return None if math.isnan(x) else x
+    return x if math.isfinite(x) else None
 
 
 def feature_row(r: Mapping) -> dict[str, float | None]:
@@ -73,9 +73,8 @@ class Event:
     exchange: str | None  # None/"ALL" = any exchange of the symbol
     announce_ts_us: int
     source: str
-    domain: str = (
-        "gold"  # rows and events only match inside one domain (gold, or one synthetic run)
-    )
+    domain: str = "gold"  # history, live, or a specific replay
+    is_pump: bool = True  # False is a reviewed negative at this exact minute
 
 
 @dataclass(frozen=True)
@@ -94,6 +93,23 @@ class Plan:
     kmeans: dict = field(default_factory=dict)
     gate: dict = field(default_factory=dict)
     synthetic_dirs: tuple[str, ...] = ()
+    history_days: int = 7
+    rule: dict = field(default_factory=dict)
+    analyst_table: str | None = None
+
+    def __post_init__(self):
+        if not 0 < self.holdout_days < self.window_days or self.history_days < 0:
+            raise ValueError("invalid training/holdout window")
+        if not (
+            0 <= self.label_before_min <= self.ambiguous_before_min
+            and 0 <= self.label_after_min <= self.ambiguous_after_min
+            and self.purge_min >= 0
+        ):
+            raise ValueError("invalid label bands or purge")
+        if not 0 < self.threshold <= 1 or not 0 < self.kmeans.get("quantile", 0.999) <= 1:
+            raise ValueError("invalid threshold or quantile")
+        if self.kmeans.get("k", 8) < 2:
+            raise ValueError("KMeans needs k >= 2")
 
     @classmethod
     def from_config(cls, cfg: Mapping) -> Plan:
@@ -113,6 +129,12 @@ class Plan:
             kmeans=dict(m.get("kmeans", {})),
             gate=dict(m.get("gate", {})),
             synthetic_dirs=tuple(m.get("synthetic_dirs") or ()),
+            history_days=min(
+                int(m.get("history_days", m["window_days"])),
+                int(cfg.get("data_budget", {}).get("max_days_history", m["window_days"])),
+            ),
+            rule=dict(cfg.get("detector", {}).get("pump_rule", {})),
+            analyst_table=m.get("analyst_table"),
         )
 
     def window(self, as_of: date) -> tuple[date, date]:
@@ -137,17 +159,21 @@ def label(
     domain: str = "gold",
 ) -> int | None:
     """1 inside [-before, +after] of an event, None (dropped from training) in the wider ambiguous
-    band [-ambiguous_before, +ambiguous_after], else 0. Same rule the Spark job applies with a join."""
+    band. Live minutes outside these bands require an explicit review for label 0."""
+    reviewed = False
     ambiguous = False
     for e in events:
         if not _matches(e, symbol, exchange, domain):
             continue
         d = window_start_us - e.announce_ts_us
+        if not e.is_pump:
+            reviewed |= d == 0
+            continue
         if -plan.label_before_min * MINUTE_US <= d <= plan.label_after_min * MINUTE_US:
             return 1
         if -plan.ambiguous_before_min * MINUTE_US <= d <= plan.ambiguous_after_min * MINUTE_US:
             ambiguous = True
-    return None if ambiguous else 0
+    return None if ambiguous or (domain == "live" and not reviewed) else 0
 
 
 def holdout_cutoff_us(days: Sequence[date], plan: Plan) -> int:
@@ -190,12 +216,13 @@ def event_metrics(
     where the model fired on the holdout; events = the events inside the holdout. An alert matches an
     event inside its labelled or ambiguous band."""
     alerts = list(alerts)
+    events = [e for e in events if e.is_pump]
     lo, hi = -plan.ambiguous_before_min * MINUTE_US, plan.ambiguous_after_min * MINUTE_US
     hit, matched = set(), set()
     for i, (sym, ex, ws, dom) in enumerate(alerts):
         for e in events:
             if _matches(e, sym, ex, dom) and lo <= ws - e.announce_ts_us <= hi:
-                hit.add(e.pump_id)
+                hit.add((e.domain, e.pump_id))
                 matched.add(i)
     n = len(events)
     return {
@@ -209,24 +236,55 @@ def event_metrics(
 def decide(
     challenger: Mapping[str, float], champion: Mapping[str, float] | None, plan: Plan
 ) -> tuple[bool, list[str]]:
-    """Promote the challenger only if it clears the absolute gate and does not lose PR-AUC vs champion."""
+    """A tie keeps the incumbent. The old max_pr_auc_drop cannot authorize a loss."""
     g, reasons = plan.gate, []
-    if challenger.get("test_events", 0) < g.get("min_test_events", 1):
-        reasons.append(
-            f"test_events {challenger.get('test_events', 0):.0f} < {g.get('min_test_events', 1)}"
-        )
-    if not challenger.get("event_recall", 0) >= g.get("min_event_recall", 0.0):
-        reasons.append(
-            f"event_recall {challenger.get('event_recall')} < {g.get('min_event_recall')}"
-        )
-    if challenger.get("false_alerts_per_day", math.inf) > g.get(
-        "max_false_alerts_per_day", math.inf
+    required = max(1, int(g.get("min_test_events", 1)))
+    for key, lower, upper in (
+        ("test_events", required, math.inf),
+        ("event_recall", g.get("min_event_recall", 0.0), 1.0),
+        ("false_alerts_per_day", 0, g.get("max_false_alerts_per_day", math.inf)),
+        ("pr_auc", g.get("min_pr_auc", 0.0), 1.0),
     ):
-        reasons.append(
-            f"false_alerts_per_day {challenger.get('false_alerts_per_day')} > {g.get('max_false_alerts_per_day')}"
-        )
-    if champion is not None and "pr_auc" in champion:
-        drop = champion["pr_auc"] - challenger.get("pr_auc", 0.0)
-        if drop > g.get("max_pr_auc_drop", 0.0):
-            reasons.append(f"pr_auc {challenger.get('pr_auc'):.4f} is {drop:.4f} below champion")
-    return (not reasons, reasons)
+        value = challenger.get(key, math.nan)
+        if not math.isfinite(value) or not lower <= value <= upper:
+            reasons.append(f"{key}={value} outside [{lower}, {upper}]")
+    real_events = challenger.get("real_test_events", math.nan)
+    if not math.isfinite(real_events) or real_events < required:
+        reasons.append(f"need {required} real holdout events")
+    if challenger.get("live_days", 0) > 0:
+        rate = challenger.get("live_unmatched_per_day", math.nan)
+        if not math.isfinite(rate) or rate > g.get(
+            "max_live_unmatched_per_day", g.get("max_false_alerts_per_day", math.inf)
+        ):
+            reasons.append(f"live_unmatched_per_day={rate} above limit or unavailable")
+    if champion is not None:
+        old = champion.get("pr_auc", math.nan)
+        gain = challenger.get("pr_auc", math.nan) - old
+        if not math.isfinite(old) or not 0 <= old <= 1:
+            reasons.append("champion pr_auc unavailable")
+        elif gain <= 0 or gain < max(0.0, g.get("min_pr_auc_gain", 0.0)):
+            reasons.append(f"pr_auc tied with or below champion or insufficient gain ({gain:.6f})")
+    return not reasons, reasons
+
+
+def summarize_alerts(counts: Mapping, name: str, n: int, delays: list[float]) -> dict:
+    """Live unmatched alerts are an operational proxy, not confirmed errors."""
+    from statistics import median
+
+    alerts = counts[name + "alerts"]
+    return {
+        "test_events": float(n),
+        "event_recall": len(delays) / n if n else math.nan,
+        "alerts": float(alerts),
+        "precision": counts[name + "matched"] / counts[name + "assessed"]
+        if counts[name + "assessed"]
+        else math.nan,
+        "median_delay_s": median(delays) if delays else math.nan,
+        "false_alerts_per_day": counts[name + "false"] / counts["control_days"]
+        if counts["control_days"]
+        else math.nan,
+        "live_alerts": float(counts[name + "live_alerts"]),
+        "live_unmatched_per_day": counts[name + "live_unmatched"] / counts["live_days"]
+        if counts["live_days"]
+        else math.nan,
+    }

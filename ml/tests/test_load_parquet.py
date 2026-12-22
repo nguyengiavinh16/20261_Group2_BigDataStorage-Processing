@@ -91,3 +91,8 @@ def test_write_is_idempotent_and_batches(monkeypatch):
     docs = list(wallet_docs(wallet_frame(0.6, 0.7, 0.8), min_risk=0.0))
     assert write(col, docs) == 3 and write(col, docs) == 3
     assert len(col.docs) == 3
+
+
+def test_gold_provenance_stays_out_of_v1_message():
+    (doc,) = list(feature_docs(feature_frame().assign(source="live"), NOW))
+    assert "source" not in doc

@@ -2,6 +2,11 @@
 
 [Toàn bộ lệnh R5](../ml/R5_COMMANDS.md) · [Báo cáo HTML cập nhật](../ml/reports/R5_REPORT.html).
 
+Đồng bộ R3 ngày 21/12/2026: `/metrics` giữ counters chung trong `obs.py`, thêm snapshot
+model/retraining cùng O5/O7, không đăng ký trùng Prometheus. `/retraining/runs` trả danh sách
+giới hạn, bỏ trường report lớn. Giới hạn và link Grafana model ở `serving/config/local.yaml`;
+override qua `CG_SERVING__*`. Trang model trong UI vẫn được giữ.
+
 API FastAPI, sink Kafka → Mongo, dashboard JavaScript/SVG và dashboard Grafana O5/O7.
 Thiết kế: [API.md](API.md), [quyết định và wireframe](dashboard/DECISIONS.md).
 Trạng thái nghiệm thu đầy đủ: [báo cáo R5](../ml/reports/R5_REPORT.vi.md).

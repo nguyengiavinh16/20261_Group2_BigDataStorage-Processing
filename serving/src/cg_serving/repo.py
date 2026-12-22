@@ -94,6 +94,19 @@ class Repo:
             return None
         return self.db["model_runs"].find_one({"_id": self.run_id})
 
+    def model_runs(self, limit: int) -> list[dict]:
+        return list(self.db["model_runs"].find({}, sort=[("_id", -1)], limit=limit))
+
+    def retraining_runs(self, limit: int) -> list[dict]:
+        return list(
+            self.db["retraining_runs"].find(
+                {},
+                projection={"report": 0},
+                sort=[("updated_at_ts_us", -1), ("_id", -1)],
+                limit=limit,
+            )
+        )
+
     def model_scores(self, query: dict, limit: int) -> list[dict]:
         if self.mode != "replay":
             return []

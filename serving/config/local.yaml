@@ -9,3 +9,7 @@ local_model_tracking_uri: sqlite:///ml/.artifacts/mlflow.db
 local_model_name: cg-pump-model-demo
 local_model_version: null
 model_max_windows: 10000
+model_grafana_url: http://localhost:30300/d/cryptoguard-r5-model/cryptoguard-models
+model_metrics_max_runs: 20
+model_metrics_max_features: 20
+retraining_metrics_max_runs: 20

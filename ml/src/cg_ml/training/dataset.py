@@ -15,6 +15,8 @@ from cg_ml.evaluation.metrics import PumpEvent
 
 LABEL_BEFORE_US = 2 * 60_000_000
 LABEL_AFTER_US = 10 * 60_000_000
+MATCH_BEFORE_US = 10 * 60_000_000
+MATCH_AFTER_US = 30 * 60_000_000
 DAY_US = 86_400_000_000
 FEATURE_COLUMNS = (
     "price_change_pct",
@@ -81,6 +83,17 @@ def label_rows(df: pd.DataFrame, events: list[PumpEvent]) -> pd.Series:
 def usable_events(df: pd.DataFrame, events: list[PumpEvent]) -> list[PumpEvent]:
     """Events that have at least one positive window in the data."""
     return [e for e in events if label_rows(df, [e]).any()]
+
+
+def ambiguous_rows(df: pd.DataFrame, events: list[PumpEvent]) -> pd.Series:
+    """Matchable windows outside the narrow positive label must not become negatives."""
+    matched = pd.Series(False, index=df.index)
+    ts = df["window_start_ts_us"]
+    for event in events:
+        matched |= (df["symbol"] == event.symbol) & ts.between(
+            event.start_ts_us - MATCH_BEFORE_US, event.start_ts_us + MATCH_AFTER_US
+        )
+    return matched & (label_rows(df, events) == 0)
 
 
 @dataclass(frozen=True)

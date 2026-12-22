@@ -262,26 +262,82 @@ export function hbars(rows) {
   return `<ul class="hbars">${rows.map((r) => `<li class="${r.sev ? `sev-${esc(r.sev)}` : ""}"><span class="hb-label">${esc(r.label)}</span><span class="hb-track"><span class="hb-fill" style="width:${((r.value / max) * 100).toFixed(1)}%"></span></span><span class="hb-val">${esc(r.value)}</span></li>`).join("")}</ul>`;
 }
 
-/** Close price with alert markers, and volume_z bars underneath (blue above 0, orange below). */
+/** Counts remain separate for each symbol and venue. */
+export function assetSummary(alerts) {
+  const groups = new Map();
+  for (const alert of alerts) {
+    const key = JSON.stringify([alert.symbol, alert.exchange]);
+    const row = groups.get(key) ?? {symbol: alert.symbol, exchange: alert.exchange, count: 0, maxRisk: 0};
+    row.count++;
+    if (Number.isFinite(alert.risk_score)) row.maxRisk = Math.max(row.maxRisk, alert.risk_score);
+    groups.set(key, row);
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count || b.maxRisk - a.maxRisk || a.symbol.localeCompare(b.symbol) || a.exchange.localeCompare(b.exchange));
+}
+
+/** Left axis: alert count. Right axis: risk in [0,1]. Missing risk breaks the path. */
+export function alertRiskChart(buckets, {W = 720, H = 250, fromUs, toUs}) {
+  const x = lin(fromUs, toUs, PAD.l, W - PAD.r);
+  const y = lin(0, 1, H - PAD.b, PAD.t);
+  let path = "", pen = false;
+  for (const bucket of buckets) {
+    if (!Number.isFinite(bucket.avgRisk)) { pen = false; continue; }
+    path += `${pen ? "L" : "M"}${f1(x(bucket.t))},${f1(y(bucket.avgRisk))}`;
+    pen = true;
+  }
+  const right = [0, .5, 1].map(v => `<text class="ax" x="${W - 2}" y="${f1(y(v))}" text-anchor="end">${v.toFixed(1)}</text>`).join("");
+  return stackedBars(buckets, {W, H, fromUs, toUs}).replace("</svg>",
+    `<path class="line-live" d="${path}"/>${right}<text class="ax" x="${PAD.l}" y="10">trái: số cảnh báo · phải: điểm rủi ro</text></svg>`);
+}
+
+/** One row per market and UTC date, all 24 hours; missing values remain distinct from zero. */
+export function volumeHeatmap(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    const stamp = new Date(row.hour);
+    if (!Number.isFinite(stamp.getTime())) continue;
+    const date = stamp.toISOString().slice(0, 10);
+    const key = JSON.stringify([row.symbol, row.exchange, date]);
+    const market = groups.get(key) ?? {symbol: row.symbol, exchange: row.exchange, date, hours: new Map()};
+    market.hours.set(stamp.getUTCHours(), row);
+    groups.set(key, market);
+  }
+  const body = [...groups.values()].map(row => `<tr><th>${esc(row.symbol)} · ${esc(row.exchange)}<br>${esc(row.date)}</th>${Array.from({length: 24}, (_, hour) => {
+    const cell = row.hours.get(hour);
+    if (!cell || !Number.isFinite(cell.volume_z)) return '<td class="matrix-missing">—</td>';
+    const intensity = Math.min(.9, .08 + Math.abs(cell.volume_z) / 20);
+    return `<td class="matrix-value" style="background:rgba(37,99,235,${intensity})" title="${esc(cell.windows)} cửa sổ">${cell.volume_z.toFixed(1)}</td>`;
+  }).join("")}</tr>`).join("");
+  return `<div class="matrix-scroll"><table class="ov-table volume-matrix"><thead><tr><th>Thị trường · ngày UTC</th>${Array.from({length: 24}, (_, h) => `<th>${String(h).padStart(2, "0")}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+/** Price, actual USD volume and signed volume_z. Gaps and missing baselines stay visible. */
 export function priceChart(features, alerts, { W = 760, H = 330, x0, x1 }) {
-  const split = H - PAD.b - 78;
+  features = features.filter(f => Number.isFinite(f.close) && Number.isFinite(f.window_start_ts_us) && f.window_start_ts_us >= x0 && f.window_start_ts_us < x1)
+    .slice().sort((a, b) => a.window_start_ts_us - b.window_start_ts_us);
+  const split = H - PAD.b - 132;
   const x = lin(x0, x1, PAD.l, W - PAD.r);
   const closes = features.map((f) => f.close);
-  const lo = Math.min(...closes);
-  const hi = Math.max(...closes);
+  const lo = closes.length ? Math.min(...closes) : 0;
+  const hi = closes.length ? Math.max(...closes) : 1;
   const m = (hi - lo) * 0.08 || Math.abs(hi) * 0.01 || 1;
   const y = lin(lo - m, hi + m, split, PAD.t);
   const pts = features.map((f) => ({ t: f.window_start_ts_us, x: x(f.window_start_ts_us + MINUTE_US / 2), y: y(f.close), f }));
-  const line = pts.map((p, i) => `${i ? "L" : "M"}${f1(p.x)},${f1(p.y)}`).join("");
-  const area = pts.length ? `${line}L${f1(pts.at(-1).x)},${split}L${f1(pts[0].x)},${split}Z` : "";
-  const zmax = Math.max(3, ...features.map((f) => Math.abs(f.volume_z ?? 0)));
-  const zTop = split + 14;
+  const line = pts.map((p, i) => `${i && p.t - pts[i - 1].t <= MINUTE_US ? "L" : "M"}${f1(p.x)},${f1(p.y)}`).join("");
+  const zRows = features.filter(f => Number.isFinite(f.volume_z));
+  const zmax = Math.max(3, ...zRows.map(f => Math.abs(f.volume_z)));
+  const volumeTop = split + 18, volumeBottom = split + 59;
+  const volumeRows = features.filter(f => Number.isFinite(f.volume_usd) && f.volume_usd >= 0);
+  const vmax = Math.max(1, ...volumeRows.map(f => f.volume_usd));
+  const vy = lin(0, vmax, volumeBottom, volumeTop);
+  const zTop = split + 83;
   const zBottom = H - PAD.b;
   const zy = lin(-zmax, zmax, zBottom, zTop);
   const bw = Math.max(1.2, ((W - PAD.l - PAD.r) / Math.max(1, features.length)) * 0.8);
-  const bars = features
+  const volumes = volumeRows.map(f => `<rect class="volume-usd" x="${f1(x(f.window_start_ts_us + MINUTE_US / 2) - bw / 2)}" y="${f1(vy(f.volume_usd))}" width="${f1(bw)}" height="${f1(volumeBottom - vy(f.volume_usd))}"><title>Volume USD: ${esc(f.volume_usd)}</title></rect>`).join("");
+  const bars = zRows
     .map((f) => {
-      const v = f.volume_z ?? 0;
+      const v = f.volume_z;
       const a = zy(Math.max(v, 0));
       const b = zy(Math.min(v, 0));
       return `<rect class="${v >= 0 ? "z-pos" : "z-neg"}" x="${f1(x(f.window_start_ts_us + MINUTE_US / 2) - bw / 2)}" y="${f1(a)}" width="${f1(bw)}" height="${f1(Math.max(0.5, b - a))}"/>`;
@@ -293,10 +349,11 @@ export function priceChart(features, alerts, { W = 760, H = 330, x0, x1 }) {
     .join("");
   const pTicks = [lo, (lo + hi) / 2, hi].map((v) => `<text class="ax" x="${PAD.l - 6}" y="${f1(y(v))}" text-anchor="end" dominant-baseline="middle">${Number(v).toPrecision(4)}</text>`).join("");
   const svg = frame(
-    W, H, "Giá đóng cửa và độ lệch khối lượng",
-    `${pTicks}<path class="area-live" d="${area}"/><path class="line-live" d="${line}"/>${marks}` +
+    W, H, "Giá đóng cửa, volume USD và z-score",
+    `${pTicks}<path class="line-live" d="${line}"/>${marks}${volumes}` +
       `<line class="ref" x1="${PAD.l}" x2="${W - PAD.r}" y1="${f1(zy(0))}" y2="${f1(zy(0))}"/>${bars}` +
-      `<text class="ax" x="${PAD.l - 6}" y="${f1(zTop)}" text-anchor="end">z</text>` + xTicks(x, x0, x1, H),
+      `<text class="ax" x="${PAD.l}" y="${f1(volumeTop - 4)}">Volume USD${volumeRows.length ? "" : " —"}</text>` +
+      `<text class="ax" x="${PAD.l}" y="${f1(zTop - 4)}">z-score${zRows.length ? "" : " —"}</text>` + xTicks(x, x0, x1, H),
   );
   return { svg, points: pts, plot: { W, left: PAD.l, right: W - PAD.r } };
 }

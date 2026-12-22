@@ -12,8 +12,9 @@ from pathlib import Path
 
 from cg_ml.training import dataset as ds
 from cg_ml.training import models as m
+from cg_ml.training.provenance import add_input_options, select_input
 from cg_ml.training.settings import load_training_config
-from cg_ml.training.train import load_event_set, read_features
+from cg_ml.training.train import load_event_set, read_event_rows, read_features
 from cryptoguard_common.config import load_config
 from cryptoguard_common.reference import USD_QUOTES
 
@@ -25,7 +26,10 @@ def day(ts_us: int) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--features", required=True, type=Path)
-    parser.add_argument("--events", required=True, type=Path)
+    events = parser.add_mutually_exclusive_group()
+    events.add_argument("--events", type=Path, help="required for historical training")
+    events.add_argument("--dataset-dir", type=Path)
+    add_input_options(parser)
     parser.add_argument("--exchange", default="binance")
     parser.add_argument(
         "--split-mode", choices=["auto", "event_time", "single_day_demo"], default="auto"
@@ -35,10 +39,55 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="also run detector.pump_rule on these rows (offline, informational; not a replay result)",
     )
+    from cg_ml.training import case_study as cs
+
+    cs.add_model_arguments(parser)
     args = parser.parse_args(argv)
+    cs.validate_arguments(parser, args)
+    cfg = load_config()
+    if args.dataset_dir:
+        from cg_ml.training.dataset_links import load_package
+
+        args.events, _ = load_package(args.dataset_dir, cfg)
+        print("Package URL metadata checked; downloaded data have NOT been verified.")
 
     raw = read_features(args.features)
-    rows = ds.prepare(raw, args.exchange)
+    if args.model == "isolation-forest":
+        if not args.events:
+            parser.error("--events or --dataset-dir is required for an IsolationForest case study")
+        try:
+            cs.split(
+                raw,
+                read_event_rows(args.events),
+                symbol=args.symbol,
+                event_id=args.event_id,
+                exchange=args.exchange,
+                budget=cfg["data_budget"],
+                min_usd_fraction=cs.options(cfg)["min_usd_fraction"],
+            )
+        except ValueError as exc:
+            print(f"VERDICT: cannot run exploratory IsolationForest ({exc})")
+            return 1
+        print("VERDICT: ready for exploratory IsolationForest case study; conclusive=false")
+        return 0
+    try:
+        rows, source, counts = select_input(raw, args)
+        print(f"selected source={source}, available={counts}")
+        if source == "live":
+            from cg_ml.training.live import live_split
+
+            if args.split_mode != "auto" or args.with_rule:
+                raise ValueError("live diagnostics require auto without --with-rule")
+            train, test, active = live_split(rows, load_training_config())
+            print(
+                f"VERDICT: OK live_anomaly_diagnostic train={len(train)} test={len(test)} features={active} conclusive=false"
+            )
+            return 0
+    except ValueError as exc:
+        print(f"VERDICT: {exc}")
+        return 1
+    if not args.events:
+        parser.error("--events is required for historical training")
     print(f"feature rows: {len(raw)} total, {len(rows)} usable (60s, complete, {args.exchange})")
     if rows.empty:
         print("VERDICT: no usable rows")
@@ -48,6 +97,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     print("rows per day:", dict(sorted(Counter(day(t) for t in rows.window_start_ts_us).items())))
     print(f"volume_z null: {rows['volume_z'].isna().mean():.0%}")
+    if rows["volume_z"].isna().all():
+        print("VERDICT: Gold baselines missing (BAT-05)")
+        return 1
 
     usd = ds.usd_symbols(rows)
     event_set = load_event_set(args.events, usd_symbols=usd)

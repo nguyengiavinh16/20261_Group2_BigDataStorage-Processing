@@ -185,6 +185,8 @@ def test_require_full_evidence_and_consistent_run(replay):
             verify(f=[features[0] | diff, *features[1:]])
     with pytest.raises(ValueError):
         verify(f=features[:-1])
+    with pytest.raises(ValueError, match="Duplicate BTC replay feature"):
+        verify(f=[*features, features[0]])
     with pytest.raises(ValueError):
         verify(a=[alerts[0] | {"replay_run_id": "r5-attached-gold-v1"}])
 
@@ -220,3 +222,60 @@ def test_mongo_projection_uses_only_replay_documents(replay, monkeypatch):
         days_covered=2,
     )
     assert result == {"GTO-BTC": {CONTROL, EVENT}}
+
+
+def test_btc_cli_excludes_aggregate_copies_and_records_mlflow_outcome(
+    replay, tmp_path, monkeypatch
+):
+    manifest, features, alerts = replay
+    aggregate = alerts[0] | {"exchange": "ALL", "alert_id": "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa"}
+    dump = alerts[0] | {
+        "alert_type": "DUMP_PHASE",
+        "alert_id": "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb",
+    }
+    for row in [aggregate, dump]:
+        validate(row, "alert.v1")
+    csv_path = tmp_path / "events.csv"
+    csv_path.write_text(
+        "event_id,symbol,exchange,quote,start_ts_us,has_trade_data\n"
+        f"event,GTO-BTC,binance,BTC,{EVENT},true\n"
+    )
+    for name, rows in [("features", features), ("alerts", [*alerts, aggregate, dump])]:
+        (tmp_path / f"{name}.jsonl").write_text("\n".join(json.dumps(row) for row in rows))
+    args = [
+        "--events",
+        str(csv_path),
+        "--alerts-file",
+        str(tmp_path / "alerts.jsonl"),
+        "--features-file",
+        str(tmp_path / "features.jsonl"),
+        "--btc-manifest",
+        str(tmp_path / "manifest.json"),
+        "--run-id",
+        RUN,
+        "--version",
+        "pump-v1",
+        "--days-covered",
+        "2",
+        "--out-dir",
+        str(tmp_path / "out"),
+    ]
+
+    def unavailable(*args):
+        raise ConnectionError("tracking down")
+
+    monkeypatch.setattr(run, "log_to_mlflow", unavailable)
+    run.main(args)
+    directory = tmp_path / "out" / BTC_POLICY
+    report = json.loads((directory / f"{RUN}.json").read_text())
+    assert report["scope"] == "experimental_btc_replay"
+    assert report["params"]["evaluation_exchange"] == "binance"
+    assert report["versions"]["pump-v1"]["n_alerts_pump"] == 1
+    assert report["versions"]["pump-v1"]["recall"] == 1
+    assert report["evidence_counts"]["alerts"] == 3
+    receipt = json.loads((directory / f"{RUN}.tracking.json").read_text())
+    assert receipt["status"] == "failed" and receipt["error_type"] == "ConnectionError"
+    assert "experimental_btc_replay" in (directory / f"{RUN}.md").read_text()
+    run.main([*args, "--no-mlflow"])
+    receipt = json.loads((directory / f"{RUN}.tracking.json").read_text())
+    assert receipt["status"] == "skipped" and "error_type" not in receipt

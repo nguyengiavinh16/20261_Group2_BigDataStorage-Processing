@@ -503,6 +503,12 @@ a.case-row { animation: row-in 460ms var(--ease-out) both; animation-delay: calc
 .ml-heat-row { display: grid; grid-template-columns: 85px repeat(24, minmax(28px, 1fr)); gap: 3px; align-items: center; margin: 3px 0; text-align: center; }
 .ml-heat-cell { padding: 14px 0; border-radius: 3px; background: rgb(39 123 166 / calc(.12 + var(--intensity) * .88)); }
 .ml-heat-cell.is-missing { background: var(--raised); color: var(--faint); }
+.volume-usd { fill: #648b9c; opacity: .75; }
+.matrix-scroll { max-width: 100%; overflow-x: auto; }
+.volume-matrix { min-width: 1000px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.volume-matrix th, .volume-matrix td { padding: 7px 5px; text-align: center; }
+.volume-matrix th:first-child { text-align: left; white-space: nowrap; }
+.matrix-missing { background: var(--raised); color: var(--faint); }
 @media (max-width: 1100px) {
   .topbar { flex-wrap: wrap; gap: 12px 16px; }
   .nav { flex-basis: 100%; order: 4; overflow-x: auto; min-width: 0; }

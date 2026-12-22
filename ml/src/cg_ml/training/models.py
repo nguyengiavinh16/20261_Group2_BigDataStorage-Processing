@@ -8,13 +8,21 @@ import numpy as np
 import pandas as pd
 
 from cg_ml.evaluation.metrics import evaluate, precision_at_k
-from cg_ml.training.dataset import Split, build_features, label_rows
-from detector.rules import evaluate_pump
+from cg_ml.training.dataset import Split, ambiguous_rows, build_features, label_rows
+
+try:
+    from detector.rules import evaluate_pump
+except ModuleNotFoundError as exc:
+    raise ModuleNotFoundError(
+        "R3 detector is required: use bash ml/run.sh or PYTHONPATH=ml/src:streaming/detector/src"
+    ) from exc
 
 SEED = 42
 
 
-def fit_isolation_forest(rows: pd.DataFrame):
+def fit_isolation_forest(
+    rows: pd.DataFrame, *, n_jobs: int = -1, n_estimators: int = 200, random_state: int = SEED
+):
     """Unsupervised: labels are never seen. Higher score = more anomalous."""
     from sklearn.ensemble import IsolationForest
     from sklearn.impute import SimpleImputer
@@ -22,7 +30,7 @@ def fit_isolation_forest(rows: pd.DataFrame):
 
     model = make_pipeline(
         SimpleImputer(strategy="median", keep_empty_features=True),
-        IsolationForest(n_estimators=200, random_state=SEED, n_jobs=-1),
+        IsolationForest(n_estimators=n_estimators, random_state=random_state, n_jobs=n_jobs),
     )
     model.fit(build_features(rows))
     return model
@@ -39,10 +47,11 @@ def class_weight(y: pd.Series) -> float:
     return (len(y) - pos) / pos
 
 
-def fit_xgboost(train: Split):
+def fit_xgboost(train: Split, *, n_jobs: int = -1):
     from xgboost import XGBClassifier
 
-    y = label_rows(train.rows, train.events)
+    rows = train.rows[~ambiguous_rows(train.rows, train.events)]
+    y = label_rows(rows, train.events)
     model = XGBClassifier(
         n_estimators=200,
         max_depth=3,
@@ -53,9 +62,9 @@ def fit_xgboost(train: Split):
         scale_pos_weight=class_weight(y),
         eval_metric="aucpr",
         random_state=SEED,
-        n_jobs=-1,
+        n_jobs=n_jobs,
     )
-    model.fit(build_features(train.rows), y)
+    model.fit(build_features(rows), y)
     return model
 
 
@@ -83,20 +92,54 @@ def rule_alerts(rows: pd.DataFrame, rule: dict) -> list[dict]:
 
 def days_covered(rows: pd.DataFrame) -> int:
     """Number of (symbol, UTC day) pairs, the denominator of false alerts per day."""
+    eligible = rows[np.isfinite(pd.to_numeric(rows["volume_z"], errors="coerce"))]
+    return symbol_days_total(eligible)
+
+
+def symbol_days_total(rows: pd.DataFrame) -> int:
     day = rows["window_start_ts_us"] // 86_400_000_000
     return len(set(zip(rows["symbol"], day, strict=True)))
 
 
+def iforest_threshold(scores, quantile: float) -> tuple[float, bool]:
+    values = np.asarray(scores, dtype=float)
+    if not 0 < quantile < 1 or not len(values) or not np.isfinite(values).all():
+        raise ValueError("finite training scores and a quantile in (0,1) are required")
+    return float(np.quantile(values, quantile)), len(values) * (1 - quantile) >= 1
+
+
 def event_metrics(alerts: list[dict], split: Split) -> dict:
-    res = asdict(evaluate(alerts, split.events, days_covered=days_covered(split.rows)))
+    days = days_covered(split.rows)
+    res = asdict(evaluate(alerts, split.events, days_covered=days))
     res["precision_at_10"] = precision_at_k(alerts, split.events, 10)
+    res["days_covered"] = days
+    res["symbol_days_total"] = symbol_days_total(split.rows)
+    # Preserve signed lead time in model diagnostics; O6 median_delay_s remains clipped at zero.
+    from cg_ml.evaluation.metrics import _matches
+
+    leads = []
+    for event in split.events:
+        ends = [
+            a["window_end_ts_us"]
+            for a in alerts
+            if a["alert_type"] == "PUMP_SUSPECTED"
+            and _matches(a, event, 10 * 60_000_000, 30 * 60_000_000)
+        ]
+        if ends:
+            leads.append((min(ends) - event.start_ts_us) / 1e6)
+    res["median_lead_s"] = float(np.median(leads)) if leads else None
     return res
 
 
 def pr_auc(split: Split, scores) -> float:
     from sklearn.metrics import average_precision_score
 
-    return float(average_precision_score(label_rows(split.rows, split.events), scores))
+    keep = ~ambiguous_rows(split.rows, split.events)
+    return float(
+        average_precision_score(
+            label_rows(split.rows, split.events)[keep], np.asarray(scores)[keep.to_numpy()]
+        )
+    )
 
 
 def pick_threshold(val: Split, scores) -> float:

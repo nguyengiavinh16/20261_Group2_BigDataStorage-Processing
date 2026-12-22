@@ -58,11 +58,16 @@ def verify_windows(
     if sum(w["trade_count"] for w in expected.values()) != manifest["count"]:
         raise ValueError("Inconsistent trade count in BTC replay")
     covered = {s: set() for s in symbols}
+    seen_features = set()
     for feature in features:
         validate(feature, "symbol_features_1m.v1")
         if feature.get("replay_run_id") != run_id:
             raise ValueError("Feature replay_run_id mismatch")
         symbol, start = feature["symbol"], feature["window_start_ts_us"]
+        key = (symbol, feature["exchange"], start)
+        if key in seen_features:
+            raise ValueError("Duplicate BTC replay feature")
+        seen_features.add(key)
         window = expected.get((symbol, start))
         usd = feature["volume_usd"]
         if (

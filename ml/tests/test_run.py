@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from cg_ml.evaluation.run import main
 
 MIN = 60_000_000
@@ -102,3 +104,54 @@ def test_cli_refuses_mixed_runs_without_run_id(tmp_path):
                 "--no-mlflow",
             ]
         )
+
+
+def test_evaluation_mlflow_receipt_names_a_persisted_run(tmp_path, monkeypatch):
+    mlflow = pytest.importorskip("mlflow")
+    from cryptoguard_common.config import load_config
+
+    events, alerts, out = tmp_path / "events.csv", tmp_path / "alerts.jsonl", tmp_path / "out"
+    _events_csv(events)
+    _alerts_jsonl(alerts)
+    uri = f"sqlite:///{tmp_path}/tracking.db"
+    old_uri = mlflow.get_tracking_uri()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("CG_MLFLOW__TRACKING_URI", uri)
+    try:
+        main(
+            [
+                "--events",
+                str(events),
+                "--alerts-file",
+                str(alerts),
+                "--run-id",
+                "run-42",
+                "--days-covered",
+                "3",
+                "--out-dir",
+                str(out),
+            ]
+        )
+        receipt = json.loads((out / "run-42.tracking.json").read_text())
+        assert receipt["status"] == "logged"
+        client = mlflow.MlflowClient(tracking_uri=uri)
+        saved = client.get_run(receipt["mlflow_run_id"])
+        assert saved.info.status == "FINISHED"
+        assert saved.data.params["replay_run_id"] == "run-42"
+        assert saved.data.tags["evaluation_scope"] == "strict_usd_replay"
+        assert saved.data.metrics["pump-v1/recall"] == 0.5
+        assert {a.path for a in client.list_artifacts(saved.info.run_id)} == {
+            "run-42.md",
+            "run-42.json",
+        }
+        assert saved.info.experiment_id == receipt["experiment_id"]
+        assert load_config()["mlflow"]["tracking_uri"] == uri
+    finally:
+        mlflow.set_tracking_uri(old_uri)
+
+
+@pytest.mark.parametrize("days", ["nan", "inf", "0", "-1"])
+def test_invalid_coverage_is_rejected_before_reading_inputs(days):
+    with pytest.raises(SystemExit) as exc:
+        main(["--events", "missing.csv", "--alerts-file", "missing.jsonl", "--days-covered", days])
+    assert exc.value.code == 2
