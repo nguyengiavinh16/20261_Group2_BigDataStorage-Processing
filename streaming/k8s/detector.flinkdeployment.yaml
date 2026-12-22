@@ -47,7 +47,8 @@ spec:
   jobManager:
     resource: {memory: "1024m", cpu: 0.5}
   taskManager:
-    resource: {memory: "1536m", cpu: 0.5}
+    # JVM + the Python worker (model, feature windows): OOMKilled at 1536m on the VPS
+    resource: {memory: "3072m", cpu: 1}
   job:
     jarURI: local:///opt/flink/opt/flink-python-1.20.5.jar
     entryClass: org.apache.flink.client.python.PythonDriver

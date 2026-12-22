@@ -29,6 +29,8 @@ new_password() { openssl rand -base64 24 | tr -d '/+=' | cut -c1-20; }
 grafana_role() { case "$1" in r1) echo Admin ;; *) echo Editor ;; esac; }
 airflow_role() { case "$1" in r1) echo Admin ;; r4 | r5) echo User ;; *) echo Viewer ;; esac; }
 minio_policy() { case "$1" in r1) echo consoleAdmin ;; *) echo readonly ;; esac; }
+# MinIO access keys need >= 3 characters, so "r1" is rejected: the console login is cg-r1..cg-r5
+minio_login() { echo "cg-$1"; }
 
 cmd_kubeconfig() {
   local u="$1" home
@@ -71,15 +73,15 @@ cmd_rbac() {
   kubectl apply -f "$ROOT/infra/k8s/rbac/team.yaml"
 }
 
-save_credential() {  # save_credential <user> <app> <url> <password>
-  local home file
+save_credential() {  # save_credential <user> <app> <url> <password> [login, default <user>]
+  local home file login="${5:-$1}"
   home=$(home_of "$1")
   file="$home/cryptoguard-credentials.txt"
   touch "$file"
   chown "$1:$1" "$file"
   chmod 600 "$file"
   sed -i "/^$2 /d" "$file"
-  printf '%s %s user=%s password=%s\n' "$2" "$3" "$1" "$4" >>"$file"
+  printf '%s %s user=%s password=%s\n' "$2" "$3" "$login" "$4" >>"$file"
 }
 
 grafana_user() {
@@ -110,7 +112,7 @@ airflow_user() {  # the password goes through stdin: exec arguments end up in th
 minio_user() {
   local u="$1" pass="$2" pod="cg-user-$1-$RANDOM" overrides
   # --overrides is a JSON merge patch: the container list is replaced, so env lives here too
-  overrides=$(jq -nc --arg n "$pod" --arg img "$MC_IMAGE" --arg u "$u" --arg p "$(minio_policy "$u")" '{spec: {containers: [{
+  overrides=$(jq -nc --arg n "$pod" --arg img "$MC_IMAGE" --arg u "$(minio_login "$u")" --arg p "$(minio_policy "$u")" '{spec: {containers: [{
     name: $n, image: $img, stdin: true, stdinOnce: true,
     env: [{name: "U", value: $u}, {name: "POLICY", value: $p}],
     command: ["sh", "-c", "read -r P && mc alias set cg http://cg-minio.cg-storage:9000 \"$MINIO_ROOT_USER\" \"$MINIO_ROOT_PASSWORD\" >/dev/null && mc admin user add cg \"$U\" \"$P\" && { mc admin policy attach cg \"$POLICY\" --user \"$U\" || true; }"],
@@ -118,8 +120,8 @@ minio_user() {
     resources: {requests: {cpu: "50m", memory: "64Mi"}, limits: {memory: "128Mi"}}}]}}')
   printf '%s\n' "$pass" | kubectl -n cg-storage run "$pod" --rm -i --restart=Never --quiet \
     --image "$MC_IMAGE" --labels app.kubernetes.io/part-of=cryptoguard --overrides "$overrides" >/dev/null \
-    || { log "minio: $u failed (policy already attached?), skipped"; return 1; }
-  log "minio: $u ($(minio_policy "$u"))"
+    || { log "minio: $(minio_login "$u") failed, skipped"; return 1; }
+  log "minio: $(minio_login "$u") ($(minio_policy "$u"))"
 }
 
 cmd_apps() {
@@ -128,7 +130,7 @@ cmd_apps() {
   [ -n "$(home_of "$u")" ] || die "no Linux user $u: run add first"
   pass=$(new_password); grafana_user "$u" "$pass" && save_credential "$u" grafana "http://localhost:30300" "$pass" || true
   pass=$(new_password); airflow_user "$u" "$pass" && save_credential "$u" airflow "http://localhost:30808" "$pass" || true
-  pass=$(new_password); minio_user "$u" "$pass" && save_credential "$u" minio "http://localhost:30901" "$pass" || true
+  pass=$(new_password); minio_user "$u" "$pass" && save_credential "$u" minio "http://localhost:30901" "$pass" "$(minio_login "$u")" || true
   log "$u: passwords in $(home_of "$u")/cryptoguard-credentials.txt (readable by $u only)"
 }
 

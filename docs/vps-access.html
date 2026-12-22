@@ -130,7 +130,7 @@ kubectl auth can-i create pods -n cg-kafka # phải in "no" (trừ R1)</code></p
 <div class="wrap"><pre><code>git clone https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing.git ~/repo
 echo 'export CLUSTER_DRIVER=kubeadm' &gt;&gt; ~/.bashrc &amp;&amp; source ~/.bashrc
 cd ~/repo &amp;&amp; make doctor            # kiểm tra quyền build image, kubeconfig, node
-cat ~/cryptoguard-credentials.txt   # mật khẩu Grafana, Airflow, MinIO của riêng bạn</code></pre></div>
+cat ~/cryptoguard-credentials.txt   # mật khẩu Grafana, Airflow, MinIO của riêng bạn (tên đăng nhập MinIO là cg-r3, không phải r3)</code></pre></div>
 <p><code>~/.kube/config</code> là chứng chỉ cá nhân, hiệu lực 30 ngày. Hết hạn thì nhắn R1 cấp lại (<code>users.sh kubeconfig r3</code>).</p>
 <p>Chỉ cần tunnel, không cần shell: <code>ssh -N cg-vps</code>. Tunnel chỉ được tới các cổng giao diện ở mục dưới (và 6443, 8081); cổng Kafka và database bị chặn với r2–r5.</p>
 </section>
