@@ -19,10 +19,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from cg_ml.evaluation.events import REQUIRED_COLUMNS, EventSet, select_events
-from cg_ml.provenance import git_info
+from cg_ml.evaluation.events import EventSet, select_events
 from cg_ml.training import dataset as ds
 from cg_ml.training import models as m
+from cg_ml.training.provenance import add_input_options, select_input
 from cg_ml.training.settings import load_training_config
 from cryptoguard_common.config import load_config
 from cryptoguard_common.reference import USD_QUOTES
@@ -34,39 +34,20 @@ DEMO_MODEL_NAME = "cg-pump-model-demo"
 
 def load_event_set(path: Path, usd_symbols: frozenset[str] | None = None) -> EventSet:
     """Both CSV layouts → the protocol's inclusion rules (events.select_events)."""
-    return select_events(read_event_rows(path), usd_symbols)
-
-
-def read_event_rows(path: Path) -> list[dict]:
-    if not path.is_file():
-        raise FileNotFoundError(
-            f"{path}: use cg_ml.training.local_export to create training inputs"
-        )
     if path.suffix == ".parquet":
         rows = pd.read_parquet(path).to_dict("records")
     else:
-        with path.open(newline="", encoding="utf-8-sig") as f:
+        with path.open(newline="", encoding="utf-8") as f:
             rows = [r for r in csv.DictReader(f) if any((v or "").strip() for v in r.values())]
-        rows = [{k: v.strip() if isinstance(v, str) else v for k, v in row.items()} for row in rows]
     for r in rows:
         r.setdefault("event_id", r.get("pump_id"))
         r.setdefault("start_ts_us", r.get("announce_ts_us"))
         r.setdefault("quote", r["symbol"].split("-")[-1])
-        if any(r.get(k) is None for k in REQUIRED_COLUMNS):
-            raise ValueError(f"{path}: missing required event fields")
-    return rows
+    return select_events(rows, usd_symbols)
 
 
 def read_features(path: Path) -> pd.DataFrame:
-    if not path.is_file():
-        raise FileNotFoundError(
-            f"{path}: use cg_ml.training.local_export to create training inputs"
-        )
-    return (
-        pd.read_csv(path, dtype={"schema_version": str})
-        if path.suffix == ".csv"
-        else pd.read_parquet(path)
-    )
+    return pd.read_csv(path) if path.suffix == ".csv" else pd.read_parquet(path)
 
 
 def run(
@@ -76,10 +57,10 @@ def run(
     rule: dict,
     exchange: str = "binance",
     split_mode: str = "auto",
-    n_jobs: int = -1,
-    splitter=ds.time_split,
 ):
     """Returns (report, xgboost model, isolation forest)."""
+    if "source" in features.columns:
+        features = features.loc[features.source == "binance_vision"]
     rows = ds.prepare(features, exchange)
     if rows.empty:
         raise ValueError(f"no complete 60 s windows for exchange={exchange}")
@@ -106,16 +87,16 @@ def run(
             registered_model_name=DEMO_MODEL_NAME,
         )
         return report, xgb, forest
-    splits = splitter(rows, events)
+    splits = ds.time_split(rows, events)
     train, val, test = splits["train"], splits["val"], splits["test"]
     for split in splits.values():
         labels = ds.label_rows(split.rows, split.events)
         if labels.nunique() != 2:
             raise ValueError(f"{split.name} split needs both positive and negative windows")
 
-    xgb = m.fit_xgboost(train, n_jobs=n_jobs)
+    xgb = m.fit_xgboost(train)
     xgb_threshold = m.pick_threshold(val, m.score_xgboost(xgb, val.rows))
-    forest = m.fit_isolation_forest(train.rows, n_jobs=n_jobs)
+    forest = m.fit_isolation_forest(train.rows)
     # no labels for the unsupervised baseline: flag the top 0.1% of training scores
     forest_threshold = float(np.quantile(m.score_isolation_forest(forest, train.rows), 0.999))
 
@@ -145,8 +126,6 @@ def run(
                 "rows": len(s.rows),
                 "positive_rows": int(ds.label_rows(s.rows, s.events).sum()),
                 "events": [e.event_id for e in s.events],
-                "start_ts_us": int(s.rows.window_start_ts_us.min()),
-                "end_ts_us": int(s.rows.window_end_ts_us.max()),
             }
             for name, s in splits.items()
         },
@@ -159,9 +138,7 @@ def run(
     return report, xgb, forest
 
 
-def log_to_mlflow(
-    report: dict, xgb, forest, cfg: dict, *, register: bool = True, run_tags: dict | None = None
-) -> None:
+def log_to_mlflow(report: dict, xgb, forest, cfg: dict) -> None:
     import mlflow
     import mlflow.sklearn
     import mlflow.xgboost
@@ -172,11 +149,7 @@ def log_to_mlflow(
     registered_name = DEMO_MODEL_NAME if mode == "single_day_demo" else MODEL_NAME
     with mlflow.start_run(run_name=f"train-pump-model-{mode}"):
         mlflow.set_tags(
-            {
-                "evaluation_mode": mode,
-                "conclusive": str(report.get("conclusive", False)).lower(),
-                **(run_tags or {}),
-            }
+            {"evaluation_mode": mode, "conclusive": str(report.get("conclusive", False)).lower()}
         )
         mlflow.log_params(
             {
@@ -203,27 +176,18 @@ def log_to_mlflow(
         mlflow.sklearn.log_model(forest, "isolation_forest", serialization_format="cloudpickle")
         # Booster flavour: pyfunc predict() returns the probability, not the 0/1 class.
         mlflow.xgboost.log_model(
-            xgb.get_booster(),
-            "model",
-            registered_model_name=registered_name if register else None,
-            model_format="json",
+            xgb.get_booster(), "model", registered_model_name=registered_name, model_format="json"
         )
-        mlflow.set_tag("retraining_artifacts_complete", "true")
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Train pump models (MLS-08)")
     parser.add_argument("--features", required=True, type=Path, help="parquet or csv")
-    source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument("--events", type=Path)
-    source.add_argument("--dataset-dir", type=Path)
+    parser.add_argument("--events", type=Path, help="required for historical training")
+    add_input_options(parser)
     parser.add_argument("--exchange", default="binance")
     parser.add_argument("--out", type=Path, default=Path("data/notebook-outputs/training.json"))
     parser.add_argument("--no-mlflow", action="store_true")
-    parser.add_argument("--register", choices=["auto", "always", "never"], default="auto")
-    from cg_ml.training import case_study as cs
-
-    cs.add_model_arguments(parser)
     parser.add_argument(
         "--split-mode",
         choices=["auto", "event_time", "single_day_demo"],
@@ -234,33 +198,23 @@ def main(argv: list[str] | None = None) -> None:
         "--run-id", default="training-local", help="provenance of this exported feature run"
     )
     args = parser.parse_args(argv)
-    cs.validate_arguments(parser, args)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 
     cfg = load_config()
-    package = None
-    if args.dataset_dir:
-        from cg_ml.training.dataset_links import load_package
+    try:
+        features, source, counts = select_input(read_features(args.features), args)
+    except ValueError as exc:
+        parser.error(str(exc))
+    log.info("selected source=%s, available=%s", source, counts)
+    if source == "live":
+        from cg_ml.training.live import run_live
 
-        args.events, package = load_package(args.dataset_dir, cfg)
-    features = read_features(args.features)
-    if args.model == "isolation-forest":
-        report, forest, scores = cs.run(
-            features,
-            read_event_rows(args.events),
-            symbol=args.symbol,
-            event_id=args.event_id,
-            exchange=args.exchange,
-            budget=cfg["data_budget"],
-            settings=cs.options(cfg),
-            rule=cfg["detector"]["pump_rule"],
-        )
-        cs.save(
-            report, forest, scores, args.out, {"features": args.features, "events": args.events}
-        )
-        if not args.no_mlflow:
-            cs.log_to_mlflow(report, forest, cfg, args.out)
+        if args.split_mode != "auto":
+            parser.error("live data supports only --split-mode auto (anomaly diagnostics)")
+        run_live(features, args, counts, load_training_config())
         return
+    if not args.events:
+        parser.error("--events is required for historical training")
     usd = ds.usd_symbols(ds.prepare(features, args.exchange))
     event_set = load_event_set(args.events, usd_symbols=usd)
     report, xgb, forest = run(
@@ -270,10 +224,9 @@ def main(argv: list[str] | None = None) -> None:
         exchange=args.exchange,
         split_mode=args.split_mode,
     )
+    report["source"] = source
+    report["input_counts"] = counts
     report["replay_run_id"] = args.run_id
-    report["git"] = git_info()
-    if package is not None:
-        report["dataset_package"] = package
     report["input_sha256"] = {
         str(path): hashlib.sha256(path.read_bytes()).hexdigest()
         for path in (args.features, args.events)
@@ -297,11 +250,7 @@ def main(argv: list[str] | None = None) -> None:
     for warning in report.get("warnings", []):
         log.warning(warning)
     if not args.no_mlflow:
-        register = args.register == "always" or (
-            args.register == "auto"
-            and (report["conclusive"] or report["evaluation_mode"] == "single_day_demo")
-        )
-        log_to_mlflow(report, xgb, forest, cfg, register=register)  # failures must fail the run
+        log_to_mlflow(report, xgb, forest, cfg)  # a failure here must fail the run
 
 
 if __name__ == "__main__":

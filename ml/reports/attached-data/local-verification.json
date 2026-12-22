@@ -10,8 +10,7 @@
     "alerts_replay": 1,
     "cases_replay": 1,
     "wallet_risk": 629,
-    "data_quality_daily": 19,
-    "model_runs": 1
+    "data_quality_daily": 19
   },
   "http_status": {
     "/alerts": 200,
@@ -27,15 +26,15 @@
   "latencies": {
     "/alerts": {
       "requests": 30,
-      "p95_ms": 1.9111958987195976
-    },
-    "/wallets/0x88436c2a2f427f2aa641dfd8c6763facf2bad7bf/risk": {
-      "requests": 30,
-      "p95_ms": 5.0336082982539665
+      "p95_ms": 1.9697685951541644
     },
     "/cases/GTO-BTC:binance:1604419200000000": {
       "requests": 30,
-      "p95_ms": 19.036468742706347
+      "p95_ms": 24.542554346407996
+    },
+    "/wallets/0x88436c2a2f427f2aa641dfd8c6763facf2bad7bf/risk": {
+      "requests": 30,
+      "p95_ms": 2.4865833031071816
     }
   },
   "contract_validation": "alert.v1 and wallet_risk.v1 passed",

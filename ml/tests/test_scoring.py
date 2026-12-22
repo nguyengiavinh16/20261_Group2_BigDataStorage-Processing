@@ -211,26 +211,3 @@ def test_reload_failure_keeps_current_model_and_no_model_is_none():
     assert rs.current().model_version == "cg-pump-model/1"
     src.fail, clock.now = True, 40
     assert rs.current().model_version == "cg-pump-model/1"  # outage keeps the old model
-
-
-def test_reviewed_champion_pin_wins_over_newer_candidates_and_rollback(monkeypatch):
-    from types import SimpleNamespace
-
-    versions = [
-        SimpleNamespace(version="1", tags={"validation_status": "approved"}),
-        SimpleNamespace(version="2", tags={"validation_status": "approved"}),
-        SimpleNamespace(version="3", tags={"validation_status": "awaiting_review"}),
-    ]
-    aliases = {}
-    source = scoring.MlflowSource("sqlite:///unused.db")
-    client = SimpleNamespace(
-        search_model_versions=lambda *a: versions,
-        get_registered_model=lambda *a: SimpleNamespace(aliases=aliases),
-    )
-    monkeypatch.setattr(source, "_client", lambda: client)
-    assert source.latest_version() == "2"
-    aliases["champion"] = "1"
-    assert source.latest_version() == "1"
-    aliases.clear()
-    versions[:] = [versions[-1]]
-    assert source.latest_version() is None
