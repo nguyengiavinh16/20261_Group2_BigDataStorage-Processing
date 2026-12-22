@@ -111,7 +111,7 @@ up_batch() {
   log "Spark Operator $SPARK_OPERATOR_VERSION (jobs in cg-batch, SA spark-operator-spark)"
   helm repo add spark-operator https://kubeflow.github.io/spark-operator --force-update >/dev/null
   helm upgrade --install spark-operator spark-operator/spark-operator --version "$SPARK_OPERATOR_VERSION" \
-    -n cg-batch -f "$VALUES/spark-operator.yaml" --wait --timeout 5m
+    -n cg-batch -f "$VALUES/spark-operator.yaml" --wait --timeout 10m   # first image pull on a fresh node is slow
 
   if has_image airflow; then
     log "Airflow chart $AIRFLOW_CHART_VERSION (image cg-airflow:dev)"
