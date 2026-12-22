@@ -11,10 +11,14 @@ RUN wget -q -P /opt/flink/lib \
 WORKDIR /app
 COPY streaming/requirements.txt /app/streaming/requirements.txt
 RUN pip3 install --no-cache-dir -r /app/streaming/requirements.txt
+# libs/common goes on PYTHONPATH instead of `pip install`: Ubuntu 22.04's pip 22 + setuptools 59 ignore PEP 621
+# metadata and installed it as "UNKNOWN" with no modules (ModuleNotFoundError: cryptoguard_common). Upgrading
+# setuptools system-wide could break PyFlink, so only its runtime deps (libs/common/pyproject.toml) are installed.
+RUN pip3 install --no-cache-dir "pyyaml>=6" "jsonschema>=4.21"
 COPY libs/common /app/libs/common
-RUN pip3 install --no-cache-dir /app/libs/common
 COPY config /app/config
 COPY contracts /app/contracts
 COPY streaming/normalizer/src /app/streaming/normalizer/src
 COPY streaming/detector/src /app/streaming/detector/src
-ENV CG_ROOT=/app PYTHONPATH=/app/streaming/normalizer/src:/app/streaming/detector/src PYTHONUNBUFFERED=1
+ENV CG_ROOT=/app PYTHONPATH=/app/libs/common/src:/app/streaming/normalizer/src:/app/streaming/detector/src PYTHONUNBUFFERED=1
+RUN python3 -c "import cryptoguard_common.config"   # fail the build, not the Flink job

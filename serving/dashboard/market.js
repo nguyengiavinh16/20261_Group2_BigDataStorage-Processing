@@ -1,4 +1,5 @@
 import { esc, fmtUsd, fmtClock } from "./lib.js";
+import { volumeHeatmap } from "./charts.js";
 
 export async function renderMarket({ view, getJSON, emptyState }) {
   view.innerHTML = '<section class="page"><h1>Thị trường · O5</h1><p>Đang tải cửa sổ feature…</p></section>';
@@ -11,7 +12,7 @@ export async function renderMarket({ view, getJSON, emptyState }) {
       <section class="panel"><h2>Coin bất thường · cửa sổ mới nhất mỗi sàn</h2>
       <table class="ov-table"><thead><tr><th>Symbol</th><th>Sàn</th><th>Thời điểm</th><th>Giá</th><th>Volume USD</th><th>Volume z</th></tr></thead><tbody>${data.top_symbols.map(r => `<tr><td>${esc(r.symbol)}</td><td>${esc(r.exchange)}</td><td>${esc(fmtClock(r.window_start_ts_us))}</td><td>${esc(r.close)}</td><td>${esc(fmtUsd(r.volume_usd))}</td><td>${num(r.volume_z)}</td></tr>`).join("")}</tbody></table></section>
       <section class="panel"><h2>Heatmap volume_z theo giờ UTC</h2><p>Trung bình các cửa sổ quan sát trong mỗi giờ; tách theo sàn.</p>
-      <div class="heat-grid">${data.volume_z_hourly.map(r => `<div class="heat-cell" style="background:rgba(37,99,235,${Math.min(0.9, 0.08 + Math.abs(r.volume_z) / 20)})" title="${esc(r.symbol)} ${esc(r.exchange)} ${esc(r.hour)} · ${r.windows} windows"><strong>${esc(r.symbol)} · ${esc(r.exchange)}</strong><br>${esc(r.hour)}<br>${num(r.volume_z)}</div>`).join("")}</div></section></section>`;
+      ${volumeHeatmap(data.volume_z_hourly)}</section></section>`;
   } catch (err) { view.innerHTML = emptyState("Không tải được thị trường", err.message); }
 }
 

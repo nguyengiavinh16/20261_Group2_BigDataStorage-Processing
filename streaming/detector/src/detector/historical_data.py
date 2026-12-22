@@ -15,6 +15,7 @@ from zipfile import ZipFile
 
 from cryptoguard_common.binance_vision import COLUMNS
 from cryptoguard_common.features import window_features
+from cryptoguard_common.replay_fx import btc_notional
 from cryptoguard_common.timeutil import US_PER_SECOND, UTC, epoch_to_us, floor_to_window, iso_to_us
 
 CATALOG = Path(__file__).resolve().parents[2] / "demo" / "events.csv"
@@ -48,9 +49,9 @@ class ReplayEvent:
         return iso_to_us(f"{day}T{self.hour_utc}:00Z")
 
 
-def event_catalog() -> dict[str, ReplayEvent]:
+def event_catalog(path: Path | None = None) -> dict[str, ReplayEvent]:
     events = {}
-    with CATALOG.open(encoding="utf-8", newline="") as file:
+    with (path or CATALOG).open(encoding="utf-8", newline="") as file:
         for row in csv.DictReader(file):
             event = ReplayEvent(
                 row["base"],
@@ -137,8 +138,6 @@ def convert_trade(row: list[str], rates: dict[int, float], event: ReplayEvent) -
     maker = fields["is_buyer_maker"].lower()
     if maker not in {"true", "false", "0", "1"}:
         raise ValueError(f"Unknown Binance buyer-maker flag {maker!r}")
-    # The BTCUSDT candle for the previous minute has already closed.
-    rate = rates.get(floor_to_window(timestamp, 60) - MINUTE_US)
     return {
         "schema_version": "1.0",
         "event_id": f"binance:{native_symbol}:{trade_id}",
@@ -151,7 +150,7 @@ def convert_trade(row: list[str], rates: dict[int, float], event: ReplayEvent) -
         "price": price,
         "qty": qty,
         "quote_qty": quote,
-        "quote_qty_usd": quote * rate if rate is not None else None,
+        "quote_qty_usd": btc_notional(quote, timestamp, rates),
         "taker_side": "sell" if maker in {"true", "1"} else "buy",
         "event_ts_us": timestamp,
     }

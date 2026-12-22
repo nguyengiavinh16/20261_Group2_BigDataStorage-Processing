@@ -1,18 +1,4 @@
-"""Spark MLlib retraining job (scaffold, owner R5): Gold features (+ synthetic runs) → GBT + KMeans →
-MLflow challenger → champion if the gate passes. Logic lives in cg_ml.mllib.spec (unit-tested).
-
-Submitted by the Airflow DAG ml_retrain_daily as a SparkApplication (image cg-mltrain:dev = cg-batch +
-ml/src + mlflow-skinny). Local run (needs Spark + the Iceberg catalog, e.g. inside the cg-batch image):
-
-  PYTHONPATH=batch/src:ml/src python ml/src/cg_ml/jobs/train_mllib.py --as-of 2026-12-20 --no-mlflow
-
-Inputs : cg.gold.symbol_features_1m (window_days ending at --as-of), cg.gold.pump_cases (has_trade_data),
-         each --synthetic dir from `python -m replay.inject` (features.jsonl + labels.csv).
-Outputs: MLflow run (params, metrics, Spark PipelineModel, KMeans centres) registered as
-         <mllib.model_name> with alias `challenger`; alias `champion` moves only when spec.decide() passes.
-TODO(R5): tune features/params, add the scoring side (R4 streaming job reads the `champion` alias).
-TODO(R4): add a `source` column to gold.symbol_features_1m so live and history can be weighted apart.
-"""
+"""MLS-08. Daily full refit from Gold, invoked by the existing ml_retrain_daily DAG."""
 
 from __future__ import annotations
 
@@ -20,159 +6,43 @@ import argparse
 import json
 import math
 import os
-import sys
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import date, datetime, timezone
+from pathlib import Path
 
 from cg_ml.mllib import spec
-
-KEYS = ["domain", "symbol", "exchange", "window_start_ts_us"]
-GOLD_SOURCE_COLS = [
-    "symbol", "exchange", "window_seconds", "window_start_ts_us", "trade_count", "volume_usd",
-    "open", "high", "low", "close", "vwap", "price_change_pct", "taker_buy_ratio", "volume_z",
-    "baseline_volume_usd", "is_complete",
-]  # fmt: skip
+from cg_ml.mllib.data import GOLD_SOURCE_COLS as GOLD_SOURCE_COLS
+from cg_ml.mllib.data import label_and_split, load_events, load_rows
+from cg_ml.mllib.registry import log_to_mlflow
+from cg_ml.mllib.scoring import distance, evaluate, prepare_holdout
 
 
-def _day_us(d: date) -> int:
-    return int(datetime(d.year, d.month, d.day, tzinfo=timezone.utc).timestamp()) * 1_000_000
-
-
-def load_rows(spark, cfg: dict, plan: spec.Plan, as_of: date, synthetic: list[str]):
-    """Gold rows of the window + synthetic rows, one schema: KEYS + GOLD_SOURCE_COLS."""
-    from pyspark.sql import functions as sf
-
-    start, end = plan.window(as_of)
-    gold = (
-        spark.table(f"{cfg['iceberg']['catalog_name']}.gold.symbol_features_1m")
-        .where(
-            (sf.col("window_seconds") == 60)
-            & sf.col("exchange").isin(list(plan.exchanges))
-            & sf.col("window_start_ts_us").between(_day_us(start), _day_us(end) + spec.DAY_US - 1)
-        )
-        .select(*GOLD_SOURCE_COLS)
-        .withColumn("domain", sf.lit("gold"))
-    )
-    frames = [gold]
-    for path in synthetic:
-        frames.append(
-            spark.read.json(f"{path.rstrip('/')}/features.jsonl")
-            .select(*GOLD_SOURCE_COLS)
-            .withColumn("domain", sf.lit(f"synthetic:{path}"))
-        )
-    rows = frames[0]
-    for f in frames[1:]:
-        rows = rows.unionByName(f)
-    return rows.where(sf.col("is_complete"))
-
-
-def load_events(spark, cfg: dict, synthetic: list[str]) -> list[spec.Event]:
-    cases = (
-        spark.table(f"{cfg['iceberg']['catalog_name']}.gold.pump_cases")
-        .where("has_trade_data")
-        .select("pump_id", "symbol", "exchange", "announce_ts_us", "source")
-        .collect()
-    )
-    events = [
-        spec.Event(r.pump_id, r.symbol, r.exchange, int(r.announce_ts_us), r.source) for r in cases
-    ]
-    for path in synthetic:
-        for r in spark.read.csv(f"{path.rstrip('/')}/labels.csv", header=True).collect():
-            events.append(
-                spec.Event(
-                    r.pump_id,
-                    r.symbol,
-                    r.exchange,
-                    int(r.announce_ts_us),
-                    r.source,
-                    f"synthetic:{path}",
-                )
-            )
-    return events
-
-
-def label_and_split(spark, rows, events: list[spec.Event], plan: spec.Plan):
-    """Adds features (FEATURE_SQL), label (1/0/NULL = ambiguous) and split (train/test/NULL = purged)."""
-    from pyspark.sql import functions as sf
-    from pyspark.sql.types import LongType, StringType, StructField, StructType
-
-    feats = rows.selectExpr(
-        *KEYS, *[f"{expr} AS {name}" for name, expr in spec.FEATURE_SQL.items()]
-    )
-    schema = StructType(
-        [StructField(n, t) for n, t in (("e_domain", StringType()), ("e_symbol", StringType()),
-                                        ("e_exchange", StringType()), ("announce_ts_us", LongType()))]
-    )  # fmt: skip
-    ev = spark.createDataFrame(
-        [(e.domain, e.symbol, e.exchange or "ALL", e.announce_ts_us) for e in events], schema
-    )
-    d = sf.col("window_start_ts_us") - sf.col("announce_ts_us")
-    lab = (
-        feats.select(*KEYS)
-        .join(
-            ev,
-            (sf.col("domain") == sf.col("e_domain"))
-            & (sf.col("symbol") == sf.col("e_symbol"))
-            & ((sf.col("e_exchange") == "ALL") | (sf.col("e_exchange") == sf.col("exchange")))
-            & d.between(
-                -plan.ambiguous_before_min * spec.MINUTE_US,
-                plan.ambiguous_after_min * spec.MINUTE_US,
-            ),
-            "left",
-        )
-        .groupBy(*KEYS)
-        .agg(
-            sf.max(
-                sf.when(
-                    d.between(
-                        -plan.label_before_min * spec.MINUTE_US,
-                        plan.label_after_min * spec.MINUTE_US,
-                    ),
-                    1,
-                ).otherwise(0)
-            ).alias("pos"),
-            sf.max(sf.col("announce_ts_us").isNotNull().cast("int")).alias("near"),
-        )  # fmt: skip
-        .select(
-            *KEYS,
-            sf.when(sf.col("pos") == 1, 1.0)
-            .when(sf.col("near") == 1, None)
-            .otherwise(0.0)
-            .alias("label"),
-        )
-    )
-    days = sorted(
-        {datetime.fromtimestamp(r[0] / 1e6, tz=timezone.utc).date()
-         for r in feats.select("window_start_ts_us").distinct().collect()}
-    )  # fmt: skip
-    cutoff = spec.holdout_cutoff_us(days, plan)
-    purge = cutoff - plan.purge_min * spec.MINUTE_US
-    split = (
-        sf.when(sf.col("window_start_ts_us") >= cutoff, "test")
-        .when(sf.col("window_start_ts_us") >= purge, None)
-        .otherwise("train")
-    )
-    return feats.join(lab, KEYS).withColumn("split", split), cutoff
-
-
-def fit_evaluate(spark, data, events: list[spec.Event], cutoff_us: int, plan: spec.Plan) -> dict:
-    """Train GBT (+ KMeans anomaly model) on split=train, evaluate on split=test. Returns a dict with
-    the fitted models, metrics and the features actually used (all-NULL columns are dropped)."""
+def fit_evaluate(spark, data, events, cutoff_us, plan):
+    """Fit only on training rows. Unreviewed live minutes never receive a GBT target."""
     from pyspark.ml import Pipeline, PipelineModel
     from pyspark.ml.classification import GBTClassifier
     from pyspark.ml.clustering import KMeans
-    from pyspark.ml.evaluation import BinaryClassificationEvaluator
     from pyspark.ml.feature import Imputer, StandardScaler, VectorAssembler
-    from pyspark.ml.functions import vector_to_array
     from pyspark.sql import functions as sf
 
-    train = data.where((sf.col("split") == "train") & sf.col("label").isNotNull())
-    test = data.where(sf.col("split") == "test")
-    counts = {r["label"]: r["count"] for r in train.groupBy("label").count().collect()}
-    n_pos, n_neg = int(counts.get(1.0, 0)), int(counts.get(0.0, 0))
-    w_pos = spec.class_weight(n_pos, n_neg)
+    # Spark seeds cluster initialisation per partition. Keep the same physical input
+    # order after both the Silver recovery join and a direct read of tagged Gold.
+    order = ["window_start_ts_us", "exchange", "symbol", "domain"]
+    train = (
+        data.where("split='train' AND (label IS NOT NULL OR size(matches)=0)")
+        .repartition(spark.sparkContext.defaultParallelism, *order)
+        .sortWithinPartitions(*order)
+    )
+    counts = train.groupBy("source", "label").count().collect()
+    n_pos = sum(r["count"] for r in counts if r.label == 1)
+    n_neg = sum(r["count"] for r in counts if r.label == 0)
+    live = sum(r["count"] for r in counts if r.source == "live" and r.label != 1)
+    if not live and not n_neg:
+        raise ValueError("no normal training windows before holdout and purge")
     non_null = train.select([sf.count(c).alias(c) for c in spec.FEATURE_COLUMNS]).first().asDict()
     used = [c for c in spec.FEATURE_COLUMNS if non_null[c] > 0]
+    if not used:
+        raise ValueError("no usable training features")
     imputed = [f"{c}__i" for c in used]
     prep = Pipeline(
         stages=[
@@ -181,137 +51,281 @@ def fit_evaluate(spark, data, events: list[spec.Event], cutoff_us: int, plan: sp
             StandardScaler(inputCol="raw_features", outputCol="features"),
         ]
     ).fit(train)
-    train_x = prep.transform(train).withColumn(
-        "w", sf.when(sf.col("label") == 1.0, w_pos).otherwise(1.0)
-    )
-    g = plan.gbt
-    gbt = GBTClassifier(
-        labelCol="label", featuresCol="features", weightCol="w",
-        maxIter=int(g.get("max_iter", 50)), maxDepth=int(g.get("max_depth", 4)),
-        stepSize=float(g.get("step_size", 0.1)), seed=int(g.get("seed", 42)),
-    ).fit(train_x)  # fmt: skip
-    model = PipelineModel(stages=[*prep.stages, gbt])
-
-    k = plan.kmeans
-    normals = train_x.where(sf.col("label") == 0.0)
-    km = KMeans(featuresCol="features", k=int(k.get("k", 8)), seed=int(k.get("seed", 42))).fit(
-        normals
-    )
-    centres = [c.tolist() for c in km.clusterCenters()]
-
-    @sf.udf("double")
-    def nearest(v):
-        x = v.toArray()
-        return float(min(math.dist(x, c) for c in centres))
-
-    dist_cut = normals.select(nearest("features").alias("d")).approxQuantile(
-        "d", [float(k.get("quantile", 0.999))], 0.001
-    )[0]
-
-    scored = model.transform(test).withColumn("p", vector_to_array("probability")[1])
-    scored = scored.withColumn("anomaly", nearest("features"))
-    labelled = scored.where(sf.col("label").isNotNull())
-    has_both = labelled.select("label").distinct().count() == 2
-    pr_auc = (
-        BinaryClassificationEvaluator(labelCol="label", rawPredictionCol="rawPrediction",
-                                      metricName="areaUnderPR").evaluate(labelled)
-        if has_both else float("nan")
-    )  # fmt: skip
-    test_events = [e for e in events if e.announce_ts_us >= cutoff_us]
-    to_tuples = lambda df: [(r.symbol, r.exchange, int(r.window_start_ts_us), r.domain)  # noqa: E731
-                            for r in df.select("symbol", "exchange", "window_start_ts_us", "domain")
-                            .limit(20_000).collect()]  # fmt: skip
-    gbt_m = spec.event_metrics(to_tuples(scored.where(sf.col("p") >= plan.threshold)), test_events,
-                               plan.holdout_days, plan)  # fmt: skip
-    km_m = spec.event_metrics(to_tuples(scored.where(sf.col("anomaly") > dist_cut)), test_events,
-                              plan.holdout_days, plan)  # fmt: skip
+    x = prep.transform(train).cache()
     metrics = {
-        "train_rows": float(n_pos + n_neg), "train_positive_rows": float(n_pos),
-        "test_rows": float(test.count()), "pr_auc": pr_auc,
-        **gbt_m,
-        **{f"kmeans_{key}": v for key, v in km_m.items()},
-        "kmeans_distance_cut": float(dist_cut),
-    }  # fmt: skip
-    return {"model": model, "kmeans": km, "centres": centres, "metrics": metrics, "features": used}
+        "train_rows": float(n_pos + n_neg),
+        "train_positive_rows": float(n_pos),
+        "train_negative_rows": float(n_neg),
+        "live_normal_rows": float(live),
+    }
+    try:
+        normals = x.where("source='live' AND size(matches)=0" if live else "label=0")
+        k = plan.kmeans
+        distinct = normals.select("features").distinct().limit(int(k.get("k", 8))).count()
+        if distinct < 2:
+            raise ValueError("KMeans needs at least two distinct normal windows")
+        km = KMeans(
+            featuresCol="features",
+            k=distinct,
+            seed=int(k.get("seed", 42)),
+            maxIter=int(k.get("max_iter", 20)),
+        ).fit(normals)
+        centres = [c.tolist() for c in km.clusterCenters()]
+        dist_cut = normals.select(distance(centres).alias("d")).approxQuantile(
+            "d", [float(k.get("quantile", 0.999))], 0.0001
+        )[0]
+        metrics.update(kmeans_distance_cut=float(dist_cut), kmeans_train_rows=float(live or n_neg))
+        final = km
+        importance = {}
+        if n_pos and n_neg:
+            weight = spec.class_weight(n_pos, n_neg)
+            metrics["positive_weight"] = weight
+            labelled = x.where(sf.col("label").isNotNull()).withColumn(
+                "w", sf.when(sf.col("label") == 1.0, weight).otherwise(1.0)
+            )
+            g = plan.gbt
+            final = GBTClassifier(
+                labelCol="label",
+                featuresCol="features",
+                weightCol="w",
+                maxIter=int(g.get("max_iter", 50)),
+                maxDepth=int(g.get("max_depth", 4)),
+                stepSize=float(g.get("step_size", 0.1)),
+                seed=int(g.get("seed", 42)),
+            ).fit(labelled)
+            importance = dict(zip(used, final.featureImportances.toArray().tolist(), strict=True))
+        model = PipelineModel(stages=[*prep.stages, final])
+    finally:
+        x.unpersist()
+
+    bundle = {
+        "kind": "gbt" if importance else "kmeans",
+        "features": used,
+        "centres": centres,
+        "distance_cut": float(dist_cut),
+        "threshold": plan.threshold,
+        "exchanges": list(plan.exchanges),
+        "feature_sql": spec.FEATURE_SQL,
+        "normal_source": "live" if live else "labelled_controls",
+        "cutoff_us": cutoff_us,
+    }
+    test, eligible = prepare_holdout(data, events, cutoff_us, plan)
+    metrics.update(evaluate(model, test, eligible, plan, bundle, baseline=True))
+    return {
+        "model": model,
+        "kmeans": km,
+        "centres": centres,
+        "features": used,
+        "metrics": metrics,
+        "bundle": bundle,
+        "test": test,
+        "events": eligible,
+        "importance": importance,
+        "event_log": [asdict(e) for e in eligible],
+    }
 
 
-def log_to_mlflow(
-    result: dict, plan: spec.Plan, as_of: date, dfs_tmpdir: str, dry_run: bool
-) -> dict:
-    """Log + register the challenger; move `champion` when spec.decide() allows it."""
-    import mlflow
-    import mlflow.spark
-    from mlflow import MlflowClient
+def live_diagnostic(data, fraction):
+    """Keep complete minutes together. This split is exclusively for unlabelled KMeans."""
+    from pyspark.sql import functions as sf
 
-    mlflow.set_experiment(plan.model_name)
-    client = MlflowClient()
-    with mlflow.start_run(run_name=f"mllib-{as_of.isoformat()}") as run:
-        mlflow.log_params({"as_of": as_of.isoformat(), "window_days": plan.window_days,
-                           "holdout_days": plan.holdout_days, "features": ",".join(result["features"]),
-                           "synthetic_dirs": ",".join(plan.synthetic_dirs),
-                           **{f"gbt_{k}": v for k, v in plan.gbt.items()},
-                           **{f"kmeans_{k}": v for k, v in plan.kmeans.items()}})  # fmt: skip
-        mlflow.log_metrics({k: v for k, v in result["metrics"].items() if not math.isnan(v)})
-        mlflow.log_dict(
-            {"centres": result["centres"], "features": result["features"]}, "kmeans.json"
-        )
-        info = mlflow.spark.log_model(
-            result["model"], artifact_path="model", registered_model_name=plan.model_name,
-            dfs_tmpdir=dfs_tmpdir,
-        )  # fmt: skip
-        version = str(info.registered_model_version)
-        client.set_registered_model_alias(plan.model_name, "challenger", version)
-        try:
-            champ = client.get_model_version_by_alias(plan.model_name, "champion")
-            champion = client.get_run(champ.run_id).data.metrics
-        except Exception:  # no champion yet
-            champion = None
-        promote, reasons = spec.decide(result["metrics"], champion, plan)
-        mlflow.set_tags({"gate": "pass" if promote else "fail", "gate_reasons": "; ".join(reasons)})
-        if promote and not dry_run:
-            client.set_registered_model_alias(plan.model_name, "champion", version)
-        return {"run_id": run.info.run_id, "version": version, "promoted": promote and not dry_run,
-                "reasons": reasons}  # fmt: skip
+    clean = data.where("source='live' AND size(matches)=0 AND label IS NULL")
+    mins = clean.select("window_start_ts_us").distinct()
+    n = mins.count()
+    if n < 2 or not 0 < fraction < 1:
+        raise ValueError("need distinct live train/test minutes and a valid holdout fraction")
+    cutoff = (
+        mins.orderBy(sf.desc("window_start_ts_us"))
+        .limit(math.ceil(n * fraction))
+        .agg(sf.min("window_start_ts_us"))
+        .first()[0]
+    )
+    return clean.withColumn(
+        "split", sf.when(sf.col("window_start_ts_us") < cutoff, "train").otherwise("test")
+    ), cutoff
+
+
+def compare_sklearn(data, result, plan, cfg):
+    """Optional bounded driver-side fit, scored by the same Spark holdout evaluator."""
+    from pyspark.sql import functions as sf
+
+    from cg_ml.mllib.comparison import comparison_options, fit_baselines
+    from cg_ml.mllib.data import KEYS
+    from cg_ml.mllib.scoring import evaluate_scored
+
+    options = comparison_options(cfg)
+    limit = int(options["max_rows"])
+    if limit <= 0:
+        raise ValueError("comparison max_rows must be positive")
+    selected = data.where(
+        "(split='train' AND (label IS NOT NULL OR size(matches)=0)) OR split='test'"
+    ).select(*KEYS, "split", "source", "label", "matches", *result["features"])
+    local = selected.orderBy(*KEYS).limit(limit + 1).toPandas()
+    if len(local) > limit:
+        raise ValueError(f"comparison exceeds max_rows={limit}; use a smaller snapshot")
+    predictions, info = fit_baselines(
+        local.loc[local.split.eq("train")],
+        local.loc[local.split.eq("test")],
+        result["features"],
+        plan,
+        options,
+    )
+    spark = data.sparkSession
+    scores = spark.createDataFrame(
+        predictions.to_dict("records"),
+        "domain string, symbol string, exchange string, window_start_ts_us long, "
+        "forest_score double, xgb_probability double",
+    )
+    scored = (
+        result["test"]
+        .join(scores, KEYS)
+        .withColumn("pump_probability", sf.col("xgb_probability"))
+        .withColumn("rawPrediction", sf.col("xgb_probability"))
+    )
+    flags = {"forest_": sf.col("forest_score") > info["isolation_forest"]["threshold"]}
+    if info["xgboost"]["status"] == "fit":
+        flags[""] = sf.col("pump_probability") >= plan.threshold
+    metrics = evaluate_scored(scored, result["events"], flags)
+    info["metrics"] = {
+        (k if "forest_" in k else "xgboost_" + k): v if math.isfinite(v) else None
+        for k, v in metrics.items()
+    }
+    info["evaluation_scope"] = "same_mllib_holdout"
+    return info
 
 
 def main(argv: list[str] | None = None) -> int:
     from cg_batch.spark_session import get_spark
     from cryptoguard_common.config import load_config
 
-    p = argparse.ArgumentParser(description="Spark MLlib retraining (R5)")
-    p.add_argument("--as-of", type=date.fromisoformat, default=datetime.now(timezone.utc).date())
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--as-of", type=date.fromisoformat)
     p.add_argument(
-        "--synthetic", action="append", default=[], help="dir from replay.inject (repeatable)"
+        "--scores-out",
+        type=Path,
+        help="local snapshot only, save holdout distances and flags as CSV",
     )
-    p.add_argument("--no-mlflow", action="store_true", help="train + evaluate, print metrics only")
-    p.add_argument("--dry-run", action="store_true", help="register the challenger, never promote")
+    p.add_argument("--data-dir", type=Path, help="R4 snapshot with gold/ and silver/ (local Spark)")
+    p.add_argument(
+        "--live-only", action="store_true", help="live-only KMeans diagnostic; no promotion"
+    )
+    p.add_argument(
+        "--synthetic", action="append", default=[], help="replay.inject directory (repeatable)"
+    )
+    p.add_argument("--no-mlflow", action="store_true", help="train and evaluate offline")
+    p.add_argument("--dry-run", action="store_true", help="register challenger without promotion")
+    p.add_argument(
+        "--compare-sklearn",
+        action="store_true",
+        help="bounded IsolationForest/XGBoost comparison on the identical train/holdout split",
+    )
     a = p.parse_args(argv)
-
     cfg = load_config()
     plan = spec.Plan.from_config(cfg)
-    synthetic = [*plan.synthetic_dirs, *a.synthetic]
+    synthetic = list(dict.fromkeys(d.rstrip("/") for d in (*plan.synthetic_dirs, *a.synthetic)))
     plan = replace(plan, synthetic_dirs=tuple(synthetic))
-    spark = get_spark("cg-ml-train-mllib", cfg)
+    if a.scores_out and not a.data_dir:
+        p.error("--scores-out is for local snapshots only")
+    if a.live_only and synthetic:
+        p.error("--live-only excludes replay directories")
+    if a.data_dir:
+        from pyspark.sql import SparkSession
+
+        if not a.as_of:
+            p.error("set --as-of to the last available day in the snapshot")
+        spark = (
+            SparkSession.builder.master("local[2]")
+            .appName("cg-ml-snapshot")
+            .config("spark.sql.session.timeZone", "UTC")
+            .config("spark.sql.shuffle.partitions", "4")
+            .config("spark.ui.enabled", "false")
+            .getOrCreate()
+        )
+    else:
+        a.as_of = a.as_of or datetime.now(timezone.utc).date()
+        spark = get_spark("cg-ml-train-mllib", cfg)
     try:
-        rows = load_rows(spark, cfg, plan, a.as_of, synthetic)
-        events = load_events(spark, cfg, synthetic)
-        data, cutoff = label_and_split(spark, rows, events, plan)
-        result = fit_evaluate(spark, data.cache(), events, cutoff, plan)
+        if a.live_only and a.data_dir and not (a.data_dir / "gold/pump_cases.parquet").exists():
+            events = []
+        else:
+            events = load_events(spark, cfg, synthetic, a.as_of, a.data_dir)
+        rows = load_rows(spark, cfg, plan, a.as_of, synthetic, events, a.data_dir, a.live_only)
+        data, cutoff = label_and_split(spark, rows, events, plan, a.as_of)
+        data = data.cache()
+        diagnostic = a.live_only or (
+            data.where("source != 'live' OR split='train'").isEmpty()
+            and not data.where("source='live'").isEmpty()
+        )
+        if diagnostic:
+            data, cutoff = live_diagnostic(
+                data, float(cfg["mllib"].get("live_holdout_fraction", 0.2))
+            )
+            data = data.cache()
+        result = fit_evaluate(spark, data, events, cutoff, plan)
+        result["bundle"]["split_mode"] = "live_diagnostic" if diagnostic else "calendar"
+        if a.compare_sklearn:
+            result["comparison"] = compare_sklearn(data, result, plan, cfg)
         out = {
             "as_of": a.as_of.isoformat(),
-            "metrics": result["metrics"],
+            "kind": result["bundle"]["kind"],
+            "cutoff_us": cutoff,
+            "split_mode": result["bundle"]["split_mode"],
+            "metrics": {k: v if math.isfinite(v) else None for k, v in result["metrics"].items()},
             "features": result["features"],
         }
-        if not a.no_mlflow and os.environ.get("MLFLOW_TRACKING_URI"):
+        if "comparison" in result:
+            out["comparison"] = result["comparison"]
+        if out["kind"] == "gbt":
+            passed, reasons = spec.decide(result["metrics"], None, plan)
+            out["absolute_gate"] = {"passed": passed, "reasons": reasons}
+        else:
+            out["absolute_gate"] = {"passed": False, "reasons": ["KMeans diagnostic only"]}
+        if a.scores_out:
+            from pyspark.sql import functions as sf
+
+            from cryptoguard_common.timeutil import us_to_iso
+
+            scores = (
+                result["model"]
+                .transform(result["test"])
+                .withColumn("anomaly_distance", distance(result["centres"]))
+                .withColumn(
+                    "flagged", sf.col("anomaly_distance") > result["bundle"]["distance_cut"]
+                )
+                .select(
+                    "symbol",
+                    "exchange",
+                    "window_start_ts_us",
+                    "source",
+                    "domain",
+                    "anomaly_distance",
+                    "flagged",
+                )
+                .orderBy("window_start_ts_us", "symbol", "exchange", "domain")
+                .toPandas()
+            )
+            scores["utc"] = scores.window_start_ts_us.map(us_to_iso)
+            a.scores_out.parent.mkdir(parents=True, exist_ok=True)
+            scores.to_csv(a.scores_out, index=False)
+        if not a.no_mlflow:
+            import mlflow
+
+            mlflow.set_tracking_uri(
+                os.environ.get("MLFLOW_TRACKING_URI") or cfg["mlflow"]["tracking_uri"]
+            )
             bucket = cfg["storage"]["bucket"]
             out["mlflow"] = log_to_mlflow(
-                result, plan, a.as_of, f"s3a://{bucket}/tmp/ml/mlflow-dfs", a.dry_run
+                result,
+                plan,
+                a.as_of,
+                None if a.data_dir else f"s3a://{bucket}/tmp/ml/mlflow-dfs",
+                a.dry_run or bool(a.data_dir),
             )
-        print(json.dumps(out, default=str))
+        print(json.dumps(out, allow_nan=False))
     finally:
         spark.stop()
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())

@@ -90,6 +90,9 @@ def row(title: str) -> dict:
     return {"type": "row", "title": title, "collapsed": False, "panels": []}
 
 
+WIDE = {"table", "logs", "text"}
+
+
 def layout(panels: list[dict]) -> list[dict]:
     """Rows span 24 columns; stats are 6 wide x 4 high; other panels 12 wide x 8 high (two per line)."""
     out, x, y, line_h = [], 0, 0, 0
@@ -100,7 +103,7 @@ def layout(panels: list[dict]) -> list[dict]:
             p["gridPos"] = {"x": 0, "y": y, "w": 24, "h": 1}
             y, line_h = y + 1, 0
         else:
-            w, h = (6, 4) if p["type"] == "stat" else (24, 8) if p["type"] == "table" else (12, 8)
+            w, h = (6, 4) if p["type"] == "stat" else (24, 8) if p["type"] in WIDE else (12, 8)
             if x + w > 24:
                 y, x, line_h = y + line_h, 0, 0
             p["gridPos"] = {"x": x, "y": y, "w": w, "h": h}
@@ -435,7 +438,181 @@ def pipeline() -> dict:
     )
 
 
-DASHBOARDS = {"cg-platform.json": platform, "cg-kafka.json": kafka, "cg-pipeline.json": pipeline}
+# ---------------------------------------------------------------- Operations (ADR-0013)
+# Logs (Loki), Airflow and MLflow (read-only Postgres role grafana_ro) next to the metrics: the one
+# dashboard to open first. The UIs that change things (Airflow, MLflow, MinIO, Flink) stay, linked below.
+LOKI = {"type": "loki", "uid": "loki"}
+AIRFLOW_DB = {"type": "grafana-postgresql-datasource", "uid": "airflow-db"}
+MLFLOW_DB = {"type": "grafana-postgresql-datasource", "uid": "mlflow-db"}
+CG_LOGS = '{namespace=~"cg-.*"}'
+ERRORS = r'|~ "(?i)(error|exception|traceback|fatal)"'
+
+
+def sql(datasource: dict, raw: str, fmt: str = "table") -> dict:
+    return {
+        "datasource": datasource,
+        "refId": "A",
+        "rawQuery": True,
+        "editorMode": "code",
+        "format": fmt,
+        "rawSql": raw,
+    }
+
+
+def sql_table(title: str, datasource: dict, raw: str, desc: str = "") -> dict:
+    return {
+        "type": "table",
+        "title": title,
+        "description": desc,
+        "datasource": datasource,
+        "targets": [sql(datasource, raw)],
+        "options": {"showHeader": True},
+    }
+
+
+def sql_stat(title: str, datasource: dict, raw: str, thresholds, desc: str = "") -> dict:
+    panel = stat(title, "", thresholds=thresholds, desc=desc)
+    panel["datasource"] = datasource
+    panel["targets"] = [sql(datasource, raw)]
+    return panel
+
+
+def logs(title: str, expr: str, desc: str = "") -> dict:
+    return {
+        "type": "logs",
+        "title": title,
+        "description": desc,
+        "datasource": LOKI,
+        "targets": [{"datasource": LOKI, "refId": "A", "expr": expr}],
+        "options": {"showTime": True, "wrapLogMessage": True, "sortOrder": "Descending"},
+    }
+
+
+LINKS = """Grafana shows the state. To **act**, open the tool (through the SSH tunnel, docs/vps-access.html):
+
+| Do | Open |
+|---|---|
+| run or clear a DAG | Airflow `http://localhost:30808` |
+| compare runs, promote a model | MLflow `http://localhost:30500` |
+| browse Bronze/Silver/Gold files | MinIO console `http://localhost:30901` |
+| alerts and cases (product) | API `http://localhost:30800/ui` |
+| a Flink job graph, backpressure | `kubectl -n cg-stream port-forward svc/cg-detector-rest 8081` |
+| every log line | Explore → Loki, e.g. `{namespace="cg-stream", app="cg-detector"}` |
+"""
+
+
+def operations() -> dict:
+    runs_24h = "start_date > now() - interval '24 hours'"
+    return dashboard(
+        "cg-ops",
+        "CryptoGuard · Operations (start here)",
+        [
+            row("Now"),
+            sql_stat(
+                "Failed DAG runs (24h)",
+                AIRFLOW_DB,
+                f"SELECT count(*) FROM dag_run WHERE state = 'failed' AND {runs_24h}",
+                [(None, "green"), (1, "red")],
+            ),
+            sql_stat(
+                "Running DAG runs",
+                AIRFLOW_DB,
+                "SELECT count(*) FROM dag_run WHERE state = 'running'",
+                [(None, "green")],
+            ),
+            stat(
+                "Pods not ready",
+                f'sum(kube_pod_status_ready{{condition="false",{NS}}} * on (namespace, pod) '
+                'group_left () (kube_pod_status_phase{phase="Running"} == 1)) or vector(0)',
+                thresholds=[(None, "green"), (1, "red")],
+            ),
+            stat(
+                "Error log lines (15m)",
+                "",
+                thresholds=[(None, "green"), (1, "orange"), (100, "red")],
+                desc="Lines matching error/exception/traceback/fatal in cg-* pods",
+            )
+            | {
+                "datasource": LOKI,
+                "targets": [
+                    {
+                        "datasource": LOKI,
+                        "refId": "A",
+                        "expr": f"sum(count_over_time({CG_LOGS} {ERRORS} [15m])) or vector(0)",
+                        "queryType": "instant",
+                    }
+                ],
+            },
+            row("Logs"),
+            {
+                **ts("Log lines/s by namespace", []),
+                "datasource": LOKI,
+                "targets": [
+                    {
+                        "datasource": LOKI,
+                        "refId": "A",
+                        "expr": f"sum by (namespace) (rate({CG_LOGS} [1m]))",
+                        "legendFormat": "{{namespace}}",
+                    }
+                ],
+            },
+            {
+                **ts("Error lines/s by app", []),
+                "datasource": LOKI,
+                "targets": [
+                    {
+                        "datasource": LOKI,
+                        "refId": "A",
+                        "expr": f"sum by (namespace, app) (rate({CG_LOGS} {ERRORS} [5m]))",
+                        "legendFormat": "{{namespace}}/{{app}}",
+                    }
+                ],
+            },
+            logs("Latest errors in cg-* pods", f"{CG_LOGS} {ERRORS}"),
+            row("Airflow (batch, retraining)"),
+            sql_table(
+                "Latest DAG runs",
+                AIRFLOW_DB,
+                "SELECT dag_id, run_id, state, start_date, end_date, end_date - start_date AS duration "
+                "FROM dag_run ORDER BY start_date DESC NULLS LAST LIMIT 20",
+            ),
+            sql_table(
+                "Failed tasks (24h)",
+                AIRFLOW_DB,
+                "SELECT dag_id, task_id, run_id, try_number, start_date, end_date FROM task_instance "
+                f"WHERE state = 'failed' AND {runs_24h} ORDER BY start_date DESC LIMIT 20",
+            ),
+            row("MLflow (models)"),
+            sql_table(
+                "Latest training runs",
+                MLFLOW_DB,
+                "SELECT e.name AS experiment, r.name AS run, r.status, to_timestamp(r.start_time / 1000) AS started, "
+                "max(m.value) FILTER (WHERE m.key = 'pr_auc') AS pr_auc, "
+                "max(m.value) FILTER (WHERE m.key = 'event_recall') AS event_recall, "
+                "max(m.value) FILTER (WHERE m.key = 'false_alerts_per_day') AS false_alerts_per_day "
+                "FROM runs r JOIN experiments e ON e.experiment_id = r.experiment_id "
+                "LEFT JOIN latest_metrics m ON m.run_uuid = r.run_uuid "
+                "WHERE r.lifecycle_stage = 'active' GROUP BY 1, 2, 3, 4 ORDER BY started DESC LIMIT 20",
+                desc="Metric keys logged by cg_ml.mllib.registry (R5)",
+            ),
+            sql_table(
+                "Model aliases (champion / challenger)",
+                MLFLOW_DB,
+                "SELECT name AS model, alias, version FROM registered_model_aliases ORDER BY name, alias",
+            ),
+            row("Where to act"),
+            {"type": "text", "title": "Tools", "options": {"mode": "markdown", "content": LINKS}},
+        ],
+        ["operations"],
+    )
+
+
+DASHBOARDS = {
+    "cg-platform.json": platform,
+    "cg-kafka.json": kafka,
+    "cg-pipeline.json": pipeline,
+    "cg-ops.json": operations,
+}
 
 
 def main() -> None:

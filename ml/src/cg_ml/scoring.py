@@ -149,7 +149,14 @@ class MlflowSource:
         return MlflowClient(tracking_uri=self.tracking_uri, registry_uri=self.tracking_uri)
 
     def latest_version(self) -> str | None:
-        versions = self._client().search_model_versions(f"name='{self.name}'")
+        client = self._client()
+        versions = client.search_model_versions(f"name='{self.name}'")
+        if versions and self.name == MODEL_NAME:
+            champion = client.get_registered_model(self.name).aliases.get("champion")
+            if champion is not None:
+                return str(champion)
+        # Worker candidates wait for review; a newer candidate must not replace champion.
+        versions = [v for v in versions if v.tags.get("validation_status") != "awaiting_review"]
         return str(max(int(v.version) for v in versions)) if versions else None
 
     def load(self, version: str) -> PumpScorer:
@@ -198,3 +205,29 @@ class ReloadingScorer:
 
     def _scorer_name(self) -> str:
         return self._scorer.model_version if self._scorer else "no model"
+
+
+def promote(tracking_uri: str, version: str) -> None:
+    """Release a reviewed, explicitly pinned XGBoost version or roll back to that pin."""
+    source = MlflowSource(tracking_uri)
+    scorer = source.load(version)
+    if scorer.threshold is None or not 0 < scorer.threshold < 1:
+        raise ModelContractError("a released model needs a valid logged threshold")
+    client = source._client()
+    client.set_registered_model_alias(MODEL_NAME, "champion", str(version))
+    client.set_model_version_tag(MODEL_NAME, str(version), "validation_status", "approved")
+
+
+def main(argv=None) -> None:
+    import argparse
+
+    from cryptoguard_common.config import load_config
+
+    parser = argparse.ArgumentParser(description="Release a reviewed cg-pump-model version")
+    parser.add_argument("--promote", required=True)
+    args = parser.parse_args(argv)
+    promote(load_config()["mlflow"]["tracking_uri"], args.promote)
+
+
+if __name__ == "__main__":
+    main()

@@ -2,7 +2,7 @@
 
 **Bản cập nhật đầy đủ:** [Báo cáo HTML R5](R5_REPORT.html), gồm model đã train,
 dashboard, snapshot kiểm thử 402 Python/26 JavaScript và phụ lục lệnh.
-[Sổ lệnh R5](../R5_COMMANDS.md). Nội dung bên dưới giữ làm snapshot cũ;
+[Sổ lệnh R5](../docs/R5_COMMANDS.md). Nội dung bên dưới giữ làm snapshot cũ;
 những dòng “chưa train/chưa có model” không còn mô tả trạng thái hiện tại.
 
 **Cập nhật MLS-08:** đã bổ sung training demo cho một ngày pump theo yêu cầu người dùng.
@@ -14,7 +14,7 @@ Không sửa `contracts/`, config chung, Makefile, hạ tầng hoặc code R1–
 ## Kết quả có thể chạy
 
 ```bash
-bash serving/run-local.sh --data-dir data
+bash serving/scripts/run-local.sh --data-dir data
 ```
 
 Mở <http://localhost:8000/ui/index.html?mode=replay&replay_run_id=r5-attached-gold-v1#/market>.
@@ -72,7 +72,7 @@ chi tiết số đo trong JSON. Số đo này không thay thế SLA Mongo/Kafka/
 | MLS-09 | Interface FEATURE_COLUMNS, reload/fallback, offline-online/registry parity test | R3 tích hợp call site DET-11 và xác nhận replay với model thật |
 | MLS-10 | O5/O7 UI + Grafana JSON/ServiceMonitor, báo cáo O6, slide R5 và handoff | Chưa có so sánh rule v2 đã duyệt/model trên tập đủ lớn; cần số đo và slide cuối của R1–R4 |
 
-Không đánh dấu các phần phụ thuộc người khác là đã nghiệm thu. Board R5 tại [TASK_STATUS.md](../TASK_STATUS.md);
+Không đánh dấu các phần phụ thuộc người khác là đã nghiệm thu. Board R5 tại [TASK_STATUS.md](../docs/TASK_STATUS.md);
 board chung `team/` được giữ nguyên để thành viên cập nhật qua PR.
 
 ## Thay đổi kỹ thuật chính
@@ -105,7 +105,7 @@ board chung `team/` được giữ nguyên để thành viên cập nhật qua P
 - **R1:** chạy Docker/kind và Kafka/Mongo, deploy `serving/k8s/local.yaml`, scrape ServiceMonitor,
   import `serving/grafana/cryptoguard-r5.json`; thống nhất các key `CG_SERVING__*` vào config chung.
 - **R2/R3:** cung cấp replay_run_id và replay alert JSONL/Mongo cho luồng thật; R3 review candidate,
-  chạy cùng cohort khi hiệu chỉnh rule và dùng [giao diện model](../MODEL_INTERFACE.md) cho DET-11.
+  chạy cùng cohort khi hiệu chỉnh rule và dùng [giao diện model](../docs/MODEL_INTERFACE.md) cho DET-11.
 - **R4:** bổ sung feature/baseline cho nhiều vụ trên ≥3 ngày khác nhau cùng ngày đối chứng;
   xác nhận USD conversion/coverage và graph cạnh nếu cần demo đường đi multi-hop.
 - **Cả nhóm:** duyệt protocol bằng PR; cung cấp báo cáo/slide phần mình để tổng hợp bản cuối.

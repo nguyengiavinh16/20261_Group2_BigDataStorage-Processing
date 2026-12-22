@@ -1,0 +1,152 @@
+# Who may do what on the shared VPS cluster (ADR-0012, docs/vps-access.html). Applied by
+# `infra/vps/users.sh rbac`; user names are the CN of the certificates from `users.sh add`.
+#   everyone  read every namespace (Secrets excluded) + nodes, storage, operator resources
+#   R1        cluster-admin
+#   R2 ingest + normalizer -> cg-ingest, cg-stream | R3 detector -> cg-stream
+#   R4 batch -> cg-batch                            | R5 ML + serving -> cg-batch, cg-serving
+# cg-kafka (topics generated from contracts/), cg-storage and cg-monitoring: R1 only.
+# Remove someone: delete their bindings here AND run `users.sh revoke <user>`.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cg-team-read
+  labels: {app.kubernetes.io/part-of: cryptoguard}
+rules:
+  - apiGroups: [""]
+    resources: [nodes, namespaces, persistentvolumes]
+    verbs: [get, list, watch]
+  - apiGroups: [storage.k8s.io]
+    resources: [storageclasses]
+    verbs: [get, list, watch]
+  - apiGroups: [flink.apache.org, sparkoperator.k8s.io, kafka.strimzi.io, core.strimzi.io, monitoring.coreos.com]
+    resources: ["*"]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cg-team-apps
+  labels: {app.kubernetes.io/part-of: cryptoguard}
+rules:  # operator resources on top of the built-in `edit` role, bound per owned namespace
+  - apiGroups: [flink.apache.org]
+    resources: [flinkdeployments, flinksessionjobs]
+    verbs: ["*"]
+  - apiGroups: [sparkoperator.k8s.io]
+    resources: [sparkapplications, scheduledsparkapplications]
+    verbs: ["*"]
+  - apiGroups: [monitoring.coreos.com]
+    resources: [podmonitors, servicemonitors]
+    verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cg-r1-admin
+  labels: {app.kubernetes.io/part-of: cryptoguard, cg.team/user: r1}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cluster-admin}
+subjects: [{apiGroup: rbac.authorization.k8s.io, kind: User, name: r1}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cg-team-view
+  labels: {app.kubernetes.io/part-of: cryptoguard}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: view}
+subjects:
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: r2}
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: r3}
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: r4}
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: r5}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cg-team-read
+  labels: {app.kubernetes.io/part-of: cryptoguard}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cg-team-read}
+subjects:
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: r2}
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: r3}
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: r4}
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: r5}
+# ---------------------------------------------------------------- write access per owned namespace
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cg-r2-edit
+  namespace: cg-ingest
+  labels: {app.kubernetes.io/part-of: cryptoguard, cg.team/user: r2}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: edit}
+subjects: [{apiGroup: rbac.authorization.k8s.io, kind: User, name: r2}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cg-r2-apps
+  namespace: cg-ingest
+  labels: {app.kubernetes.io/part-of: cryptoguard, cg.team/user: r2}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cg-team-apps}
+subjects: [{apiGroup: rbac.authorization.k8s.io, kind: User, name: r2}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cg-stream-edit
+  namespace: cg-stream
+  labels: {app.kubernetes.io/part-of: cryptoguard}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: edit}
+subjects:
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: r2}
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: r3}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cg-stream-apps
+  namespace: cg-stream
+  labels: {app.kubernetes.io/part-of: cryptoguard}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cg-team-apps}
+subjects:
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: r2}
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: r3}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cg-batch-edit
+  namespace: cg-batch
+  labels: {app.kubernetes.io/part-of: cryptoguard}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: edit}
+subjects:
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: r4}
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: r5}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cg-batch-apps
+  namespace: cg-batch
+  labels: {app.kubernetes.io/part-of: cryptoguard}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cg-team-apps}
+subjects:
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: r4}
+  - {apiGroup: rbac.authorization.k8s.io, kind: User, name: r5}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cg-r5-edit
+  namespace: cg-serving
+  labels: {app.kubernetes.io/part-of: cryptoguard, cg.team/user: r5}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: edit}
+subjects: [{apiGroup: rbac.authorization.k8s.io, kind: User, name: r5}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cg-r5-apps
+  namespace: cg-serving
+  labels: {app.kubernetes.io/part-of: cryptoguard, cg.team/user: r5}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cg-team-apps}
+subjects: [{apiGroup: rbac.authorization.k8s.io, kind: User, name: r5}]

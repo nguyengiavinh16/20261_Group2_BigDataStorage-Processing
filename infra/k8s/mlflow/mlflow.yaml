@@ -23,7 +23,7 @@ spec:
           command: ["sh", "-c"]
           args:
             - >-
-              exec mlflow server --host 0.0.0.0 --port 5000
+              exec mlflow server --host 0.0.0.0 --port 5000 --workers 2
               --backend-store-uri "$MLFLOW_BACKEND_STORE_URI"
               --artifacts-destination s3://cg-lake/mlflow
           envFrom: [{secretRef: {name: cg-mlflow-env}}]
@@ -32,10 +32,15 @@ spec:
             # localhost (NodePort / port-forward) and private pod IPs (kubelet probes).
             - name: MLFLOW_SERVER_ALLOWED_HOSTS
               value: "localhost,localhost:*,127.0.0.1:*,cg-mlflow,cg-mlflow:*,cg-mlflow.cg-batch,cg-mlflow.cg-batch:*,cg-mlflow.cg-batch.svc*,10.*,172.*,192.168.*"
+            # MLflow 3.x starts a job runner by default: one huey consumer process per GenAI job type, each
+            # importing all of mlflow. Together they were OOMKilled within seconds even at 2Gi. CryptoGuard only
+            # uses tracking + the model registry, so the job runner is off.
+            - {name: MLFLOW_SERVER_ENABLE_JOB_EXECUTION, value: "false"}
           ports: [{name: http, containerPort: 5000}]
           readinessProbe: {httpGet: {path: /health, port: 5000}, initialDelaySeconds: 10, periodSeconds: 10}
           livenessProbe: {httpGet: {path: /health, port: 5000}, initialDelaySeconds: 30, periodSeconds: 30, failureThreshold: 5}
-          resources: {requests: {cpu: 100m, memory: 512Mi}, limits: {memory: 1Gi}}
+          # Each uvicorn worker imports all of mlflow; 2 workers instead of the default 4.
+          resources: {requests: {cpu: 100m, memory: 768Mi}, limits: {memory: 2Gi}}
 ---
 apiVersion: v1
 kind: Service

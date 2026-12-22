@@ -1,6 +1,6 @@
 # Strimzi 1.x (kafka.strimzi.io/v1), KRaft, 1 dual-role node: LOCAL ONLY. Cloud: kafka.cloud.yaml.
 # `version` omitted → the operator's default Kafka (Strimzi 1.3.1 → Kafka 4.3.2).
-# Host access (WSL2/laptop): bootstrap localhost:32100 (broker advertises localhost:32000 via kind port mapping).
+# Host access: bootstrap localhost:32100, broker advertises localhost:32000 (kind: port mapping; kubeadm: NodePort on 127.0.0.1).
 # In-cluster: cg-kafka-kafka-bootstrap.cg-kafka:9092 (plain, no TLS/auth: local cluster only).
 apiVersion: kafka.strimzi.io/v1
 kind: KafkaNodePool

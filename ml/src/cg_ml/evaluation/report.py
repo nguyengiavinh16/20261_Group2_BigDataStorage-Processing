@@ -37,7 +37,11 @@ def check_single_replay_run(alerts: list[dict]) -> str | None:
     """Return the one replay_run_id, or None when there are no alerts. Raises on live or mixed."""
     if not alerts:
         return None
-    missing = [a.get("alert_id", "?") for a in alerts if a.get("replay_run_id") is None]
+    missing = [
+        a.get("alert_id", "?")
+        for a in alerts
+        if not isinstance(a.get("replay_run_id"), str) or not a["replay_run_id"].strip()
+    ]
     if missing:
         raise ReplayRunError(f"{len(missing)} live alerts given to evaluation (e.g. {missing[0]})")
     run_ids = {a["replay_run_id"] for a in alerts}
@@ -62,7 +66,7 @@ def build_report(
     run_id: str | None = None,
     expected_versions: list[str] | None = None,
 ) -> dict:
-    if days_covered <= 0:
+    if not math.isfinite(days_covered) or days_covered <= 0:
         raise ValueError(
             "days_covered must be > 0 (number of symbol-days replayed, see README §1.2)"
         )
@@ -166,6 +170,7 @@ def render_markdown(report: dict) -> str:
         f"# Báo cáo đánh giá (O6) · replay run `{report['run_id'] or 'n/a'}`",
         "",
         f"Tạo lúc: {report['generated_at']}",
+        f"Phạm vi: `{report.get('scope', 'strict_usd_replay')}`",
         "",
         "## Tham số match",
         "",
@@ -175,6 +180,12 @@ def render_markdown(report: dict) -> str:
         f"- Số vụ dùng: {len(report['events_used'])}; bị loại: {len(report['events_rejected'])}",
         "",
     ]
+    if p.get("usd_policy"):
+        lines += [
+            f"- Chính sách USD: `{p['usd_policy']}`; tỷ giá: `{p['rate_symbol']}`",
+            f"- Sàn chấm metric: `{p['evaluation_exchange']}`; bỏ bản tổng hợp `ALL`",
+            "",
+        ]
     if report["warnings"]:
         lines += ["## Cảnh báo", ""] + [f"- ⚠ {w}" for w in report["warnings"]] + [""]
 

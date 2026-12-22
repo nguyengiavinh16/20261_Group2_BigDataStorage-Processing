@@ -260,7 +260,7 @@ def build_and_execute_flink_job(
             self._seq_gaps: EnvelopeSeqGapTracker | None = None
 
         def open(self, runtime_context: RuntimeContext) -> None:
-            self._metrics = FlinkNormalizerMetrics(runtime_context.get_metric_group())
+            self._metrics = FlinkNormalizerMetrics(runtime_context.get_metrics_group())
             self._seq_gaps = EnvelopeSeqGapTracker()
 
         def process_element(self, row, ctx: ProcessFunction.Context):  # type: ignore[override]
@@ -344,7 +344,7 @@ def build_and_execute_flink_job(
             self._last_trade_id_state = runtime_context.get_state(
                 ValueStateDescriptor("last_trade_id", Types.LONG())
             )
-            self._metrics = FlinkNormalizerMetrics(runtime_context.get_metric_group())
+            self._metrics = FlinkNormalizerMetrics(runtime_context.get_metrics_group())
 
         def process_element(self, row: Row, ctx: KeyedProcessFunction.Context):  # type: ignore[override]
             assert self._seen_state is not None
@@ -497,7 +497,7 @@ def build_and_execute_flink_job(
                 seen_desc = MapStateDescriptor("eth_seen_keys", Types.STRING(), Types.BOOLEAN())
                 seen_desc.enable_time_to_live(seen_ttl)
                 self._seen_state = runtime_context.get_map_state(seen_desc)
-                self._metrics = FlinkNormalizerMetrics(runtime_context.get_metric_group())
+                self._metrics = FlinkNormalizerMetrics(runtime_context.get_metrics_group())
 
             def process_element(self, row, ctx: KeyedProcessFunction.Context):  # type: ignore[override]
                 assert self._head_state is not None

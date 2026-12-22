@@ -1,0 +1,42 @@
+# kubeadm configuration of the CryptoGuard VPS (ADR-0012). Rendered by bootstrap-node.sh into
+# /etc/kubernetes/cg-kubeadm.yaml: every dollar-brace placeholder below is replaced.
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: InitConfiguration
+localAPIEndpoint:
+  advertiseAddress: ${NODE_IP}
+  bindPort: 6443
+nodeRegistration:
+  name: ${NODE_NAME}
+  criSocket: unix:///run/containerd/containerd.sock
+  taints: []                      # one node: workloads run on the control plane (LAYOUT=single)
+---
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: ClusterConfiguration
+clusterName: cryptoguard
+kubernetesVersion: v${KUBEADM_K8S_VERSION}
+controlPlaneEndpoint: ${NODE_IP}:6443
+networking:
+  podSubnet: 10.244.0.0/16        # flannel default
+  serviceSubnet: 10.96.0.0/12
+apiServer:
+  certSANs: [${CERT_SANS}]        # node IP, hostname, 127.0.0.1: kubectl from a laptop via an SSH tunnel
+  extraArgs:                      # who did what: every human request is logged (docs/vps-access.html)
+    - {name: audit-policy-file, value: /etc/kubernetes/audit/policy.yaml}
+    - {name: audit-log-path, value: /var/log/kubernetes/audit/audit.log}
+    - {name: audit-log-maxage, value: "7"}
+    - {name: audit-log-maxbackup, value: "3"}
+    - {name: audit-log-maxsize, value: "100"}
+  extraVolumes:
+    - {name: audit-policy, hostPath: /etc/kubernetes/audit, mountPath: /etc/kubernetes/audit, readOnly: true, pathType: DirectoryOrCreate}
+    - {name: audit-log, hostPath: /var/log/kubernetes/audit, mountPath: /var/log/kubernetes/audit, readOnly: false, pathType: DirectoryOrCreate}
+---
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+cgroupDriver: systemd
+---
+apiVersion: kubeproxy.config.k8s.io/v1alpha1
+kind: KubeProxyConfiguration
+mode: iptables                    # localhost NodePorts work in iptables mode only
+# NodePorts answer on localhost only: the team reaches them through SSH tunnels (docs/vps-access.html).
+# Never the public IP: ufw does not see NodePort traffic (DNAT happens before the INPUT chain).
+nodePortAddresses: [${NODEPORT_CIDRS}]

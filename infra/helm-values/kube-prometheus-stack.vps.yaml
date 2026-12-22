@@ -1,0 +1,5 @@
+# VPS overlay on kube-prometheus-stack.local.yaml (CLUSTER_DRIVER=kubeadm, ADR-0012). The node is the
+# host itself here, so node-exporter can read the real root filesystem (disk-full warnings).
+prometheus-node-exporter:
+  hostRootFsMount:
+    enabled: true

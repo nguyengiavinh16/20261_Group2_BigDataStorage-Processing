@@ -1,9 +1,12 @@
-# CryptoGuard developer entry points. Run from the WSL2 Ubuntu shell (ADR-0007: no cloud).
+# CryptoGuard developer entry points. Run from the WSL2 Ubuntu shell (ADR-0007: no cloud) or on the VPS.
+# CLUSTER_DRIVER=kind (default, laptops) | kubeadm (the VPS: kubeadm + containerd, no Docker, ADR-0012)
 SHELL := /bin/bash
 PY ?= python3.11
 VENV ?= .venv
 ACT := source $(VENV)/bin/activate
 CLUSTER ?= cryptoguard
+CLUSTER_DRIVER ?= kind
+export CLUSTER_DRIVER
 
 .PHONY: help dev-install lint fmt test contracts gen-topics check-generated validate \
         doctor secrets up up-stream up-batch up-serving up-mlflow up-monitoring up-trino up-all \
@@ -41,7 +44,8 @@ check-generated: gen-topics ## Fail if generated files are stale (used by CI)
 validate: ## Static checks of all K8s manifests (labels, images, resources, CRD schemas of pinned operators)
 	$(ACT) && python infra/scripts/validate_manifests.py
 
-test-mllib: ## Spark MLlib job tests inside the Spark image (CI has no Java): docker only, no cluster
+test-mllib: ## Spark MLlib job tests in the Spark image (docker; on the VPS this runs in CI job `mllib`)
+	@[ "$(CLUSTER_DRIVER)" = kind ] || { echo "no Docker on the VPS: the CI job 'mllib' runs these tests"; exit 1; }
 	source infra/versions.env && docker run --rm -v "$(CURDIR)":/repo -w /repo -e HOME=/tmp "$$SPARK_IMAGE" bash -c \
 	  'pip3 install -q --user pytest pyyaml jsonschema pandas pyarrow && PY4J=$$(ls /opt/spark/python/lib/py4j-*.zip) && \
 	   PYTHONPATH=/opt/spark/python:$$PY4J:libs/common/src:ingest/src:batch/src:ml/src \
@@ -50,18 +54,18 @@ test-mllib: ## Spark MLlib job tests inside the Spark image (CI has no Java): do
 e2e-offline: ## Whole flow without a cluster: captured frames -> collectors -> normalizer -> bronze -> detector -> sink -> API
 	$(ACT) && python infra/scripts/e2e_offline.py
 
-# ---------- Local cluster (kind inside WSL2, no cloud: ADR-0007) ----------
+# ---------- Cluster: kind inside WSL2 (laptops) or kubeadm (VPS), no cloud: ADR-0007, ADR-0012 ----------
 # LAYOUT=single (default, every laptop) | LAYOUT=ha (1 control plane + 3 workers, Kafka 3 brokers, demo machine)
 LAYOUT ?= single
 export LAYOUT
 
-doctor: ## Preflight check of this laptop (WSL2 memory, tools, Docker, ports, inotify)
+doctor: ## Preflight check (laptop: WSL2, Docker, ports | CLUSTER_DRIVER=kubeadm: VPS node, BuildKit, NodePorts)
 	bash infra/scripts/doctor.sh
 
 secrets: ## Create/refresh all K8s Secrets from .env (generates missing service-user keys)
 	bash infra/scripts/create-secrets.sh
 
-up: ## kind + core (secrets, Kafka, topics, MinIO + users, Postgres). LAYOUT=ha for 3 workers
+up: ## cluster + core (secrets, Kafka, topics, MinIO + users, Postgres). LAYOUT=ha for 3 workers
 	bash infra/scripts/up-local.sh core
 
 up-stream: ## + Flink Kubernetes Operator
@@ -100,8 +104,10 @@ status: ## Pods across cg-* namespaces
 	kubectl get pods -A -l 'app.kubernetes.io/part-of=cryptoguard' -o wide || true
 	kubectl get pods -A | grep -E '^cg-' || true
 
-down: ## Delete the local kind cluster (data in PVCs is lost: make backup first)
-	kind delete cluster --name $(CLUSTER)
+down: ## Delete the kind cluster (data in PVCs is lost: make backup first). VPS: see the message
+	@if [ "$(CLUSTER_DRIVER)" = kubeadm ]; then \
+	  echo "kubeadm: 'make apps-down' stops the apps; deleting the cluster is 'sudo CONFIRM=yes infra/vps/bootstrap-node.sh reset'"; \
+	else kind delete cluster --name $(CLUSTER); fi
 
 backup: ## Dump Postgres + MinIO data into backups/<timestamp>/ (copy it off the WSL disk)
 	bash infra/scripts/backup.sh backup
@@ -111,7 +117,7 @@ restore: ## Restore into a fresh cluster: make restore BACKUP=backups/<timestamp
 
 # ---------- Applications (R2-R5) on top of up-all ----------
 APPS ?= all
-app-images: ## Build + kind-load every app image (ingest streaming detector serving batch airflow)
+app-images: ## Build every app image and make it available to the cluster (ingest streaming detector serving batch mltrain airflow)
 	bash infra/scripts/deploy-apps.sh images
 
 deploy-apps: ## Deploy the app flows in order: make deploy-apps APPS=realtime|batch|all
@@ -125,7 +131,7 @@ apps-down: ## Remove the apps (keeps Kafka/MinIO/Mongo data)
 
 # ---------- Images ----------
 # Usage: make image-ingest | image-streaming | image-detector | image-batch | image-airflow | image-serving | image-mlflow
-image-%: ## Build image for a component and load it into kind
+image-%: ## Build a component image (kind: docker + kind load | kubeadm: BuildKit into containerd)
 	bash infra/scripts/build-image.sh $*
 
 seed-samples: ## Publish contracts/samples/*.jsonl into their Kafka topics (local)

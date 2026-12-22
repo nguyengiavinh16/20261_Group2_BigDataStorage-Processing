@@ -12,7 +12,7 @@ import pytest
 
 from cryptoguard_common.config import load_config
 from cryptoguard_common.contracts import topic, validate
-from cryptoguard_common.timeutil import US_PER_SECOND
+from cryptoguard_common.timeutil import US_PER_SECOND, floor_to_window, now_us, us_to_iso
 from detector.demo import topic_offsets
 from detector.job import main
 from detector.metrics import live_alert_latency_ms
@@ -28,27 +28,35 @@ def _fixture(name):
     return [json.loads(line) for line in path.read_bytes().splitlines()]
 
 
-def _seed(redis, url, mode):
+def _seed(redis, url, mode, shift):
+    first = _fixture("features")[0]["window_start_ts_us"] + shift
+    hours = {us_to_iso(first + m * 60 * US_PER_SECOND)[11:13] for m in range(3)}
     with closing(redis.Redis.from_url(url)) as client:
         for venue, mean in MEANS[mode].items():
             snapshot = json.dumps(
                 {
-                    "as_of_date": "2025-12-31",
+                    "as_of_date": us_to_iso(first - 86400 * US_PER_SECOND)[:10],
                     "mean_volume_usd": mean,
                     "std_volume_usd": 200,
                     "n_windows": 20,
                 }
             )
-            key = f"baseline:BTC-USDT:{venue}:10"
-            if not client.set(key, snapshot, nx=True, ex=600):
-                assert json.loads(client.get(key)) == json.loads(snapshot), "Use disposable Redis"
+            for hour in hours:
+                key = f"baseline:BTC-USDT:{venue}:{int(hour)}"
+                if not client.set(key, snapshot, nx=True, ex=600):
+                    assert json.loads(client.get(key)) == json.loads(snapshot), (
+                        "Use disposable Redis"
+                    )
 
 
-def _send(producer, name, run_id):
+def _send(producer, name, run_id, shift=0):
     # Reuse all 26 event IDs across runs. Repeat one trade inside each run.
     batch = [trade | {"replay_run_id": run_id} for trade in _fixture("trades")]
-    batch.append(batch[-1])
+    batch.append(batch[-1].copy())
     if run_id is None:
+        for row in batch:
+            row["event_ts_us"] += shift
+            row["ingest_ts_us"] = now_us()
         # A later event advances the live watermark beyond the last dump minute.
         # Its own minute stays open until the streaming job is cancelled.
         batch.append(
@@ -114,10 +122,11 @@ def _run_live(monkeypatch, kafka, cfg, reader, before, expected, source):
         jobs[0].cancel().result()
 
 
-def _check_outputs(kafka, reader, before, after, outputs, run_id, mode):
+def _check_outputs(kafka, reader, before, after, outputs, run_id, mode, shift):
     starts = [kafka.TopicPartition(*k, n) for k, n in before.items() if after[k] > n]
     reader.assign(starts)
     rows = defaultdict(list)
+    capture = {"features": [], "alerts": []}
     remaining = sum(_deltas(before, after).values())
     deadline = monotonic() + 20
     while remaining and monotonic() < deadline:
@@ -139,13 +148,23 @@ def _check_outputs(kafka, reader, before, after, outputs, run_id, mode):
             assert json.loads(row["raw_value"]).get("replay_run_id") is None
         else:
             assert row.get("replay_run_id") == run_id
+            kind = "features" if msg.topic() == outputs["features"].topic else "alerts"
+            capture[kind].append(
+                {
+                    "topic": msg.topic(),
+                    "partition": msg.partition(),
+                    "offset": msg.offset(),
+                    "record": row,
+                }
+            )
         rows[msg.topic()].append(row)
         remaining -= 1
     assert remaining == 0
     features = rows[outputs["features"].topic]
     fields = ("exchange", "window_start_ts_us", "trade_count", "volume_usd")
     assert Counter(tuple(f[k] for k in fields) for f in features) == Counter(
-        tuple(f[k] for k in fields) for f in _fixture("features")
+        (f["exchange"], f["window_start_ts_us"] + shift, f["trade_count"], f["volume_usd"])
+        for f in _fixture("features")
     )
     for feature in features:
         assert feature["baseline_volume_usd"] == MEANS[mode].get(feature["exchange"])
@@ -153,7 +172,14 @@ def _check_outputs(kafka, reader, before, after, outputs, run_id, mode):
     for alert in rows[outputs["alerts"].topic]:
         assert (live_alert_latency_ms(alert) is None) == (mode == "replay")
         cases[alert["case_id"]].append(alert["alert_type"])
-    assert set(cases) == {a["case_id"] for a in _fixture("alerts")}
+    assert set(cases) == {
+        f"BTC-USDT:{a['exchange']}:{a['window_start_ts_us'] + shift}"
+        for a in _fixture("alerts")
+        if a["alert_type"] == "PUMP_SUSPECTED"
+    }
+    exports = os.getenv("CG_DETECTOR_TEST_R5_EXPORTS")
+    if exports and mode == "live":
+        (Path(exports) / "live.json").write_text(json.dumps(capture), encoding="utf-8")
     assert all(types == ["PUMP_SUSPECTED", "DUMP_PHASE"] for types in cases.values())
     print(
         "DET-07",
@@ -195,11 +221,13 @@ def test_two_replays_and_streaming_live_are_isolated(monkeypatch):
     ) as reader:
         live_input = sources["live"]["topic"]
         assert not any(topic_offsets(reader, [live_input]).values()), "Use a fresh test broker"
-        _seed(redis, live, "live")
-        _seed(redis, replay, "replay")
+        start = floor_to_window(now_us(), 60) - 5 * 60 * US_PER_SECOND
+        shift = start - _fixture("features")[0]["window_start_ts_us"]
+        _seed(redis, live, "live", shift)
+        _seed(redis, replay, "replay", 0)
         for run_id in runs:
             _send(producer, sources["replay"]["topic"], run_id)
-        _send(producer, live_input, None)
+        _send(producer, live_input, None, shift)
         seen = set()
         for run_id in [*runs, None]:
             mode = "live" if run_id is None else "replay"
@@ -214,6 +242,8 @@ def test_two_replays_and_streaming_live_are_isolated(monkeypatch):
             after = topic_offsets(reader, topics)
             # Include inactive topics so cross-mode writes cannot be hidden by filtering.
             assert _deltas(before, after) == expected
-            ids = _check_outputs(kafka, reader, before, after, out, run_id, mode)
+            ids = _check_outputs(
+                kafka, reader, before, after, out, run_id, mode, shift if mode == "live" else 0
+            )
             assert len(ids) == 4 and seen.isdisjoint(ids)
             seen.update(ids)

@@ -81,6 +81,7 @@ export async function renderOverview({ view, getJSON, emptyState }) {
     const delta = C.periodDelta(state.data.items, from, to, state.data.coverageFromUs);
     const deltaTxt = delta == null ? "chưa đủ dữ liệu kỳ trước" : `${delta >= 0 ? "▲" : "▼"} ${Math.abs(delta).toFixed(0)}% so với kỳ trước`;
     const bySymbol = C.countBy(items, (a) => a.symbol);
+    const assets = C.assetSummary(items);
     const medLat = C.median(lat);
     sub.textContent = `${items.length} cảnh báo trong ${state.range}${state.data.truncated ? " (mẫu gồm cảnh báo mới nhất)" : ""} · ${state.replay ? "thời gian replay" : "cập nhật"} ${L.fmtClock(state.now)}`;
 
@@ -103,13 +104,13 @@ export async function renderOverview({ view, getJSON, emptyState }) {
       </div>
       <div class="ov-grid">
         <section class="panel ov-panel span-2" id="price-panel"></section>
-        ${panel("Cảnh báo theo thời gian", `<div class="legend">${C.SEVS.map((s) => `<span class="sev-${s}"><i></i>${esc(L.SEVERITY_LABEL[s])}</span>`).join("")}</div>${C.stackedBars(buckets, { ...FULL, fromUs: from, toUs: to })}`, { span: 2, note: "Mỗi cột là một khoảng thời gian, chia theo mức độ." })}
+        ${panel("Cảnh báo và rủi ro theo thời gian", `<div class="legend">${C.SEVS.map((s) => `<span class="sev-${s}"><i></i>${esc(L.SEVERITY_LABEL[s])}</span>`).join("")}</div>${C.alertRiskChart(buckets, { ...FULL, fromUs: from, toUs: to })}`, { span: 2, note: "Cột: số cảnh báo theo mức độ. Đường: điểm rủi ro trung bình, trục phải 0–1." })}
         ${panel("Điểm rủi ro trung bình theo thời gian", C.lineChart(buckets.map((b) => ({ t: b.t, v: b.avgRisk })), { ...HALF, fromUs: from, toUs: to, yMax: 1, refs: [0.5, 0.7, 0.9], fmt: (v) => v.toFixed(2) }), { note: "Đường nét đứt: ngưỡng trung bình 0.5, cao 0.7, nghiêm trọng 0.9." })}
         ${panel("Loại cảnh báo theo mức độ", typeRows.length ? `<div class="legend">${C.SEVS.map((s) => `<span class="sev-${s}"><i></i>${esc(L.SEVERITY_LABEL[s])}</span>`).join("")}</div>${C.groupedBars(typeRows, HALF)}` : none)}
         ${panel("Khối lượng và biến động giá", scat.length ? C.scatter(scat, { ...HALF, xLabel: "volume z-score", yLabel: "thay đổi giá (%)" }) : none, { note: "Mỗi chấm là một cảnh báo; chấm to hơn là rủi ro cao hơn." })}
         ${panel("Độ trễ phát hiện", hist.svg, { note: "Số cảnh báo theo giây từ cuối cửa sổ tới lúc phát." })}
         ${panel("Khi nào cảnh báo nhiều nhất?", C.heatmap(C.weekdayHour(state.data.items.filter((x) => x.detected_at_ts_us >= to - C.RANGES["7D"] && x.detected_at_ts_us <= to)), { W: FULL.W, H: 240 }), { span: 2, note: "7 ngày gần nhất, theo thứ và giờ Việt Nam; ô đậm hơn là nhiều cảnh báo hơn." })}
-        ${panel("Mã bị cảnh báo nhiều nhất", `<table class="ov-table"><thead><tr><th>Mã</th><th>Sàn</th><th>Số cảnh báo</th><th>Rủi ro cao nhất</th></tr></thead><tbody>${bySymbol.slice(0, 8).map(({ key, count }) => { const max = Math.max(...items.filter((a) => a.symbol === key).map((a) => a.risk_score)); return `<tr><td><a href="#/cases">${esc(key)}</a></td><td>${esc(items.find((a) => a.symbol === key).exchange)}</td><td>${count}</td><td><span class="sev-${L.severityFromScore(max)} pill">${max.toFixed(2)}</span></td></tr>`; }).join("")}</tbody></table>`)}
+        ${panel("Mã bị cảnh báo nhiều nhất", `<table class="ov-table"><thead><tr><th>Mã</th><th>Sàn</th><th>Số cảnh báo</th><th>Rủi ro cao nhất</th></tr></thead><tbody>${assets.slice(0, 8).map(row => `<tr><td><a href="#/cases">${esc(row.symbol)}</a></td><td>${esc(row.exchange)}</td><td>${row.count}</td><td><span class="sev-${L.severityFromScore(row.maxRisk)} pill">${row.maxRisk.toFixed(2)}</span></td></tr>`).join("")}</tbody></table>`)}
         ${panel("Lý do kích hoạt", C.hbars(reasons) || none)}
       </div>`;
     drawPrice(bySymbol.map((s) => s.key), items);

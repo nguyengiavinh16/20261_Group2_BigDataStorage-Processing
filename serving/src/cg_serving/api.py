@@ -22,8 +22,8 @@ from starlette.concurrency import run_in_threadpool
 
 from cg_serving import obs
 from cg_serving.analytics import market_summary
-from cg_serving.dashboard_metrics import snapshot_metrics
 from cg_serving.graph import upstream_graph
+from cg_serving.metrics import collect_metrics
 from cg_serving.queries import (
     QueryError,
     alert_filter,
@@ -95,24 +95,15 @@ def health() -> dict:
 
 @app.get("/metrics", include_in_schema=False)
 def metrics(repo: Annotated[Repo, Depends(get_repo)]) -> Response:
-    from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+    from prometheus_client import CONTENT_TYPE_LATEST
 
-    return Response(generate_latest() + _gold_metrics(repo), media_type=CONTENT_TYPE_LATEST)
-
-
-def _gold_metrics(repo: Repo) -> bytes:
-    # A missing Gold export yields empty series; connection failures leave service metrics visible.
-    from pymongo.errors import PyMongoError
-
-    try:
-        return snapshot_metrics(repo)
-    except PyMongoError:
-        return b""
+    return Response(collect_metrics(repo, settings()), media_type=CONTENT_TYPE_LATEST)
 
 
 @app.get("/settings")
 def ui_settings() -> dict:
-    return {"grafana_url": settings()["grafana_url"]}
+    options = settings()
+    return {key: options[key] for key in ("grafana_url", "model_grafana_url")}
 
 
 @app.get("/market/summary")
@@ -172,6 +163,14 @@ def model_summary(repo: Annotated[Repo, Depends(get_repo)]) -> dict:
             "message": "Chưa có model cho chế độ và replay run đang chọn.",
         }
     return to_api(doc)
+
+
+@app.get("/retraining/runs")
+def retraining_runs(
+    repo: Annotated[Repo, Depends(get_repo)], limit: int = Query(20, ge=1, le=100)
+) -> dict:
+    rows = repo.retraining_runs(limit + 1)
+    return {"items": [to_api(row) for row in rows[:limit]], "truncated": len(rows) > limit}
 
 
 @app.get("/model/scores")

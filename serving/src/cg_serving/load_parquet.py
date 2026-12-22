@@ -64,7 +64,8 @@ def wallet_docs(df, min_risk: float):
 
 def feature_docs(df, loaded_at: datetime):
     """symbol_features_1m.v1 documents (validated); computed_at = loaded_at so the TTL keeps them."""
-    for row in df.drop(columns=["window_start"], errors="ignore").to_dict("records"):
+    # Gold provenance (source: binance_vision | live, BAT-15) is not part of symbol_features_1m.v1
+    for row in df.drop(columns=["window_start", "source"], errors="ignore").to_dict("records"):
         rec = {k: _clean(v) for k, v in row.items()}
         rec.update(schema_version="1.0", replay_run_id=None)
         validate(rec, "symbol_features_1m.v1")

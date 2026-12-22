@@ -157,6 +157,7 @@ FEATURE_COLUMNS = (
     "baseline_volume_usd",
     "is_complete",
     "computed_at_ts_us",
+    "source",  # Gold only, not in the symbol_features_1m.v1 contract: window_sources()
 )
 BASELINE_COLUMNS = (
     "symbol",
@@ -194,6 +195,18 @@ def symbol_features(
         window_seconds=window_seconds,
         computed_at_ts_us=computed_at_ts_us,
     )
+    return out
+
+
+def window_sources(trades: Iterable[Mapping], *, window_seconds: int) -> dict[tuple, str | None]:
+    """{(exchange | "ALL", window_start_ts_us): source}: 'binance_vision' if any trade of the window comes from the
+    published file (which then covers all of it), else 'live'."""
+    out: dict[tuple, str | None] = {}
+    for t in trades:
+        start = floor_to_window(t["event_ts_us"], window_seconds)
+        for key in ((t["exchange"], start), (ALL_EXCHANGES, start)):
+            if out.get(key) != "binance_vision":
+                out[key] = t["source"]
     return out
 
 

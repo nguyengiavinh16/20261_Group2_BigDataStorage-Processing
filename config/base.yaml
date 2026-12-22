@@ -95,6 +95,7 @@ mllib:                                    # Spark MLlib retraining loop (docs/in
   synthetic_dirs: []                      # e.g. s3a://cg-lake/tmp/ml/synthetic/<run>/ written by `python -m replay.inject`
 
 replay:
+  btc_rate_symbol: BTC-USDT                # opt-in replay only, previous closed 1m candle
   speed: 50.0                             # 1.0 = real time
   topic_prefix: replay.
 

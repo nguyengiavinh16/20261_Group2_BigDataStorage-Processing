@@ -87,10 +87,89 @@ def test_event_metrics_count_hits_and_false_alerts():
 
 
 def test_gate_blocks_weak_or_worse_challengers():
-    good = {"test_events": 5, "event_recall": 0.8, "false_alerts_per_day": 1.0, "pr_auc": 0.6}
+    good = {
+        "test_events": 5,
+        "real_test_events": 5,
+        "event_recall": 0.8,
+        "false_alerts_per_day": 1.0,
+        "pr_auc": 0.6,
+    }
     assert spec.decide(good, None, PLAN) == (True, [])
     assert spec.decide(good, {"pr_auc": 0.5}, PLAN)[0]
     ok, why = spec.decide(good, {"pr_auc": 0.9}, PLAN)
     assert not ok and "below champion" in why[0]
     ok, why = spec.decide(good | {"test_events": 0, "event_recall": float("nan")}, None, PLAN)
     assert not ok and len(why) == 2
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"pr_auc": math.nan},
+        {"pr_auc": math.inf},
+        {"event_recall": math.nan},
+        {"false_alerts_per_day": math.nan},
+        {"real_test_events": 0},
+        {"live_days": 1, "live_unmatched_per_day": 99},
+    ],
+)
+def test_gate_fails_closed(bad):
+    good = {
+        "test_events": 3,
+        "real_test_events": 3,
+        "event_recall": 1.0,
+        "false_alerts_per_day": 0.0,
+        "pr_auc": 0.8,
+    }
+    assert not spec.decide(good | bad, None, PLAN)[0]
+
+
+def test_gate_requires_strict_gain_and_readable_champion():
+    good = {
+        "test_events": 3,
+        "real_test_events": 3,
+        "event_recall": 1.0,
+        "false_alerts_per_day": 0.0,
+        "pr_auc": 0.8,
+    }
+    for incumbent in ({}, {"pr_auc": math.nan}, {"pr_auc": 0.8}, {"pr_auc": 0.81}):
+        assert not spec.decide(good, incumbent, PLAN)[0]
+    assert spec.decide(good, {"pr_auc": 0.79}, PLAN)[0]
+
+
+def test_lookup_failure_does_not_bootstrap():
+    from cg_ml.mllib.registry import _champion
+
+    class Broken:
+        def get_registered_model(self, name):
+            raise TimeoutError
+
+    with pytest.raises(TimeoutError):
+        _champion(Broken(), PLAN.model_name)
+
+
+def test_invalid_window_or_bands_rejected():
+    from dataclasses import replace
+
+    for changes in (
+        {"holdout_days": 0},
+        {"holdout_days": PLAN.window_days},
+        {"purge_min": -1},
+        {"label_before_min": PLAN.ambiguous_before_min + 1},
+        {"threshold": math.nan},
+    ):
+        with pytest.raises(ValueError):
+            replace(PLAN, **changes)
+
+
+def test_unlabelled_live_minutes_and_exact_negative_review():
+    review = spec.Event("n", "XYZ-USDT", "binance", 1000 * M, "analyst", "live", False)
+    assert spec.label(1000 * M, "XYZ-USDT", "binance", [], PLAN, "live") is None
+    assert spec.label(1000 * M, "XYZ-USDT", "binance", [review], PLAN, "live") == 0
+    assert spec.label(1001 * M, "XYZ-USDT", "binance", [review], PLAN, "live") is None
+
+
+def test_gate_requires_explicit_real_event_evidence():
+    metrics = {"test_events": 10, "event_recall": 1.0, "false_alerts_per_day": 0, "pr_auc": 1.0}
+    assert not spec.decide(metrics, None, PLAN)[0]
+    assert not spec.decide(metrics | {"real_test_events": math.nan}, None, PLAN)[0]

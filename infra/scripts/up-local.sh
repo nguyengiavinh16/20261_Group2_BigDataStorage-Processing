@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Bring up the kind cluster inside WSL2 by profile (INF-03..11). Idempotent: safe to re-run. No cloud (ADR-0007).
-# Usage: [LAYOUT=single|ha] up-local.sh core|stream|batch|serving|mlflow|monitoring|trino|all
+# Bring up the platform by profile (INF-03..11). Idempotent: safe to re-run. No cloud (ADR-0007).
+# Usage: [CLUSTER_DRIVER=kind|kubeadm] [LAYOUT=single|ha] up-local.sh core|stream|batch|serving|mlflow|monitoring|trino|all
+#   CLUSTER_DRIVER=kind (default) creates the kind cluster inside WSL2 on first run
+#   CLUSTER_DRIVER=kubeadm        uses the cluster made by infra/vps/bootstrap-node.sh on the VPS (ADR-0012)
 #   LAYOUT=single (default) 1 kind node, Kafka 1 broker: every laptop (16 GB)
 #   LAYOUT=ha               1 control plane + 3 workers, Kafka 3 brokers RF=3: demo machine (>= 24 GB for WSL2)
 #   core        kind + namespaces + LimitRanges + Secrets + Strimzi/Kafka + topics + Postgres + MinIO (+ users)
@@ -8,19 +10,20 @@
 #   batch       + Spark Operator (+ Airflow when image cg-airflow:dev exists)
 #   serving     + MongoDB + Redis
 #   mlflow      + MLflow server (needs core + image cg-mlflow:dev)
-#   monitoring  + kube-prometheus-stack + PodMonitors + Grafana dashboards
+#   monitoring  + kube-prometheus-stack + Loki/Alloy (logs) + PodMonitors + Grafana dashboards and alert rules
 #   trino       + Trino on the Iceberg catalog (optional)
 # Versions: infra/versions.env (never hard-code a version here).
 set -euo pipefail
 
 PROFILE="${1:-core}"
 LAYOUT="${LAYOUT:-single}"
-CLUSTER="${CLUSTER:-cryptoguard}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 K8S="$ROOT/infra/k8s"
 VALUES="$ROOT/infra/helm-values"
 # shellcheck source=../versions.env
 source "$ROOT/infra/versions.env"
+# shellcheck source=lib/cluster.sh
+source "$ROOT/infra/scripts/lib/cluster.sh"
 
 case "$LAYOUT" in
   single) KIND_CONFIG="$ROOT/infra/local/kind-config.yaml"; KAFKA="$K8S/kafka/kafka.local.yaml"
@@ -34,25 +37,37 @@ log() { printf '\n\033[1;34m[up-local:%s/%s]\033[0m %s\n' "$PROFILE" "$LAYOUT" "
 warn() { printf '\033[1;33m[warn]\033[0m %s\n' "$*"; }
 need() { command -v "$1" >/dev/null || { echo "missing tool: $1 (run: make doctor)"; exit 1; }; }
 
-need kind; need kubectl; need helm; need docker
+for tool in $(cluster_tools); do need "$tool"; done
 
-load_image() {  # make a locally built image available inside the kind nodes
-  docker image inspect "cg-$1:dev" >/dev/null 2>&1 || { echo "build first: make image-$1"; exit 1; }
-  kind load docker-image "cg-$1:dev" --name "$CLUSTER"
+has_image() {  # has_image <component>: 0 built, 1 missing, 2 cannot tell (kubeadm without sudo)
+  local rc=0
+  image_exists "cg-$1:dev" || rc=$?
+  [ "$rc" -ne 2 ] || warn "cannot check cg-$1:dev without sudo; assuming it was built (make image-$1)"
+  [ "$rc" -ne 1 ]
+}
+
+load_image() {  # make a locally built image available to the nodes
+  has_image "$1" || { echo "build first: make image-$1"; exit 1; }
+  image_load "cg-$1:dev"
 }
 
 ensure_cluster() {
-  if ! grep -qx "$CLUSTER" < <(kind get clusters 2>/dev/null); then
+  if [ "$CLUSTER_DRIVER" = kubeadm ]; then
+    cluster_exists || { echo "no reachable cluster: run 'sudo infra/vps/bootstrap-node.sh all' first (docs/vps-setup.md)"; exit 1; }
+    kubectl get storageclass -o jsonpath='{.items[?(@.metadata.annotations.storageclass\.kubernetes\.io/is-default-class=="true")].metadata.name}' \
+      | grep -q . || { echo "no default StorageClass: run 'sudo infra/vps/bootstrap-node.sh addons'"; exit 1; }
+  elif ! cluster_exists; then
     local have; have=$(kind version | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | head -1)
     [ "$have" = "$KIND_VERSION" ] || warn "kind $have != pinned $KIND_VERSION (works, but report issues with the pinned one)"
     log "creating kind cluster $CLUSTER ($KIND_NODE_IMAGE, layout $LAYOUT)"
     kind create cluster --name "$CLUSTER" --image "$KIND_NODE_IMAGE" --config "$KIND_CONFIG"
   fi
-  kubectl config use-context "kind-$CLUSTER" >/dev/null
+  cluster_use_context
   local have_workers
   have_workers=$(kubectl get nodes --no-headers -l '!node-role.kubernetes.io/control-plane' 2>/dev/null | wc -l)
   if [ "$have_workers" -ne "$WORKERS" ]; then
-    echo "existing cluster has $have_workers worker(s) but LAYOUT=$LAYOUT expects $WORKERS: run 'make down' first"
+    echo "existing cluster has $have_workers worker(s) but LAYOUT=$LAYOUT expects $WORKERS:" \
+         "kind -> 'make down' first; kubeadm -> LAYOUT=single, or 'kubeadm join' $WORKERS worker nodes"
     exit 1
   fi
   kubectl apply -f "$K8S/base/namespaces.yaml" -f "$K8S/base/limitranges.yaml" >/dev/null
@@ -96,13 +111,15 @@ up_batch() {
   log "Spark Operator $SPARK_OPERATOR_VERSION (jobs in cg-batch, SA spark-operator-spark)"
   helm repo add spark-operator https://kubeflow.github.io/spark-operator --force-update >/dev/null
   helm upgrade --install spark-operator spark-operator/spark-operator --version "$SPARK_OPERATOR_VERSION" \
-    -n cg-batch -f "$VALUES/spark-operator.yaml" --wait --timeout 5m
+    -n cg-batch -f "$VALUES/spark-operator.yaml" --wait --timeout 10m   # first image pull on a fresh node is slow
 
-  if docker image inspect cg-airflow:dev >/dev/null 2>&1; then
+  if has_image airflow; then
     log "Airflow chart $AIRFLOW_CHART_VERSION (image cg-airflow:dev)"
     load_image airflow
     helm repo add apache-airflow https://airflow.apache.org --force-update >/dev/null
     local extra=()
+    # VPS: no shared admin/admin user (personal accounts via infra/vps/users.sh apps)
+    [ "$CLUSTER_DRIVER" = kubeadm ] && extra+=(-f "$VALUES/airflow.vps.yaml")
     # R4 owns the DAG runtime env; layer it when present (match point, docs/integration/r1-interfaces.md)
     [ -f "$ROOT/batch/airflow/airflow.cg-env.local.yaml" ] && extra+=(-f "$ROOT/batch/airflow/airflow.cg-env.local.yaml")
     helm upgrade --install airflow apache-airflow/airflow --version "$AIRFLOW_CHART_VERSION" -n cg-batch \
@@ -135,8 +152,18 @@ up_monitoring() {
   ensure_cluster
   log "kube-prometheus-stack $KPS_CHART_VERSION"
   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts --force-update >/dev/null
+  local extra=()
+  [ "$CLUSTER_DRIVER" = kubeadm ] && extra+=(-f "$VALUES/kube-prometheus-stack.vps.yaml")
   helm upgrade --install kps prometheus-community/kube-prometheus-stack --version "$KPS_CHART_VERSION" \
-    -n cg-monitoring -f "$VALUES/kube-prometheus-stack.local.yaml" --wait --timeout 10m
+    -n cg-monitoring -f "$VALUES/kube-prometheus-stack.local.yaml" "${extra[@]}" --wait --timeout 10m
+  log "Loki + Alloy (pod logs in Grafana) and read-only Postgres role for the Airflow/MLflow datasources"
+  kubectl apply -f "$K8S/monitoring/loki.yaml" -f "$K8S/monitoring/alloy.yaml"
+  kubectl -n cg-storage delete job cg-grafana-reader --ignore-not-found >/dev/null
+  kubectl apply -f "$K8S/storage/grafana-reader.job.yaml"
+  kubectl -n cg-monitoring rollout status deploy/cg-loki --timeout=300s
+  kubectl -n cg-monitoring rollout status deploy/cg-alloy --timeout=300s
+  kubectl -n cg-storage wait --for=condition=complete job/cg-grafana-reader --timeout=300s \
+    || warn "grafana_ro not created yet (is core up?): Airflow DB / MLflow DB panels stay empty"
   log "PodMonitors (Strimzi + cg components convention) and dashboards"
   kubectl apply -f "$K8S/kafka/podmonitors.yaml" -f "$K8S/monitoring/cg-components.podmonitor.yaml"
   bash "$ROOT/infra/scripts/load-dashboards.sh"

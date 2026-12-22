@@ -119,6 +119,12 @@ apply_secret cg-batch cg-mlflow-env \
   "MLFLOW_S3_ENDPOINT_URL=$S3_ENDPOINT" "MLFLOW_BACKEND_STORE_URI=${PG_URI_BASE}/mlflow"
 apply_secret cg-batch airflow-metadata "connection=${PG_URI_BASE}/airflow"
 apply_secret cg-batch airflow-webserver-secret "webserver-secret-key=$(ensure CG_AIRFLOW_WEBSERVER_SECRET)"
+# Grafana admin (kube-prometheus-stack reads it through grafana.admin.existingSecret)
+apply_secret cg-monitoring cg-grafana-admin "admin-user=admin" "admin-password=$(ensure CG_GRAFANA_ADMIN_PASSWORD)"
+# Read-only Postgres role grafana_ro (Job cg-storage/cg-grafana-reader) and the Grafana side of it
+GRAFANA_PG=$(ensure CG_GRAFANA_PG_PASSWORD)
+apply_secret cg-storage cg-grafana-pg "GRAFANA_PG_PASSWORD=$GRAFANA_PG"
+apply_secret cg-monitoring cg-grafana-datasources "GF_PG_RO_PASSWORD=$GRAFANA_PG"
 apply_secret cg-serving cg-trino-env \
   "AWS_ACCESS_KEY_ID=${KEY[trino]}" "AWS_SECRET_ACCESS_KEY=${SECRET[trino]}" \
   "CG_POSTGRES__USER=$PG_USER" "CG_POSTGRES__PASSWORD=$PG_PASS"

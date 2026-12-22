@@ -21,7 +21,16 @@ Một record `symbol_features_1m.v1`. R3 dùng cùng snapshot đã ra quyết đ
 Danh sách tên/thứ tự là `scoring.FEATURE_COLUMNS`; `PumpScorer` từ chối booster có feature_names khác.
 `training.dataset.build_features` và vector online được test parity, bao gồm null/missing.
 
-## Output và reload
+## Output và cách R3 hiện tại nạp model
+
+R3 mới đã nối `detector.model_scoring.load_scorer()` vào DET-11. Worker nạp một version nguyên
+từ `CG_DETECTOR__MODEL_VERSION`, với `CG_DETECTOR__V2__MODEL=true` và pipeline V2.
+`model_exchange` mặc định Binance. Bỏ `ALL`, phút thiếu/không đầy đủ và input không hợp lệ.
+Version demo `cg-pump-model-demo/N` chỉ được chấm trong replay. Threshold lấy từ run đã train;
+đổi pin cần khởi động lại worker, không tự đổi model khi registry xuất hiện version mới.
+
+R5 vẫn cung cấp `ReloadingScorer` cho adapter có nhu cầu reload; đoạn sau minh họa interface,
+không mô tả vòng đời worker R3 hiện tại:
 
 ```python
 from cg_ml.scoring import MlflowSource, ReloadingScorer
@@ -58,5 +67,7 @@ Dữ liệu đính kèm có một ngày sự kiện: đã hỗ trợ fit demo v�
 Model này chưa có kiểm định XGBoost trên sự kiện độc lập; scorer mặc định không tự tải demo.
 Để thử chủ động: `MlflowSource(uri, name="cg-pump-model-demo")`.
 Test registry/parity dùng dữ liệu synthetic, chỉ chứng minh code và interface.
-Cần R3 xác nhận call site DET-11, đóng gói dependency `ml/src`, numpy và xgboost trong image detector
-và chạy replay cùng version model; đây là phần bàn giao ngoài quyền sửa R5.
+R3 đã có image tùy chọn `detector-r5` nhận `ml/src` qua BuildKit context và dependency model.
+Xem [Optional R5 scoring](../streaming/detector/README.md#optional-r5-scoring).
+Vẫn cần chạy replay trên cluster với cùng pin, kiểm tra `MODEL_SCORE_HIGH` và `model_version`
+trên alert thật; test parity synthetic không thay nghiệm thu luồng đó.

@@ -1,6 +1,7 @@
 """Create every namespace and table of batch/ddl/iceberg_tables.sql in the Iceberg catalog (BAT-02).
 
-Idempotent (`IF NOT EXISTS` only): safe to re-run after every DDL change, existing tables are not altered.
+Idempotent: safe to re-run after every DDL change. Existing tables only get the columns of ddl.ADDED_COLUMNS they
+lack (old rows hold null there until their job runs again).
 
     # host, Spark local mode (MinIO localhost:30900, Postgres localhost:30432, values from .env)
     PYTHONPATH=batch/src python -m cg_batch.jobs.apply_ddl
@@ -13,7 +14,13 @@ import logging
 import time
 from pathlib import Path
 
-from cg_batch.ddl import created_object, default_ddl_path, split_statements, with_catalog
+from cg_batch.ddl import (
+    ADDED_COLUMNS,
+    created_object,
+    default_ddl_path,
+    split_statements,
+    with_catalog,
+)
 from cg_batch.spark_session import get_spark
 from cryptoguard_common.config import load_config
 from cryptoguard_common.log import get_logger, log_kv
@@ -43,6 +50,8 @@ def main(argv: list[str] | None = None) -> None:
         if obj and obj[0] == "table":
             tables.append(obj[1])
 
+    added = add_columns(spark, catalog)
+
     missing = [t for t in tables if not spark.catalog.tableExists(t)]
     smoke_rows = _smoke(spark, catalog) if args.smoke else None
     log_kv(
@@ -56,6 +65,7 @@ def main(argv: list[str] | None = None) -> None:
         rows_rejected=len(missing),
         tables=tables,
         missing=missing,
+        columns_added=added,
         smoke_rows=smoke_rows,
         duration_s=round(time.monotonic() - started, 1),
     )
@@ -64,6 +74,17 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(f"tables missing after DDL: {missing}")
     if args.smoke and smoke_rows != 2:
         raise SystemExit(f"smoke table read back {smoke_rows} rows, expected 2")
+
+
+def add_columns(spark, catalog: str) -> list[str]:
+    added = []
+    for name, columns in ADDED_COLUMNS.items():
+        table = f"{catalog}.{name}"
+        for column, kind in columns.items():
+            if column not in spark.table(table).columns:
+                spark.sql(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+                added.append(f"{table}.{column}")
+    return added
 
 
 def _smoke(spark, catalog: str) -> int:

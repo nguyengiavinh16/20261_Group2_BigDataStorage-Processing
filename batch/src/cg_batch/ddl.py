@@ -6,6 +6,8 @@ from pathlib import Path
 from cryptoguard_common.paths import repo_root
 
 DDL_FILE = Path("batch") / "ddl" / "iceberg_tables.sql"
+# Columns added to iceberg_tables.sql after a table was first created: CREATE … IF NOT EXISTS leaves old tables alone.
+ADDED_COLUMNS = {"gold.symbol_features_1m": {"source": "STRING"}}
 _TABLE = re.compile(r"^CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+([\w.]+)", re.IGNORECASE)
 _NAMESPACE = re.compile(r"^CREATE\s+NAMESPACE\s+IF\s+NOT\s+EXISTS\s+([\w.]+)", re.IGNORECASE)
 

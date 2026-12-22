@@ -58,4 +58,26 @@ jobs:
       - name: Validate manifests (labels, images, resources, no Secrets, CRD schemas)
         run: python infra/scripts/validate_manifests.py
       - name: ShellCheck
-        run: shellcheck -x -S warning infra/scripts/*.sh
+        run: shellcheck -x -S warning infra/scripts/*.sh infra/scripts/lib/*.sh infra/vps/*.sh
+
+  # Spark MLlib retraining job + synthetic labels (R5/R2): needs Java, replaces `make test-mllib` (no Docker on the VPS)
+  mllib:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install (pyspark = the Spark version of SPARK_IMAGE in infra/versions.env)
+        run: |
+          spark=$(grep -E '^SPARK_IMAGE=' infra/versions.env | sed -E 's/^SPARK_IMAGE=spark:([0-9.]+)-.*/\1/')
+          pip install "pyspark==$spark" pytest pyyaml jsonschema pandas pyarrow
+      - name: Spark MLlib tests
+        env:
+          PYTHONPATH: libs/common/src:ingest/src:batch/src:ml/src
+        run: pytest -q -p no:cacheprovider ml/tests/test_train_mllib_spark.py ml/tests/test_mllib_spec.py ml/tests/test_mllib_comparison.py ingest/tests/test_inject.py

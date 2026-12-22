@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploy the application layer (R2–R5) on top of the platform that `make up-all` installed.
 # Usage: deploy-apps.sh <images|realtime|batch|all|status|down>
-#   images    build + kind-load every app image (ingest streaming detector serving batch mltrain airflow)
+#   images    build every app image (kind: + kind load; kubeadm: straight into containerd) (ingest streaming detector serving batch mltrain airflow)
 #   realtime  serving (API + sinks) -> Flink normalizer + detector (+ suspended replay) -> collectors + archiver
 #   batch     Iceberg DDL (SparkApplication, waits COMPLETED) -> Spark streaming lakehouse (stream-trades)
 #   all       realtime + batch

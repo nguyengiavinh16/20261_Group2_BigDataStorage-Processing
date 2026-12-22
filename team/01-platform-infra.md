@@ -45,7 +45,7 @@ R1 không viết job thay người khác, nhưng **phải giúp họ chạy đư
 | `make up` (core) | mọi người | Chạy được trên **5/5 laptop** (16 GB), < 15 phút lần đầu, idempotent khi chạy lại; Kafka Ready, 14 topic Ready, MinIO bucket `cg-lake` tồn tại, Postgres có 3 DB |
 | `make up-stream`, `up-batch`, `up-serving`, `up-monitoring` | R2–R5 | Mỗi profile có lệnh smoke test trong `docs/local-setup.md` và đều pass |
 | Secrets cho job | R2, R4, R5 | K8s Secret `cg-storage-credentials`, `cg-postgres-credentials` trong các namespace cần dùng; không còn password trong manifest của job |
-| `make image-*` | mọi người | Build + `kind load` cho các image, tag `dev`, không cần registry |
+| `make image-*` | mọi người | Build image, tag `dev`, không cần registry. Laptop: `docker build` + `kind load`; VPS (`CLUSTER_DRIVER=kubeadm`): BuildKit ghi thẳng vào containerd |
 | Grafana dashboards (O8) | cả nhóm, giảng viên | Ít nhất: Kafka (msg/s theo topic, consumer lag theo group), collectors (msg/s, reconnects), Flink (records/s, checkpoint, backpressure), pods (CPU/RAM), latency end-to-end của detector |
 | Layout HA (P4) | mọi người | `make up LAYOUT=ha` trên máy demo: 3 worker, Kafka 3 broker trải trên 3 node, RF 3, min ISR 2; `make smoke LAYOUT=ha` đạt |
 | Demo chịu lỗi (P4) | O8 | Trên layout HA: kill 1 Kafka broker (vẫn ghi được với acks=all) và 1 Flink TaskManager khi đang chạy: không mất alert, job phục hồi từ checkpoint, có ảnh chụp Grafana |

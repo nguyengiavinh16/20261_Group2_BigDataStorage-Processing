@@ -9,6 +9,7 @@
    per 60 s tumbling window, for each exchange and the "ALL" branch (the detector's two key_by branches).
 3. applyInPandas per (symbol, exchange): baseline as of D from the baseline_days before D, applied to D's
    windows (volume_z, baseline_volume_usd) with the shared volume_zscore.
+   Windows with a hole in Binance's trade ids get is_complete = false (incomplete_windows).
 4. MERGE both tables (re-running a day replaces its rows, so a later baseline refresh is picked up).
 5. --export-as-of: baseline rows of that date → Redis baseline:<symbol>:<exchange>:<hour> (TTL 3 days),
    read by the detector live (as of tomorrow) or during a replay (as of the pump day).
@@ -32,7 +33,7 @@ from cg_batch.spark_session import get_spark
 from cryptoguard_common.config import load_config
 from cryptoguard_common.log import get_logger, log_kv
 from cryptoguard_common.reference import symbol_map
-from cryptoguard_common.timeutil import now_us
+from cryptoguard_common.timeutil import US_PER_SECOND, now_us
 
 log = get_logger("cg_batch.jobs.gold_symbol_features")
 
@@ -46,6 +47,7 @@ TRADE_COLUMNS = (
     "quote_qty_usd",
     "taker_side",
     "event_ts_us",
+    "source",
 )
 WINDOW_SECONDS = gold.BASELINE_WINDOW  # 300 s sliding windows come with the stream's P4 work
 
@@ -75,13 +77,17 @@ def features_df(trades, computed_at: int, baselines: dict[str, list[dict]] | Non
     cols, by_day = gold.FEATURE_COLUMNS, baselines or {}
 
     def features_fn(pdf):
+        trades = pandas_records(pdf)
         recs = gold.symbol_features(
-            pandas_records(pdf),
+            trades,
             symbol=pdf["symbol"].iloc[0],
             window_seconds=WINDOW_SECONDS,
             computed_at_ts_us=computed_at,
         )
         recs = gold.apply_baseline(recs, by_day.get(pdf["dt"].iloc[0], ()))
+        sources = gold.window_sources(trades, window_seconds=WINDOW_SECONDS)
+        for r in recs:
+            r["source"] = sources[r["exchange"], r["window_start_ts_us"]]
         return concat_frames(to_frames(({k: r[k] for k in cols} for r in recs), cols), cols)
 
     # Windows never cross a block of 10 windows, so (symbol, day, block) groups give the same rows as (symbol, day)
@@ -94,6 +100,58 @@ def features_df(trades, computed_at: int, baselines: dict[str, list[dict]] | Non
         .withColumn("block", sf.floor(sf.col("event_ts_us") / sf.lit(block_us)))
         .groupBy("symbol", "dt", "block")
         .applyInPandas(features_fn, spark_schema(cols, extra=()))
+    )
+
+
+def incomplete_windows(trades):
+    """Binance trades → (symbol, exchange, window_start_ts_us, gap) per window. gap = trades are missing in it.
+
+    Binance numbers the trades of a symbol 1 by 1, so a jump in trade_id is lost data: inside a window, or between
+    two windows (collector down), where both are marked because the lost trades can belong to either. A window with
+    a binance_vision row is whole: the published file covers its full day, so days that were not loaded around it
+    are no gap. Other exchanges are not checked (id rules not verified).
+    shortcut: the very first live minute and the last one before a stop have no trade on the other side to compare
+    with; the last one is marked once trades arrive again.
+    """
+    from pyspark.sql import Window
+    from pyspark.sql import functions as sf
+
+    trade_id = sf.col("trade_id").cast("bigint")
+    window_us = WINDOW_SECONDS * US_PER_SECOND
+    by_time = Window.partitionBy("symbol", "exchange").orderBy("window_start_ts_us")
+    return (
+        trades.where("exchange = 'binance'")
+        .withColumn("window_start_ts_us", sf.expr(f"event_ts_us - event_ts_us % {window_us}"))
+        .groupBy("symbol", "exchange", "window_start_ts_us")
+        .agg(
+            sf.count("*").alias("n"),
+            sf.min(trade_id).alias("first_id"),
+            sf.max(trade_id).alias("last_id"),
+            sf.max(sf.col("source") == "binance_vision").alias("published"),
+        )
+        .withColumn("previous_id", sf.lag("last_id").over(by_time))
+        .withColumn("next_id", sf.lead("first_id").over(by_time))
+        .selectExpr(
+            "symbol",
+            "exchange",
+            "window_start_ts_us",
+            "NOT published AND (last_id - first_id + 1 > n OR coalesce(first_id - previous_id > 1, false)"
+            " OR coalesce(next_id - last_id > 1, false)) AS gap",
+        )
+    )
+
+
+def mark_incomplete(features, windows):
+    """is_complete = false on the features of incomplete_windows() gaps, for the exchange and for "ALL"."""
+    from pyspark.sql import functions as sf
+
+    keys = ["symbol", "exchange", "window_start_ts_us"]
+    gaps = windows.where("gap")
+    gaps = gaps.unionByName(gaps.withColumn("exchange", sf.lit(gold.ALL_EXCHANGES)))
+    return (
+        features.join(sf.broadcast(gaps), keys, "left")
+        .withColumn("is_complete", sf.col("is_complete") & sf.col("gap").isNull())
+        .select(*features.columns)
     )
 
 
@@ -143,12 +201,18 @@ def main(argv: list[str] | None = None) -> None:
 
     extra_day = [export_as_of.isoformat()] if export_as_of else []
     read_days = input_days(days + extra_day, baseline_days)
-    trades = spark.table(f"{catalog}.silver.trades").where(day_predicate("event_ts", read_days))
+    silver_trades = spark.table(f"{catalog}.silver.trades")
     if symbols:
-        trades = trades.where(sf.col("symbol").isin(symbols))
+        silver_trades = silver_trades.where(sf.col("symbol").isin(symbols))
+    trades = silver_trades.where(day_predicate("event_ts", read_days))
+    # the day after a target day too: a gap across midnight shows only in its first trades
+    next_days = {(date.fromisoformat(d) + timedelta(days=1)).isoformat() for d in days}
+    windows = incomplete_windows(
+        silver_trades.where(day_predicate("event_ts", sorted(next_days.union(read_days))))
+    )
     feature_cols = gold.FEATURE_COLUMNS
     feature_schema = spark_schema(feature_cols, extra=())
-    features = features_df(trades, computed_at).persist()
+    features = mark_incomplete(features_df(trades, computed_at), windows).persist()
     target_days = [date.fromisoformat(d) for d in days]
 
     def baseline_parts(pdf):

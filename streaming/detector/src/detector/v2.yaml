@@ -1,0 +1,49 @@
+# R3 local experiments only. Override any leaf with CG_DETECTOR__V2__....
+adaptive: true
+preset: standard
+# E-10 reuses the price floor. The configured V1 price gate remains the MAD ceiling.
+e10_buy_ratio: 0.70
+e10_dump_pct: -10.0
+# Independent E-10 experiments. The peak uses pump_rule.price_change_pct_min.
+peak: false
+sequence: false
+# Opt-in E-10 weighted confirmation. Volume and price saturate at gate multiples.
+weighted: false
+score:
+  price_weight: 0.40
+  volume_weight: 0.30
+  buy_weight: 0.30
+  price_cap: 1.5
+  volume_cap: 3.0
+  minimum: 0.75
+alert_id_ttl_seconds: 86400
+history_minutes: 60
+min_samples: 12
+mad_factor: 6.0
+price_floor_pct: 5.0
+cross: false
+wash: false
+wallet: false
+# Experimental only. The live source is enabled by wallet, never by replay.
+inflow:
+  window_minutes: 10
+  min_risk: 0.60
+  threshold_usd: 20000
+  max_boost: 0.05
+  max_age_days: 2
+  rule_version: inflow-v2
+model: false
+rules:
+  cross_min_trades: 3
+  cross_min_volume_usd: 100.0
+  wash_min_volume_usd: 1000.0
+  wash_max_range_pct: 0.2
+  wash_max_entropy_bits: 0.8
+  wash_min_alternation: 0.8
+  cross_price_ratio_min: 1.03
+  cross_volume_ratio_min: 2.0
+  cross_boost: 0.05
+  wash_min_trades: 10
+  wash_repeat_min: 0.8
+  model_score_min: 0.9
+  model_boost: 0.05

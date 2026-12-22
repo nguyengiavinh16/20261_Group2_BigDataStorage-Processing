@@ -47,7 +47,9 @@ spec:
     - {name: s3, port: 9000, targetPort: 9000, nodePort: 30900}
     - {name: console, port: 9001, targetPort: 9001, nodePort: 30901}
 ---
-# Least-privilege policies (IAM JSON). One user per consumer; prefixes = Bronze/warehouse layout of R4 and the
+# Least-privilege policies (IAM JSON). s3:prefix conditions only on s3:ListBucket: MinIO rejects them on
+# s3:GetBucketLocation ("unsupported condition keys").
+# One user per consumer; prefixes = Bronze/warehouse layout of R4 and the
 # checkpoint layout of R3. Changing a prefix here = tell the owning role (docs/integration/r1-interfaces.md).
 apiVersion: v1
 kind: ConfigMap
@@ -55,14 +57,16 @@ metadata: {name: cg-minio-policies, namespace: cg-storage, labels: {app.kubernet
 data:
   cg-ingest.json: |
     {"Version": "2012-10-17", "Statement": [
-      {"Effect": "Allow", "Action": ["s3:ListBucket", "s3:GetBucketLocation"], "Resource": ["arn:aws:s3:::cg-lake"],
+      {"Effect": "Allow", "Action": ["s3:GetBucketLocation"], "Resource": ["arn:aws:s3:::cg-lake"]},
+      {"Effect": "Allow", "Action": ["s3:ListBucket"], "Resource": ["arn:aws:s3:::cg-lake"],
        "Condition": {"StringLike": {"s3:prefix": ["bronze/*", "bronze"]}}},
       {"Effect": "Allow", "Action": ["s3:GetObject"], "Resource": ["arn:aws:s3:::cg-lake/bronze/*"]},
       {"Effect": "Allow", "Action": ["s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"],
        "Resource": ["arn:aws:s3:::cg-lake/bronze/kafka/*"]}]}
   cg-stream.json: |
     {"Version": "2012-10-17", "Statement": [
-      {"Effect": "Allow", "Action": ["s3:ListBucket", "s3:GetBucketLocation"], "Resource": ["arn:aws:s3:::cg-lake"],
+      {"Effect": "Allow", "Action": ["s3:GetBucketLocation"], "Resource": ["arn:aws:s3:::cg-lake"]},
+      {"Effect": "Allow", "Action": ["s3:ListBucket"], "Resource": ["arn:aws:s3:::cg-lake"],
        "Condition": {"StringLike": {"s3:prefix": ["flink/*", "flink"]}}},
       {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"],
        "Resource": ["arn:aws:s3:::cg-lake/flink/*"]}]}
@@ -75,13 +79,15 @@ data:
        "Resource": ["arn:aws:s3:::cg-lake/bronze/*", "arn:aws:s3:::cg-lake/warehouse/*", "arn:aws:s3:::cg-lake/tmp/*"]}]}
   cg-mlflow.json: |
     {"Version": "2012-10-17", "Statement": [
-      {"Effect": "Allow", "Action": ["s3:ListBucket", "s3:GetBucketLocation"], "Resource": ["arn:aws:s3:::cg-lake"],
+      {"Effect": "Allow", "Action": ["s3:GetBucketLocation"], "Resource": ["arn:aws:s3:::cg-lake"]},
+      {"Effect": "Allow", "Action": ["s3:ListBucket"], "Resource": ["arn:aws:s3:::cg-lake"],
        "Condition": {"StringLike": {"s3:prefix": ["mlflow/*", "mlflow"]}}},
       {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"],
        "Resource": ["arn:aws:s3:::cg-lake/mlflow/*"]}]}
   cg-trino.json: |
     {"Version": "2012-10-17", "Statement": [
-      {"Effect": "Allow", "Action": ["s3:ListBucket", "s3:GetBucketLocation"], "Resource": ["arn:aws:s3:::cg-lake"],
+      {"Effect": "Allow", "Action": ["s3:GetBucketLocation"], "Resource": ["arn:aws:s3:::cg-lake"]},
+      {"Effect": "Allow", "Action": ["s3:ListBucket"], "Resource": ["arn:aws:s3:::cg-lake"],
        "Condition": {"StringLike": {"s3:prefix": ["warehouse/*", "warehouse"]}}},
       {"Effect": "Allow", "Action": ["s3:GetObject"], "Resource": ["arn:aws:s3:::cg-lake/warehouse/*"]}]}
 ---

@@ -91,7 +91,7 @@ export function scorePanels(scores, features, summary) {
     {label: "Chỉ IsolationForest", value: scores.filter(s => !s.xgboost_high && s.isolation_forest_high).length},
     {label: "Cả hai dưới ngưỡng", value: scores.filter(s => !s.xgboost_high && !s.isolation_forest_high).length},
   ];
-  return panel("Giá và volume z-score", features.length ? C.priceChart(features, flags, {W: 1100, H: 330, x0: from, x1: to}).svg : none, "Đường giá đóng cửa từ Gold; vạch dọc đánh dấu cửa sổ XGBoost vượt ngưỡng.", true)
+  return panel("Giá, volume USD và z-score", features.length ? C.priceChart(features, flags, {W: 1100, H: 330, x0: from, x1: to}).svg : none, "Đường giá đóng cửa từ feature đã lưu; vạch dọc đánh dấu cửa sổ XGBoost vượt ngưỡng.", true)
     + panel("Điểm XGBoost theo thời gian", timeline("xgboost_score", "XGBoost", [summary.xgboost_threshold], {min: 0, max: 1}), `Ngưỡng ${num(summary.xgboost_threshold)} · xác suất do model ước lượng, chưa hiệu chỉnh.`)
     + panel("Điểm bất thường IsolationForest", timeline("isolation_forest_score", "IsolationForest", [summary.isolation_forest_threshold]), `Ngưỡng ${num(summary.isolation_forest_threshold)} · điểm bất thường thô, không phải xác suất.`)
     + panel("Phân bố điểm XGBoost", C.hbars(probabilityBins(scores)), "Số cửa sổ trong mỗi khoảng điểm của mã và thời gian đang chọn.")

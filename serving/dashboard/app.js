@@ -15,6 +15,7 @@ const walletForm = document.getElementById("wallet-form");
 const walletInput = document.getElementById("wallet-input");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const FEED_KEEP = 300;
+const shouldToast = L.createToastFilter(FEED_KEEP);
 const LEDGER_SHOW = 150;
 const STATUS_TEXT = {
   connecting: "Đang kết nối",
@@ -43,7 +44,7 @@ function ingest(alert, { fresh }) {
   store.alerts = L.mergeAlert(store.alerts, alert, FEED_KEEP);
   if (fresh && !before) {
     for (const fn of store.listeners) fn(alert);
-    if (alert.severity === "critical") toast(alert);
+    if (shouldToast(alert)) toast(alert);
   }
 }
 
@@ -153,7 +154,7 @@ function toast(alert) {
   setTimeout(() => el.remove(), 6600);
 }
 
-function entryHTML(a, fresh) {
+function entryHTML(a, fresh, count = 1) {
   const reasons = (a.reasons ?? []).slice(0, 3).map((r) => {
     const v = typeof r.value === "number" ? ` · ${r.value.toFixed(2)}` : "";
     return `<li>${esc(L.reasonLabel(r.code))}<span class="reason-value">${esc(v)}</span></li>`;
@@ -166,6 +167,7 @@ function entryHTML(a, fresh) {
           <div class="entry-head">
             <strong class="symbol">${esc(a.symbol)}</strong>
             <span class="alert-type">${esc(L.alertTypeLabel(a.alert_type))}</span>
+            ${count > 1 ? `<span class="venue" title="Hiển thị cảnh báo có điểm cao nhất. Mở vụ để xem chi tiết.">${count} cảnh báo</span>` : ""}
             <span class="venue">${esc(a.exchange)}</span>
           </div>
           <ul class="reasons">${reasons.join("")}</ul>
@@ -275,9 +277,11 @@ function renderFeed() {
   }
 
   function paintLedger(fresh = new Set()) {
-    const rows = visible();
-    ledger.innerHTML = rows.slice(0, LEDGER_SHOW).map((a) => entryHTML(a, fresh.has(a.alert_id))).join("");
-    countEl.textContent = `${rows.length} cảnh báo khớp`;
+    const matches = visible();
+    const rows = L.groupFeedAlerts(matches);
+    ledger.innerHTML = rows.slice(0, LEDGER_SHOW)
+      .map(({ alert, count }) => entryHTML(alert, fresh.has(alert.alert_id), count)).join("");
+    countEl.textContent = `${matches.length} cảnh báo khớp · ${rows.length} dòng`;
     const noneAtAll = store.alerts.length === 0;
     emptyEl.hidden = rows.length > 0;
     if (noneAtAll) {

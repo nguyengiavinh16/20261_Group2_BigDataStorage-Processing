@@ -33,6 +33,7 @@ JOB_SECTIONS = frozenset(
         "DATA_BUDGET",
         "ETHEREUM",
         "SYMBOLS",
+        "MLLIB",  # ml_retrain_daily (cg_ml.jobs.train_mllib)
     }
 )
 TERMINAL = {"COMPLETED", "FAILED", "SUBMISSION_FAILED", "UNKNOWN"}

@@ -72,7 +72,7 @@ def write_inputs(tmp_path):
     frame, events = single_day()
     features = tmp_path / "features.parquet"
     cases = tmp_path / "cases.parquet"
-    frame.to_parquet(features)
+    frame.assign(source="binance_vision").to_parquet(features)
     pd.DataFrame(
         [
             dict(

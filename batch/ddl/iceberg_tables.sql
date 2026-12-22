@@ -119,7 +119,9 @@ CREATE TABLE IF NOT EXISTS cg.gold.symbol_features_1m (
   trade_count BIGINT, volume_base DOUBLE, volume_usd DOUBLE,
   open DOUBLE, high DOUBLE, low DOUBLE, close DOUBLE, vwap DOUBLE,
   price_change_pct DOUBLE, taker_buy_ratio DOUBLE, volume_z DOUBLE, baseline_volume_usd DOUBLE,
-  is_complete BOOLEAN, computed_at_ts_us BIGINT
+  is_complete BOOLEAN,                          -- false: Binance trade ids are missing in this minute
+  computed_at_ts_us BIGINT,
+  source STRING                                 -- 'binance_vision' if any trade is from the published file | 'live'
 ) USING iceberg
 PARTITIONED BY (days(window_start), exchange);
 

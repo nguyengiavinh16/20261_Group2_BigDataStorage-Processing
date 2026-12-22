@@ -1,0 +1,152 @@
+{
+  "as_of": "2026-12-08",
+  "kind": "gbt",
+  "cutoff_us": 1796515200000000,
+  "split_mode": "calendar",
+  "metrics": {
+    "train_rows": 212.0,
+    "train_positive_rows": 12.0,
+    "train_negative_rows": 200.0,
+    "live_normal_rows": 0.0,
+    "kmeans_distance_cut": 3.3050245594863092,
+    "kmeans_train_rows": 200.0,
+    "positive_weight": 16.666666666666668,
+    "real_test_events": 0.0,
+    "test_rows": 2941.0,
+    "live_days": 1.0,
+    "control_days": 1.0,
+    "precision_at_10": 0.0,
+    "test_events": 0.0,
+    "event_recall": null,
+    "alerts": 2941.0,
+    "precision": 0.0,
+    "median_delay_s": null,
+    "false_alerts_per_day": 2880.0,
+    "live_alerts": 61.0,
+    "live_unmatched_per_day": 61.0,
+    "kmeans_test_events": 0.0,
+    "kmeans_event_recall": null,
+    "kmeans_alerts": 2939.0,
+    "kmeans_precision": 0.0,
+    "kmeans_median_delay_s": null,
+    "kmeans_false_alerts_per_day": 2879.0,
+    "kmeans_live_alerts": 60.0,
+    "kmeans_live_unmatched_per_day": 60.0,
+    "rule_test_events": 0.0,
+    "rule_event_recall": null,
+    "rule_alerts": 0.0,
+    "rule_precision": null,
+    "rule_median_delay_s": null,
+    "rule_false_alerts_per_day": 0.0,
+    "rule_live_alerts": 0.0,
+    "rule_live_unmatched_per_day": 0.0,
+    "pr_auc": null
+  },
+  "features": [
+    "price_change_pct",
+    "volume_z",
+    "taker_buy_ratio",
+    "log_trade_count",
+    "log_volume_ratio",
+    "range_pct",
+    "close_vs_vwap_pct"
+  ],
+  "comparison": {
+    "features": [
+      "price_change_pct",
+      "volume_z",
+      "taker_buy_ratio",
+      "log_trade_count",
+      "log_volume_ratio",
+      "range_pct",
+      "close_vs_vwap_pct"
+    ],
+    "train_rows": 212,
+    "test_rows": 2941,
+    "isolation_forest": {
+      "status": "fit",
+      "train_rows": 200,
+      "normal_source": "labelled_controls",
+      "threshold": 0.804192023775985
+    },
+    "xgboost": {
+      "status": "fit",
+      "train_rows": 212,
+      "positive_rows": 12,
+      "positive_weight": 16.666666666666668,
+      "threshold": 0.5
+    },
+    "metrics": {
+      "xgboost_real_test_events": 0.0,
+      "xgboost_test_rows": 2941.0,
+      "xgboost_live_days": 1.0,
+      "xgboost_control_days": 1.0,
+      "xgboost_precision_at_10": 0.0,
+      "forest_test_events": 0.0,
+      "forest_event_recall": null,
+      "forest_alerts": 0.0,
+      "forest_precision": null,
+      "forest_median_delay_s": null,
+      "forest_false_alerts_per_day": 0.0,
+      "forest_live_alerts": 0.0,
+      "forest_live_unmatched_per_day": 0.0,
+      "xgboost_test_events": 0.0,
+      "xgboost_event_recall": null,
+      "xgboost_alerts": 2941.0,
+      "xgboost_precision": 0.0,
+      "xgboost_median_delay_s": null,
+      "xgboost_false_alerts_per_day": 2880.0,
+      "xgboost_live_alerts": 61.0,
+      "xgboost_live_unmatched_per_day": 61.0,
+      "xgboost_pr_auc": null
+    },
+    "evaluation_scope": "same_mllib_holdout"
+  },
+  "absolute_gate": {
+    "passed": false,
+    "reasons": [
+      "test_events=0.0 outside [2, inf]",
+      "event_recall=nan outside [0.5, 1.0]",
+      "false_alerts_per_day=2880.0 outside [0, 5.0]",
+      "pr_auc=nan outside [0.0, 1.0]",
+      "need 2 real holdout events",
+      "live_unmatched_per_day=61.0 above limit or unavailable"
+    ]
+  },
+  "mlflow": {
+    "run_id": "c8cba13628dc48fea9c10615d23ad255",
+    "version": "1",
+    "promoted": false,
+    "reasons": [
+      "test_events=0.0 outside [2, inf]",
+      "event_recall=nan outside [0.5, 1.0]",
+      "false_alerts_per_day=2880.0 outside [0, 5.0]",
+      "pr_auc=nan outside [0.0, 1.0]",
+      "need 2 real holdout events",
+      "live_unmatched_per_day=61.0 above limit or unavailable"
+    ],
+    "compared_version": null
+  },
+  "registry_verification": {
+    "aliases": {
+      "challenger": "1"
+    },
+    "run_id": "c8cba13628dc48fea9c10615d23ad255",
+    "gate": "fail",
+    "comparison_artifact": true,
+    "promoted": false
+  },
+  "input_sha256": {
+    "data/r5/gold/symbol_features_1m.parquet": "42898d3bdab5ef08208990b129e13b1e5a65f8ef981b486d0cc3ac9bae3ea169",
+    "data/r5/gold/pump_cases.parquet": "92b8cd00445723dc5555fe6c3972780688e54a45a181247d0f2594bd59f4ed90"
+  },
+  "validation": {
+    "python_passed": 556,
+    "python_skipped": 12,
+    "python_deselected": 21,
+    "node_passed": 26,
+    "r5_ruff": "passed",
+    "make_lint_test": "blocked_by_existing_ingest_lint",
+    "kind_verified": false
+  }
+}
