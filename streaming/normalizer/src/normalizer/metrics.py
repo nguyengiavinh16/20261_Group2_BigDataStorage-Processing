@@ -6,7 +6,7 @@ INGEST_LAG_BUCKETS_MS = (10, 50, 100, 250, 500, 1000, 2500, 5000, 15000)
 
 
 class FlinkNormalizerMetrics:
-    """Exposes all R2 normalizer metrics via Flink RuntimeContext.get_metric_group()."""
+    """Exposes all R2 normalizer metrics via Flink RuntimeContext.get_metrics_group()."""
 
     def __init__(self, metric_group) -> None:
         self._group = metric_group
