@@ -10,8 +10,8 @@ Inclusion rules (ml/README.md §1.1):
      volume_z is null and no pump rule can fire, so the event is undetectable by design.
      Exception for TRAINING only: Gold (R4) converts BTC/ETH-quoted volume to USD with minute prices,
      so a caller that has the Gold features passes `usd_symbols` (symbols whose rows carry volume_usd)
-     and those symbols are accepted. Replay evaluation passes nothing and keeps the strict rule: the
-     real-time detector does not convert, so its replay of such an event cannot fire.
+     and those symbols are accepted. Standard replay stays strict. The separate BTC experiment
+     verifies R2/R3 evidence for each event before calling select_events.
   3. no duplicate event_id
   4. no other included event on the same symbol within 60 minutes (overlapping events)
 """
@@ -88,15 +88,18 @@ def select_events(rows: list[dict], usd_symbols: frozenset[str] | None = None) -
     return EventSet(kept, rejected)
 
 
-def load_events(path: str | Path) -> EventSet:
+def read_event_rows(path: str | Path) -> list[dict]:
     path = Path(path)
     with path.open(newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         missing = [c for c in REQUIRED_COLUMNS if c not in (reader.fieldnames or [])]
         if missing:
             raise ValueError(f"{path}: missing columns {missing}")
-        rows = [r for r in reader if any((v or "").strip() for v in r.values())]
-    return select_events(rows)
+        return [r for r in reader if any((v or "").strip() for v in r.values())]
+
+
+def load_events(path: str | Path) -> EventSet:
+    return select_events(read_event_rows(path))
 
 
 def pick_control_days(

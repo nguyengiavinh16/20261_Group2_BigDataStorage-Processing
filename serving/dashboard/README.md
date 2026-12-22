@@ -4,6 +4,10 @@ JavaScript ES modules + SVG, FastAPI phục vụ ở `/ui/`, không cần build.
 Xem [hướng dẫn chạy](../README.md), [API](../API.md), [ADR và wireframe](DECISIONS.md).
 
 - `#/feed`: alert feed REST + WebSocket, lọc severity/type/symbol, cursor tải thêm.
+  Sau khi lọc, các cảnh báo pump cùng run và case nằm trên một dòng với số
+  cảnh báo và mẫu có điểm cao nhất. Mở case để xem chi tiết. Mỗi case chỉ
+  bật thông báo pump critical đầu tiên trong 300 case gần nhất của phiên.
+  Pha xả, số liệu tổng hợp và bản ghi lưu trữ vẫn tính riêng từng cảnh báo.
 - `#/overview`: thống kê alert trong 14 ngày; replay lấy mốc từ alert mới nhất của run đang chọn.
 - `#/model`: kết quả MLS-08 từ MLflow đã lưu và điểm replay qua API; biểu đồ score, ngưỡng,
   giá/volume, heatmap, SHAP, metric và phân chia dữ liệu; lọc mã và thời gian theo dữ liệu.

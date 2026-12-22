@@ -1,5 +1,170 @@
 # Streaming detector
 
+[Bàn giao R3 và MLS-06 · Replay BTC và E-10 (HTML)](report/HANDOFF_R3_MLS06.vi.html)
+— Open the downloaded file in a browser for the run IDs, checks and remaining work.
+
+## Modular Multi-Branch V2 · R3 local
+
+[Plan and architecture](NEXT_STEPS_R3.vi.html) · [Local results](report/V2.vi.md) ·
+[Measurements and Kafka offsets](report/V2.local.json) ·
+[E-10, recovery, R2 and R5 follow-up](report/V2.next.vi.md) ·
+[Event metrics](report/V2.next.json) · [Flink runs](report/V2.next.flink.json)
+
+V1 remains the default. The same job selects one reducer on startup. For a local
+trial, follow M12 below to prepare a disposable Kafka broker, the connector JAR,
+separate live and replay Redis URLs and cached GVT/GTO inputs. Run from the repo
+root with Python 3.11. Use a fresh output path for each trial.
+
+```bash
+export PYTHONPATH="$PWD/libs/common/src:$PWD/streaming/detector/src:$PWD/ml/src"
+export CG_PROFILE=local CG_DETECTOR__PIPELINE=v2
+export CG_DETECTOR__V2__CROSS=true CG_DETECTOR__V2__WASH=true
+python -m detector.job --mode replay --replay-run-id "$RUN_ID" --preview
+```
+
+Finish producing the selected run first. Remove `--preview` for Kafka output.
+Keep separate checkpoints, Redis DBs and replay IDs. Stop V2 before switching
+back to `CG_DETECTOR__PIPELINE=v1`. Restore a compatible V1 checkpoint and verify
+the input offsets and open cases before resuming. Do not restore V2 case state
+as V1. The alert sink remains at-least-once.
+
+### Settings and evidence
+
+The local profile supplies the pump, dump, watermark, case and baseline settings.
+The driver merges [R3 experiment defaults](src/detector/v2.yaml) with
+`detector.v2` from `load_config()`. Override a leaf with e.g.
+`CG_DETECTOR__V2__RULES__CROSS_BOOST=0.04`. No shared profile edit is needed.
+
+| Switch under `CG_DETECTOR__V2__` | Default | Scope |
+|---|---|---|
+| `ADAPTIVE` | true | Clamp the median plus six MADs of prior scored minute returns to 5% through the static price threshold. Use at least 12 valid minutes in the preceding hour. Fallback on zero MAD, insufficient history or incomplete data. |
+| `PRESET` | standard | `e10` uses a 5% price floor, buy ratio ≥ 0.70 and dump ≤ −10%. The adaptive branch can raise the price gate to the configured ceiling. |
+| `CROSS` | false | Require price ≥ 1.03× and volume ≥ 2× against a strict majority of other complete venues in that minute. Each venue needs ≥ 3 trades and ≥ 100 USD. At most one boost. |
+| `WASH` | false | Check quantity entropy, repeats, alternating sides, narrow price range and volume. Diagnostic only, since public data lacks account IDs. |
+| `WALLET` | false | Live only. Read confirmed ETH transfers and Redis wallet data, then freeze the exchange total at the market decision. |
+| `MODEL` | false | Load one pinned R5 model at worker startup. Demo artifacts may only contribute to replay. |
+| `ALERT_ID_TTL_SECONDS` | 86400 | Reuse the first alert on retry via Redis 7. Zero disables this guard. Preview is read-only. |
+
+Use the standard preset with all five switches off to check V1 parity. The private five-minute context
+uses actual side volumes and a time-bounded history keyed by run, symbol and
+venue. It never delays a minute, creates a second alert or changes feature JSON.
+Revisions replace their own minute. An already emitted alert keeps its original
+evidence. Pump decisions with a modified price threshold carry `+mad-v2` and
+the actual threshold. Contributing optional rules append their versions.
+
+New metrics include `cg_detector_decisions_total{outcome}` for the first
+decision per minute, `cg_detector_signals_total{branch,status}`,
+`cg_detector_complete_5m_total`, `cg_detector_revised_features_total`,
+`cg_detector_baseline_lookups_total` and the `cg_detector_redis_get_us`
+histogram. For a common interval, the cache hit fraction is one minus the GET
+count divided by lookups. A failed GET still consumes time. Invalid future
+timestamps are rejected before deduplication and event-time assignment using
+the processing clock plus the configured watermark tolerance.
+
+#### Recovery and handoff checks
+
+Redis 7 `SET NX GET EX` retains the first complete alert before publication.
+The key includes mode, run, venue, symbol, case, window, type and rule/model
+versions. A duplicate is sent again with its original UUIDv4 and evidence.
+R5 can safely replace the document and count distinct IDs. Observe
+`cg_detector_alert_id_reused_total` and `cg_detector_alert_id_errors_total`.
+When Redis is unavailable, the entry expires or an entry is invalid, the job
+still emits the alert. A new ID and downstream duplicates are then possible.
+
+Run each cohort separately within the local budget. The comparison reads
+cached files unless `--download` is requested. Use dedicated test services.
+
+```bash
+export CG_DETECTOR_TEST_INDEPENDENT="$HOME/.cache/cg-independent"
+for cohort in new1 new2 new3; do
+  python -m detector.v2_evaluation --cohort "$cohort" --cache-dir "$CG_DETECTOR_TEST_INDEPENDENT" --download
+done
+python -m detector.venue_probe
+pytest -m integration -qs streaming/detector/tests/test_e10.py
+export CG_DETECTOR_TEST_R2_ROOT="$(mktemp -d)"
+git archive da9901d ingest/src streaming/normalizer/src config contracts | tar -x -C "$CG_DETECTOR_TEST_R2_ROOT"
+CG_DETECTOR_TEST_R2_KAFKA=1 pytest -m integration -qs streaming/detector/tests/test_r2_handoff.py
+```
+
+Use the normal R2 Python dependencies for its collectors. The last command
+checks recorded packets, a simulated gap, synthetic ETH status changes, missing
+BTC conversion on GTO and a bounded two-venue Kafka replay. Run the recovery
+test below with `CG_DETECTOR_TEST_R5_SRC` to check the actual R5 case reducer.
+
+#### Optional R5 scoring
+
+Use a trusted R5 checkout with `cg_ml.scoring` on each worker. The plain image
+keeps rules only. For the optional image, use BuildKit with the separate R5
+source directory. No registry credentials or model artifacts go into the image.
+
+```bash
+R5="$(mktemp -d)"
+git archive da9901d ml/src ml/mlruns.zip | tar -x -C "$R5"
+docker buildx build --target detector-r5 --build-context r5="$R5/ml/src" \
+  -f streaming/detector/Dockerfile --load -t cg-detector:r5-local .
+```
+
+For local Python use an isolated detector environment with
+`streaming/detector/requirements-model.txt` installed. The first test registers
+R5's demo booster and logged threshold in temporary SQLite. The second needs a
+separate persistent local registry with a demo model, the M12 fixtures and Kafka.
+
+```bash
+export PYTHONPATH="$R5/ml/src:$PYTHONPATH"
+export CG_DETECTOR_TEST_R5_MLRUNS="$R5/ml/mlruns.zip"
+pytest -o pythonpath= -m integration -qs streaming/detector/tests/test_model_scoring.py::test_r5_demo_registry_round_trip
+export CG_DETECTOR__V2__MODEL=true CG_DETECTOR__MODEL_EXCHANGE=binance
+export CG_MLFLOW__TRACKING_URI="${LOCAL_MLFLOW_URI:?supply local registry URI}"
+export CG_DETECTOR__MODEL_VERSION="${R5_PIN:?supply registered name/version}"
+CG_DETECTOR_TEST_MODEL_KAFKA=1 pytest -o pythonpath= -m integration -qs streaming/detector/tests/test_model_scoring.py::test_gto_flink_worker_scores_from_registry
+```
+
+Use an integer pin such as `cg-pump-model-demo/1` only if that version exists in
+the selected registry. Reload by restarting the job. The demo is restricted to
+replay. Scoring skips ALL, incomplete minutes and missing inputs. A missing
+model or failed inference leaves the rules in effect. Only a qualifying pump
+can receive `MODEL_SCORE_HIGH` and `model_version`.
+
+### Repeat the V2 checks
+
+Use two cache directories for the six regression dates and the three DNT
+holdout dates. Populate each separately with M12 (`--engine python --event DNT`
+for the holdout). The comparison itself performs no downloads. It compares
+A-10 and E-10 with the V2 primary, adaptive, cross, wash and combined runs.
+
+```bash
+export CG_DETECTOR_TEST_ARCHIVE="$HOME/.cache/cg-historical"
+export CG_DETECTOR_TEST_HOLDOUT="$HOME/.cache/cg-dnt"
+python -m detector.v2_evaluation --cache-dir "$CG_DETECTOR_TEST_ARCHIVE"
+python -m detector.v2_evaluation --holdout --cache-dir "$CG_DETECTOR_TEST_HOLDOUT"
+pytest -q streaming/detector/tests
+```
+
+For integration, set the M12 test broker and Redis variables as well as
+`CG_DETECTOR_TEST_LIVE_REDIS_URL` and `CG_DETECTOR_TEST_LATENCY_REDIS_URL`
+to distinct disposable DBs. Start with empty live topics and no other writers.
+The tests below reuse the same broker sequentially. Inspect the pytest summary
+for skipped prerequisites.
+
+```bash
+export CG_DETECTOR_TEST_R5_EXPORTS="$(mktemp -d)"
+pytest -q -rs -s -m integration streaming/detector/tests/test_v2_replays.py
+pytest -q -rs -s -m integration streaming/detector/tests/test_mode_isolation.py
+pytest -q -rs -s -m integration streaming/detector/tests/test_v2_event_time.py
+pytest -q -rs -s -m integration streaming/detector/tests/test_v2_recovery.py
+pytest -q -rs -s -m integration streaming/detector/tests/test_v2_latency.py
+pytest -q -rs -s -m integration streaming/detector/tests/test_signals.py streaming/detector/tests/test_onchain.py
+```
+
+The first two commands export captures locally. Do not commit them. To check
+the same captures through R5, set `CG_DETECTOR_TEST_R5_SRC` to the unchanged
+`serving/src` checkout from `da9901d` and `CG_DETECTOR_TEST_MONGO_URL` to a
+disposable loopback MongoDB. Run `pytest -q -s -rs -m integration
+streaming/detector/tests/test_v2_serving.py` separately. This creates and
+drops a uniquely named test database. The captured-record test calls the
+sink writer and FastAPI, while the live Kafka consumer and browser checks
+are documented separately in the local results.
+
 ## M02 · Kafka input
 
 The source reads the Kafka topic for the selected mode and exposes a PyFlink
@@ -44,7 +209,8 @@ Live accepts an absent or null run ID. Accepted trades retain the original
 Kafka record for downstream processing.
 
 Flink keyed state deduplicates live trades by event ID and replay trades by
-run ID plus event ID. The TTL defaults to 600 seconds of processing time
+run ID plus event ID. Replay retains IDs until the bounded scan finishes.
+Live TTL defaults to 600 seconds of processing time
 from the first accepted record, matching the normalizer's documented window.
 Override it with `CG_DETECTOR__DEDUP_TTL_SECONDS`.
 
@@ -67,11 +233,14 @@ After M03, Flink assigns event time from `event_ts_us`. Flink receives whole
 milliseconds and the trades retain their original microseconds. Windows
 are 60-second UTC intervals `[start, end)` keyed by replay run and symbol.
 Each snapshot contains the input trades for M05 to compute venue and ALL
-features. A bounded replay flushes its final window at end of input.
-The watermark tracks the whole Flink input. Use a replay input scoped to one
-run when evaluating runs with different event-time ranges.
+features. Bounded Kafka replay reads through the end offsets captured at
+startup. Periodic watermarks are disabled for replay. The terminal watermark
+closes all windows after every partition finishes, so a fast partition cannot
+make earlier trades from another partition late. Expect output at the end
+and state proportional to the selected trades. Keep the local replay small
+and scope it with `--replay-run-id` when the topic contains other runs.
 
-The detector profile controls `watermark_seconds` and
+For live input the detector profile controls `watermark_seconds` and
 `allowed_lateness_seconds`. An idle watermark subtask stops blocking
 active subtasks after 10 seconds by default. Override this with
 `CG_DETECTOR__WATERMARK_IDLE_TIMEOUT_SECONDS`.
@@ -145,6 +314,78 @@ other windows. A separate GTO run copies the prior day's 00 UTC snapshot
 into the four missing slots for both engines, solely to exercise scoring.
 Exclude this controlled run from threshold tuning and O6. See the
 [DET-02 findings](report/DET-02.vi.md) for the boundaries of this check.
+
+### DET-05 · Optional E-10 replay experiments
+
+Keep both switches off for the original E-10. To test the combined rule in an
+isolated replay, set the following variables before starting the Flink driver.
+
+```bash
+export CG_DETECTOR__PIPELINE=v2 CG_DETECTOR__V2__PRESET=e10
+export CG_DETECTOR__V2__CROSS=true CG_DETECTOR__V2__WASH=true
+export CG_DETECTOR__V2__PEAK=true CG_DETECTOR__V2__SEQUENCE=true
+```
+
+Use R4 hourly snapshots in the replay Redis database for the historical arm.
+Derive them with `cg_batch.gold.baseline_rows` and `redis_baseline_value` from
+prior UTC days with the same FX convention. Keep the snapshot date strictly
+before each scored replay day and respect M06 freshness. Use a separate empty
+database for the EMA arm. Save the snapshot payload, switches and run ID together.
+
+Either switch selects `pump-v2-e10-context` for the pump rule. The ordinary
+E-10 decision takes priority. Additional checks run only on complete, scored
+minutes and use the existing trade count, buy and volume gates.
+
+- **Peak** checks the high against the open using at least the original
+  configured pump price threshold. Buy share and trade count stop at the first
+  high in event order. Volume z-score uses the full minute.
+- **Sequence** requires a volume spike in the immediately preceding minute,
+  sufficient trades and buy dominance in both minutes, and the same baseline
+  source. Current volume must reach its baseline mean and the minute must rise.
+  The current close versus the previous open must clear the adaptive price gate.
+
+Both decisions are timestamped at the confirming window. Read each reason's
+description for its time span. Evidence retains the actual one-minute feature.
+Count unique events separately from repeated windows and the ALL mirror.
+
+### DET-05 · Weighted E-10 trial
+
+The original and context configurations remain available. Select the weighted
+trial with these overrides in the same environment for Flink and offline replay.
+
+```bash
+export CG_DETECTOR__PIPELINE=v2 CG_DETECTOR__V2__PRESET=e10
+export CG_DETECTOR__V2__CROSS=true CG_DETECTOR__V2__WASH=true
+export CG_DETECTOR__V2__WEIGHTED=true CG_DETECTOR__V2__PEAK=true
+export CG_DETECTOR__V2__SEQUENCE=false CG_DETECTOR__BASELINE__MIN_WINDOWS=180
+```
+
+For each symbol, venue and UTC hour, compute R4 Gold statistics from the three
+complete UTC days before the snapshot date. Use the same historical quote
+conversion as the market replay. Each day contributes up to 60 observations
+per hour, including quiet minutes, so a 180-window minimum requires at least
+three days. The existing Redis reader falls back to prior-window EMA when the
+sample count or freshness check fails. Until warm-up completes, an unavailable
+baseline prevents a decision. Inspect the input dates too. Sample count alone
+does not establish archive completeness or the number of active minutes.
+
+The weighted rule requires a complete scored minute, the configured minimum
+trades, the volume and adaptive price gates, and more buying than selling by
+known quantity. The default score is
+
+```text
+0.40 * min(1, price_change_pct / (1.5 * effective_price_gate))
++ 0.30 * min(1, volume_z / (3 * volume_z_min))
++ 0.30 * min(1, (buy_share - 0.50) / (e10_buy_ratio - 0.50))
+```
+
+The minimum is 0.75 before rounding. Individual contributions appear in the
+existing reason descriptions. The buy target for full credit is 0.70. An
+unconfirmed minute can still qualify via the existing peak rule. The sequence
+check is disabled for this trial. Every pump uses the version
+`pump-v2-e10-weighted` with the usual optional suffixes. Dump handling, case
+merging and public schemas are unchanged. Repeated alerts in adjacent minutes
+are still possible. Report event recall and alert precision separately.
 
 ## M06 · Redis baseline and EMA
 
@@ -248,7 +489,7 @@ A dump joins an open case when its window starts at most
 Each alert extends that interval. A pump beyond the interval starts a new case.
 
 The case timer uses event time and keeps state through the end and
-allowed lateness of the last eligible window. State also has a fallback
+allowed lateness of the last eligible window. Live state also has a fallback
 processing-time TTL of at least 24 hours since its last update.
 The managed state and event-time timers can be snapshotted with the
 Flink job. Deployment and durable checkpoint storage are part of M11.
@@ -287,7 +528,16 @@ cannot identify an asset purchase. Case assignment and the feature schema
 stay unchanged.
 
 The test settings in `inflow_simulation.py` apply only to the experiment.
-The live and replay jobs have no transfer source or wallet client.
+In V2 live mode `CG_DETECTOR__V2__WALLET=true` adds a second Kafka source
+for `canonical.onchain_transfers.v1` to the same job. Replay never subscribes.
+Configure `CG_DETECTOR__V2__INFLOW__THRESHOLD_USD` and related leaves in
+[v2.yaml](src/detector/v2.yaml). The defaults are experimental. Redis eligibility
+is checked on receipt of confirmation. Only deltas received by the time of
+the decision can contribute. A retraction changes later totals without editing
+an emitted alert. Records delayed beyond the retained interval can be missed.
+The feature output stays independent. To test both the bounded retraction
+fixture and a Kafka pump, use a fresh disposable ETH topic and Redis DB with
+`CG_DETECTOR_TEST_ETH_KAFKA=1 pytest -m integration -qs streaming/detector/tests/test_live_inflow.py`.
 See the [experiment report](report/DET-08.vi.md) and
 [off/on alerts](report/DET-08.results.json) for assumptions and limitations.
 
@@ -314,6 +564,13 @@ completed checkpoints. Replay leaves its group offsets untouched. A
 restart can publish a record again when the broker accepted it after
 the last completed checkpoint. Durable checkpoint storage and deployment
 recovery are part of M11.
+
+For a standalone local replay without configured checkpoint storage, the
+embedded Flink cluster writes checkpoints to a temporary directory to avoid
+the in-memory 5 MiB per-state limit. The directory supports task restarts
+within the job and is removed when the job exits. Cluster deployments retain
+their own checkpoint configuration. Start a fresh replay after upgrading
+from the TTL-based replay state. Live state names are unchanged.
 
 The local recovery check restored a checkpoint taken after the pump and
 then replayed the dump that Kafka had already received. The consumer saw
@@ -494,6 +751,10 @@ to allow fixture production and run selection first. The outputs still
 follow the M09 topic table.
 
 ### Run one bounded replay
+
+The proposed [BTC replay experiment](../../ml/R5_COMMANDS.md#replay-btc)
+uses R2's converted `quote_qty_usd`. The demo and R2 share the previous
+closed minute calculation. The detector consumes the value exactly once.
 
 Produce the canonical fixture or the R2 replay into
 `replay.canonical.trades.v1` with a unique `replay_run_id` on every

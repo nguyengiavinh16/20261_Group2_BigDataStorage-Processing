@@ -99,6 +99,8 @@ def score_trial(alerts: list[dict], labels: list[PumpEvent], controls: dict[str,
         }
     return {
         "pumps": result.n_alerts,
+        "unmatched_pumps": result.n_alerts - round(result.n_alerts * result.precision),
+        "false_alerts_per_day": result.false_alerts_per_day,
         "dumps": sum(a["alert_type"] == "DUMP_PHASE" for a in venue),
         "detected_events": result.detected_events,
         "n_events": result.n_events,

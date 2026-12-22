@@ -9,8 +9,8 @@ from pyflink.datastream.window import EventTimeTrigger, TumblingEventTimeWindows
 
 from cryptoguard_common.log import get_logger
 from cryptoguard_common.timeutil import floor_to_window, now_us
-from detector.features import features_for_window
 from detector.metrics import US_PER_MILLISECOND, log_rejection
+from detector.multibranch import V2Settings, minute_inputs
 from detector.validation import TradeInputError, ValidatedTrade, input_dlq_record
 from detector.window_data import TradeWindow
 
@@ -72,6 +72,9 @@ class CollectTrades(ProcessWindowFunction):
 class BuildWindowFeatures(FlatMapFunction):
     """Report window counts while processing records emitted by Flink timers."""
 
+    def __init__(self, v2: V2Settings | None = None):
+        self.v2 = v2
+
     def open(self, runtime_context):
         self.metrics = runtime_context.get_metrics_group()
         self.counters = {}
@@ -83,7 +86,8 @@ class BuildWindowFeatures(FlatMapFunction):
                     "cg_detector_windows_total"
                 )
             self.counters[exchange].inc()
-        yield from features_for_window(window, computed_at_ts_us=now_us())
+        for feature, minute in minute_inputs(window, now_us(), self.v2):
+            yield feature if minute is None else (feature, minute)
 
 
 class ReportLateTrade(MapFunction):

@@ -18,6 +18,7 @@ import csv
 import heapq
 import io
 import json
+import math
 import tempfile
 import time
 import uuid
@@ -31,7 +32,9 @@ from cryptoguard_common.binance_vision import trade_row_to_canonical
 from cryptoguard_common.config import load_config
 from cryptoguard_common.contracts import replay_topic, validate
 from cryptoguard_common.log import get_logger
-from cryptoguard_common.timeutil import epoch_to_us, iso_to_us, now_us
+from cryptoguard_common.reference import symbol_map
+from cryptoguard_common.replay_fx import BTC_POLICY, MINUTE_US, btc_notional, rate_days, rate_symbol
+from cryptoguard_common.timeutil import epoch_to_us, floor_to_window, iso_to_us, now_us, us_to_iso
 
 
 def generate_run_id() -> str:
@@ -54,6 +57,33 @@ def iter_zip_rows(zip_source: bytes | str | Path) -> Iterator[list[str]]:
                     yield row
 
 
+def load_btc_closes(cfg, dates, *, local_dir=None, s3_client=None) -> dict[int, float]:
+    """Read R4 Bronze klines once per UTC day. Never fill a gap with a later close."""
+    native = rate_symbol(cfg)
+    prefix = cfg["storage"]["bronze_prefix"].strip("/")
+    closes = {}
+    for day in rate_days(dates):
+        key = f"{prefix}/binance_vision/spot/klines_1m/{native}/{day}.zip"
+        if local_dir is not None:
+            source = Path(local_dir) / key
+        else:
+            response = s3_client.get_object(Bucket=cfg["storage"]["bucket"], Key=key)
+            source = response["Body"].read()
+        # Same open_time and close columns as cg_batch.silver.minute_price_records.
+        for row in iter_zip_rows(source):
+            start, close = epoch_to_us(row[0]), float(row[4])
+            if (
+                start % MINUTE_US
+                or us_to_iso(start)[:10] != day
+                or start in closes
+                or not math.isfinite(close)
+                or close <= 0
+            ):
+                raise ValueError(f"Invalid or duplicate rate in {key} at {start}")
+            closes[start] = close
+    return closes
+
+
 def to_canonical(
     rows: Iterator[list[str]],
     native_symbol: str,
@@ -62,6 +92,7 @@ def to_canonical(
     from_ts_us: int | None = None,
     to_ts_us: int | None = None,
     stats: dict[str, int] | None = None,
+    btc_closes: dict[int, float] | None = None,
 ) -> Iterator[dict]:
     """Convert CSV rows to validated CanonicalTrade v1 dicts within [from_ts_us, to_ts_us]."""
     log = get_logger("replay.binance_vision")
@@ -70,6 +101,10 @@ def to_canonical(
             trade = trade_row_to_canonical(
                 row, native_symbol, ingest_ts_us=now_us(), replay_run_id=run_id
             )
+            if btc_closes is not None and trade["quote"] == "BTC":
+                trade["quote_qty_usd"] = btc_notional(
+                    trade["quote_qty"], trade["event_ts_us"], btc_closes
+                )
             validate(trade, "canonical_trade.v1")
         except Exception as exc:  # noqa: BLE001 - isolate malformed CSV rows
             if stats is not None:
@@ -238,6 +273,7 @@ def replay_trades(
     flush_fn: Callable[[], int] | None = None,
     delivery_errors: int = 0,
     delivery_errors_fn: Callable[[], int] | None = None,
+    btc_rate_symbol: str | None = None,
 ) -> dict:
     """Merge, pace, and publish CanonicalTrade v1 records strictly to replay.canonical.trades.v1."""
     log = get_logger("replay.binance_vision")
@@ -251,8 +287,20 @@ def replay_trades(
     last_event_ts_us: int | None = None
     wall_start = 0.0
     count = 0
+    windows: dict[str, dict[str, dict]] = {}
+    missing_rates = 0
 
     for trade in merge_canonical_streams(streams):
+        if btc_rate_symbol:
+            start = str(floor_to_window(trade["event_ts_us"], 60))
+            window = windows.setdefault(trade["symbol"], {}).setdefault(
+                start, {"trade_count": 0, "volume_usd": 0.0}
+            )
+            window["trade_count"] += 1
+            if trade["quote_qty_usd"] is None:
+                missing_rates += 1
+            else:
+                window["volume_usd"] += trade["quote_qty_usd"]
         if first_event_ts_us is None:
             first_event_ts_us = trade["event_ts_us"]
             wall_start = time.monotonic()
@@ -292,6 +340,14 @@ def replay_trades(
         "first_event_ts_us": first_event_ts_us,
         "last_event_ts_us": last_event_ts_us,
     }
+    if btc_rate_symbol:
+        manifest.update(
+            usd_policy=BTC_POLICY,
+            rate_symbol=btc_rate_symbol,
+            missing_rates=missing_rates,
+            output="stdout" if stdout_mode else "kafka",
+            windows=windows,
+        )
     if manifest_path is not None:
         out = Path(manifest_path)
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -350,6 +406,11 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--stdout", action="store_true")
     parser.add_argument("--manifest-out", type=str, default=None)
+    parser.add_argument(
+        "--btc-usd",
+        action="store_true",
+        help="BTC pairs only. Value trades at the previous closed Bronze minute.",
+    )
     args = parser.parse_args(argv)
 
     cfg = load_config()
@@ -358,16 +419,36 @@ def main(argv: list[str] | None = None) -> None:
     from_ts_us = parse_time_bound_us(args.from_ts)
     to_ts_us = parse_time_bound_us(args.to_ts)
     stats: dict[str, int] = {"skipped_bad_rows": 0}
+    if args.btc_usd:
+        args.symbol = [s.upper() for s in args.symbol]
+        if not args.manifest_out or not run_id.strip() or len(run_id) > 64:
+            parser.error("--btc-usd requires --manifest-out and a valid replay run ID")
+        if args.limit is not None or args.from_ts or args.to_ts:
+            parser.error("--btc-usd expects full UTC days, without --limit/--from/--to")
+        if len(set(args.symbol)) != len(args.symbol) or len(set(args.date)) != len(args.date):
+            parser.error("duplicate symbol or date")
+        for sym in args.symbol:
+            info = symbol_map().get(("binance", sym))
+            if info is None or info.quote != "BTC":
+                parser.error(f"{sym} must be a mapped Binance BTC-quoted pair")
+        budget = cfg["data_budget"]
+        if (
+            len(args.symbol) + 1 > budget["max_symbols"]
+            or len(rate_days(args.date)) > budget["max_days_history"]
+        ):
+            parser.error("BTC replay including reference candles exceeds data_budget")
 
     producer = None
     publish = None
     delivery_errors = [0]
-    if not args.stdout:
-        producer, publish, delivery_errors = _kafka_publish(cfg)
-
     with tempfile.TemporaryDirectory(prefix="cg-replay-") as tmp_dir:
         tmp_path = Path(tmp_dir)
         s3_client = None if args.local_dir is not None else make_s3_client(cfg)
+        closes = (
+            load_btc_closes(cfg, args.date, local_dir=args.local_dir, s3_client=s3_client)
+            if args.btc_usd
+            else None
+        )
         streams: list[Iterator[dict]] = []
         for sym in args.symbol:
             for d in args.date:
@@ -387,9 +468,12 @@ def main(argv: list[str] | None = None) -> None:
                         from_ts_us=from_ts_us,
                         to_ts_us=to_ts_us,
                         stats=stats,
+                        btc_closes=closes,
                     )
                 )
 
+        if not args.stdout:
+            producer, publish, delivery_errors = _kafka_publish(cfg)
         try:
             manifest = replay_trades(
                 streams,
@@ -406,8 +490,9 @@ def main(argv: list[str] | None = None) -> None:
                 stats=stats,
                 flush_fn=(lambda: producer.flush(10.0)) if producer is not None else None,
                 delivery_errors_fn=lambda: delivery_errors[0],
+                btc_rate_symbol=rate_symbol(cfg) if args.btc_usd else None,
             )
-            print(json.dumps(manifest, indent=2))
+            print(json.dumps({k: v for k, v in manifest.items() if k != "windows"}, indent=2))
         finally:
             if producer is not None:
                 producer.flush(10.0)

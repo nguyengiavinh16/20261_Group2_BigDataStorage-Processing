@@ -143,6 +143,10 @@ Báo cáo luôn có **số vụ (n)**. Khi n < 5 báo cáo ghi "không đủ đ�
 
 ## 2. Luồng chạy đánh giá (MLS-06)
 
+Mặc định vẫn lọc strict USD. [Thử nghiệm BTC](R5_COMMANDS.md#replay-btc)
+đòi hỏi manifest R2 và feature đã đối chiếu đúng run, xuất báo cáo riêng
+trong khi chờ duyệt [ADR-0010](../docs/decisions/ADR-0010-btc-replay.md).
+
 ```
 R2 ING-07: replay.canonical.trades.v1  (các ngày có vụ + ngày đối chứng, một replay_run_id)
      → R3 DET-07: detector chế độ replay → replay.alerts.v1

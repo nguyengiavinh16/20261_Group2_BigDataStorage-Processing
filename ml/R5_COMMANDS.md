@@ -286,6 +286,61 @@ Các lệnh nạp có upsert, nhưng evaluation.attached sinh alert UUID mới �
 
 ## 12. MLS-06 — đánh giá replay thực từ R2/R3
 
+<a id="replay-btc"></a>
+
+### Thử nghiệm BTC tách riêng, chờ duyệt ADR-0010
+
+Chỉ sử dụng sau khi nhóm duyệt [ADR-0010](../docs/decisions/ADR-0010-btc-replay.md)
+và danh sách vụ, ngày đối chứng. Ví dụ GTO-BTC dưới đây minh họa cách chạy,
+chưa xác nhận có đủ ZIP trên MinIO. Cần dùng image và cấu hình từ cùng nhánh.
+
+1. **R4** kiểm tra symbol đã được ánh xạ. Chạy DAG `binance_vision_daily` với
+   cấu hình dưới đây. Xác nhận có hai ZIP trade và bốn ZIP kline BTCUSDT
+   của 29–30/10 và 02–03/11 trong Bronze. Kiểm tra checksum và ngày đối
+   chứng với danh sách nhãn đầy đủ. Các ZIP tỷ giá được tính vào budget.
+
+~~~json
+{"symbols":["GTO-BTC"],"dates":["2020-10-30","2020-11-03"],"replay_btc_usd":true}
+~~~
+
+2. **R2** chạy từ thư mục gốc trong WSL với profile local và môi trường
+   Python đã cài các dependency. Giữ manifest riêng cho từng run.
+
+~~~bash
+export CG_PROFILE=local
+export PYTHONPATH=libs/common/src:ingest/src:streaming/detector/src:serving/src:ml/src
+export REPLAY_RUN_ID="$(python -c 'from replay.binance_vision import generate_run_id; print(generate_run_id())')"
+MANIFEST="data/tmp/$REPLAY_RUN_ID.json"
+python -m replay.binance_vision --btc-usd --symbol GTOBTC \
+  --date 2020-10-30 --date 2020-11-03 --speed 0 \
+  --run-id "$REPLAY_RUN_ID" --manifest-out "$MANIFEST"
+~~~
+
+3. **R3** chờ R2 ghi xong Kafka. Kiểm tra `delivery_errors`, `missing_rates`
+   và `skipped_bad_rows` đều bằng 0. Chạy [detector replay có giới hạn](../streaming/detector/README.md#run-one-bounded-replay)
+   với đúng `REPLAY_RUN_ID`. Không dùng baseline chứa dữ liệu tương lai.
+   Chờ Flink hoàn tất và sink replay ghi hết hai topic vào Mongo.
+
+4. **R5** đặt `R5_EVENTS` thành đường dẫn CSV đã duyệt theo định dạng
+   `ml/evaluation/pump_events_candidates.csv`. Giữ các nhãn cùng cặp để
+   loại ngày đối chứng trùng vụ. Dùng lại shell của bước 2.
+
+~~~bash
+python -m cg_ml.evaluation.run --events "${R5_EVENTS:?Cần CSV đã duyệt}" \
+  --btc-manifest "$MANIFEST" --mongo --run-id "$REPLAY_RUN_ID" \
+  --days-covered 2 --version pump-v1 --out-dir ml/.artifacts/replay-evaluation
+~~~
+
+Nếu xuất dữ liệu ra file, thay `--mongo` bằng `--alerts-file "$ALERTS" --features-file "$FEATURES"`.
+Mỗi dòng JSONL chứa một message v1 của đúng run, không bọc thêm metadata Kafka.
+Chỉ dùng file alert rỗng sau khi xác nhận run thực sự không phát alert.
+R5 kiểm tra cửa sổ 60 giây, khối lượng USD, số giao dịch và số cặp symbol/ngày.
+Ngày đối chứng phải nằm ngoài khoảng ±2 ngày quanh nhãn cùng cặp.
+Báo cáo MD và JSON nằm trong thư mục con `btc-previous-closed-1m-v1`.
+Một vụ chỉ đủ thử luồng. Cần ít nhất 5 vụ trước khi kết luận.
+
+### Replay strict USD mặc định
+
 Cần danh sách vụ đã kiểm tra coverage, replay_run_id thực và days_covered là số cặp symbol/ngày được replay, không mặc định bằng số ngày lịch. Protocol strict USD hiện có thể loại GTO-BTC; Gold diagnostic dùng USD conversion là luồng riêng.
 Thay đường dẫn, run ID và coverage thật trước khi chạy:
 

@@ -4,6 +4,46 @@
 export const MINUTE_US = 60_000_000;
 export const SEVERITY_ORDER = ["low", "medium", "high", "critical"];
 
+function pumpKey(alert) {
+  return alert.alert_type === "PUMP_SUSPECTED" && alert.case_id
+    ? JSON.stringify([alert.replay_run_id ?? null, alert.case_id])
+    : null;
+}
+
+// Input is filtered and newest first. Preserve order by last activity and
+// show the highest-risk matching window, preferring the newest on a tie.
+export function groupFeedAlerts(alerts) {
+  const rows = [];
+  const pumps = new Map();
+  for (const alert of alerts) {
+    const key = pumpKey(alert);
+    const row = pumps.get(key);
+    if (row) {
+      row.count++;
+      if (alert.risk_score > row.alert.risk_score) row.alert = alert;
+    } else {
+      const item = { alert, count: 1 };
+      rows.push(item);
+      if (key) pumps.set(key, item);
+    }
+  }
+  return rows;
+}
+
+// Scope suppression to the open dashboard. Preserve every alert in the feed.
+export function createToastFilter(limit) {
+  const pumps = new Set();
+  return (alert) => {
+    if (alert.severity !== "critical") return false;
+    const key = pumpKey(alert);
+    if (!key) return true;
+    if (pumps.has(key)) return false;
+    pumps.add(key);
+    if (pumps.size > limit) pumps.delete(pumps.values().next().value);
+    return true;
+  };
+}
+
 export const SEVERITY_LABEL = {
   low: "Thấp",
   medium: "Trung bình",
