@@ -13,7 +13,8 @@ Two queries on the same topic, each with its own offsets and checkpoint:
    and a micro-batch replayed after a crash changes nothing: at-least-once delivery, exactly-once result,
 4. recompute from Silver every 1-minute window the batch touched → MERGE gold.symbol_features_1m. A late trade
    therefore corrects its window instead of being dropped. The current minute is provisional: its row has
-   window_end_ts_us > computed_at_ts_us until the next trigger.
+   window_end_ts_us > computed_at_ts_us until the next trigger. Windows on both sides of a hole in Binance's
+   trade ids (outage, restart) get is_complete = false; loading that day from binance.vision sets them back.
 
 `stream_quality` (event-time watermark + state store): per minute, exchange and symbol, how many messages,
 duplicates, missing Binance trade ids and how much lag → append to gold.stream_quality_1m once the watermark
@@ -32,8 +33,15 @@ import argparse
 import logging
 import time
 
-from cg_batch import silver, stream
-from cg_batch.jobs.gold_symbol_features import WINDOW_SECONDS, features_df, merge_features
+from cg_batch import gold, silver, stream
+from cg_batch.jobs.gold_symbol_features import (
+    WINDOW_SECONDS,
+    features_df,
+    incomplete_windows,
+    input_days,
+    mark_incomplete,
+    merge_features,
+)
 from cg_batch.spark_io import day_predicate, merge_into, pandas_records, spark_schema, to_frames
 from cg_batch.spark_session import get_spark
 from cryptoguard_common.config import load_config
@@ -157,7 +165,9 @@ def load_batch(messages, batch_id: int, cfg: dict) -> dict:
             with_usd(spark, catalog, trades, days),
             "t.event_id = s.event_id AND " + day_predicate("t.event_ts", days),
         )
-        out["windows"] = refresh_windows(spark, catalog, trades, days)
+        out["windows"] = refresh_windows(
+            spark, catalog, trades, int(cfg["detector"]["baseline_days"])
+        )
         trades.unpersist()
     records.unpersist()
     log_kv(
@@ -195,15 +205,65 @@ def window_start():
     return sf.col("event_ts_us") - sf.col("event_ts_us") % WINDOW_US
 
 
-def refresh_windows(spark, catalog: str, trades, days: list[str]) -> int:
-    """Recompute the windows of `trades` from everything Silver holds for them; returns how many."""
+def previous_windows(spark, catalog: str, first: dict[str, int], lookback_days: int) -> dict:
+    """{symbol: up to two Binance windows already in Gold before first[symbol], oldest first}."""
     from pyspark.sql import functions as sf
 
-    touched = trades.select("symbol", window_start().alias("w")).distinct().persist()
-    symbols = [r["symbol"] for r in touched.select("symbol").distinct().collect()]
+    out: dict[str, list[int]] = {}
+    # older days are read only for symbols that need them (first start, restart, just after midnight)
+    for back in (0, lookback_days):
+        todo = {s: w for s, w in first.items() if len(out.get(s, ())) < 2}
+        if not todo:
+            break
+        days = input_days(sorted({gold.utc_date(w).isoformat() for w in todo.values()}), back)
+        rows = (
+            spark.table(f"{catalog}.gold.symbol_features_1m")
+            .where(day_predicate("window_start", days))
+            .where((sf.col("exchange") == "binance") & sf.col("symbol").isin(list(todo)))
+            .select("symbol", "window_start_ts_us")
+            .collect()
+        )
+        for s, w in todo.items():
+            out[s] = sorted(r[1] for r in rows if r[0] == s and r[1] < w)[-2:]
+    return out
+
+
+def refresh_windows(spark, catalog: str, trades, lookback_days: int) -> int:
+    """Recompute the windows of `trades` from everything Silver holds for them; returns how many.
+
+    The Binance windows right before and after them are recomputed too: these trades can open a gap there
+    (restart after an outage) or close one (late trades), which changes is_complete.
+    """
+    from pyspark.sql import Window
+    from pyspark.sql import functions as sf
+
+    in_silver = spark.table(f"{catalog}.silver.trades")
+    first = {
+        r[0]: r[1]
+        for r in trades.where("exchange = 'binance'")
+        .groupBy("symbol")
+        .agg(sf.min(window_start()))
+        .collect()
+    }
+    scope = ["false"]
+    for s, before in previous_windows(spark, catalog, first, lookback_days).items():
+        start = min([*before, first[s]])
+        scope.append(f"(symbol = '{s}' AND event_ts >= timestamp_micros({start}))")
+    windows = incomplete_windows(in_silver.where(" OR ".join(scope))).persist()
+    loaded = trades.select("symbol", window_start().alias("w")).distinct()
+    by_time = Window.partitionBy("symbol").orderBy("w")
+    near = (
+        windows.select("symbol", sf.col("window_start_ts_us").alias("w"))
+        .join(loaded.withColumn("hit", sf.lit(True)), ["symbol", "w"], "left")
+        .withColumn("near", sf.coalesce(sf.lag("hit").over(by_time), sf.lead("hit").over(by_time)))
+        .where("near")
+    )
+    touched = loaded.union(near.select("symbol", "w")).distinct().persist()
+    refresh = touched.collect()
+    symbols = sorted({r["symbol"] for r in refresh})
+    days = sorted({gold.utc_date(r["w"]).isoformat() for r in refresh})
     in_silver = (
-        spark.table(f"{catalog}.silver.trades")
-        .where(day_predicate("event_ts", days))
+        in_silver.where(day_predicate("event_ts", days))
         .withColumn("w", window_start())
         .join(sf.broadcast(touched), ["symbol", "w"])
     )
@@ -214,12 +274,12 @@ def refresh_windows(spark, catalog: str, trades, days: list[str]) -> int:
         .collect()
     ):
         baselines.setdefault(r["as_of_date"].isoformat(), []).append(r.asDict())
-    features = features_df(in_silver, now_us(), baselines).persist()
+    features = mark_incomplete(features_df(in_silver, now_us(), baselines), windows).persist()
     merge_features(spark, catalog, features, days)
-    n = touched.count()
     features.unpersist()
     touched.unpersist()
-    return n
+    windows.unpersist()
+    return len(refresh)
 
 
 def minute_quality(valid):
