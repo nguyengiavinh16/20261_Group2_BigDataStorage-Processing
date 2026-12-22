@@ -1,4 +1,4 @@
-"""Engine wiring of sink.run() without Kafka or Mongo (team/05 §9, sink acceptance).
+"""Engine wiring of sink.run() without Kafka or Mongo (sink acceptance).
 
 confluent_kafka and pymongo are replaced by small recorders for the duration of each test, so these
 run in CI without a cluster. They check the guarantees the sink depends on:

@@ -1,4 +1,4 @@
-# Who may do what on the shared VPS cluster (ADR-0012, docs/vps-access.html). Applied by
+# Who may do what on the shared VPS cluster (ADR-0012, docs/vps-setup.md). Applied by
 # `infra/vps/users.sh rbac`; user names are the CN of the certificates from `users.sh add`.
 #   everyone  read every namespace (Secrets excluded) + nodes, storage, operator resources
 #   R1        cluster-admin

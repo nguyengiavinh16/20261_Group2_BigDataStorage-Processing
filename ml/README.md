@@ -9,7 +9,6 @@
 | Protocol và metric O6 | [Protocol đánh giá](docs/EVALUATION_PROTOCOL.md) |
 | IsolationForest/XGBoost và demo một ngày | [Sklearn training](docs/SKLEARN_TRAINING.md) |
 | Bàn giao model cho R3 | [Model interface](docs/MODEL_INTERFACE.md) |
-| Theo dõi việc đã làm/còn thiếu | [Task board](docs/TASK_STATUS.md) |
 | Chạy API/dashboard | [Serving](../serving/README.md) |
 
 ```text
@@ -47,7 +46,6 @@ bash ml/scripts/run-collector.sh data/r5 forest
 # Có Java 17: đổi forest thành spark hoặc both.
 ```
 
-Các entry point cũ `ml/run-collector.sh` và `serving/run-local.sh` vẫn chuyển tiếp sang `scripts/`.
 Dockerfile và đường dẫn package giữ nguyên để tích hợp build của R1 hoạt động.
 
 ## Đánh giá replay (MLS-06)

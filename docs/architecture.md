@@ -1,6 +1,5 @@
 # Architecture
 
-Background and motivation: [brief/CryptoGuard_Project_Brief.html](brief/CryptoGuard_Project_Brief.html) (Vietnamese).
 
 ## 1. Paths
 

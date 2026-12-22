@@ -1,7 +1,5 @@
 # infra/: platform (owner: R1)
 
-Explainer for the team and the defense (technologies, why, Q&A): [docs/r1/R1_Platform_Infra.html](../docs/r1/R1_Platform_Infra.html).
-What the platform promises to R2–R5 (DNS, secrets, metrics, images): [docs/integration/r1-interfaces.md](../docs/integration/r1-interfaces.md).
 
 ```
 infra/

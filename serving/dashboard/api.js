@@ -24,7 +24,7 @@ export async function getJSON(path) {
   }
   let response;
   try { response = await fetch(scopedURL(path), { signal: AbortSignal.timeout(10000) }); }
-  catch { throw new ApiError(0, "Không kết nối được API"); }
+  catch { throw new ApiError(0, "Cannot connect to the API"); }
   const body = await response.json();
   if (!response.ok) throw new ApiError(response.status, body.detail ?? response.statusText);
   return body;

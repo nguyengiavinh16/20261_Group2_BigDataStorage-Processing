@@ -32,7 +32,7 @@ spec:
           imagePullPolicy: IfNotPresent
           envFrom: [{configMapRef: {name: cg-serving-config}}]
           # Named `metrics`: R1's PodMonitor cg-components scrapes every part-of=cryptoguard pod on a port
-          # with this name (docs/integration/r1-interfaces.md). The same port serves the API and /metrics.
+          # with this name (ADR-0013). The same port serves the API and /metrics.
           ports: [{name: metrics, containerPort: 8000}]
           readinessProbe: {httpGet: {path: /health, port: 8000}, initialDelaySeconds: 3, periodSeconds: 5}
           livenessProbe: {httpGet: {path: /health, port: 8000}, initialDelaySeconds: 10, periodSeconds: 10}

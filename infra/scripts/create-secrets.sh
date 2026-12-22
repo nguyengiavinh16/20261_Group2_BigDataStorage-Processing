@@ -7,7 +7,7 @@
 #   MinIO root + one least-privilege MinIO user per role (policies in infra/k8s/storage/minio.local.yaml).
 #   Everything runs on the team members' machines (WSL2 + kind, ADR-0007): there is no cloud profile.
 #
-# Secret catalogue (keep in sync with docs/integration/r1-interfaces.md):
+# Secret catalogue:
 #   cg-storage/cg-minio                 MINIO_ROOT_USER, MINIO_ROOT_PASSWORD
 #   cg-storage/cg-minio-users           <ROLE>_SECRET_KEY for ingest|stream|batch|mlflow|trino
 #   cg-storage/cg-postgres              POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB

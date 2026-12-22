@@ -1,3 +1,8 @@
+# Team-internal documents (role files, handoffs, reports, reviews, briefs): kept locally, never pushed
+internal/
+AGENTS.md
+CLAUDE.md
+
 # Python
 __pycache__/
 *.py[cod]

@@ -5,9 +5,6 @@ Tài liệu này trả lời hai câu hỏi cho ba luồng live (trade 4 sàn, o
 1. **Luồng có đang chạy bình thường không?** Dữ liệu còn đến không, đến đủ không, có bị trễ hay lỗi không.
 2. **Chương trình có đọc đúng không?** Số dòng trong lakehouse có khớp với những gì sàn và blockchain gửi tới không.
 
-Muốn hiểu vì sao phải kiểm những điều này (thế nào là luồng cho kết quả đúng, một luồng cần những bộ phận gì), đọc
-[`LIVE_FLOWS_EXPLAINED.md`](LIVE_FLOWS_EXPLAINED.md) trước.
-
 Mọi con số "mẫu" bên dưới lấy từ lần chạy thật 10 phút ngày 2026-12-15 (12:33–12:43 UTC, `STREAMING.md` §8c). Các
 ngưỡng "bất thường" là **gợi ý ban đầu** rút từ lần chạy đó, nên chỉnh lại khi có thêm dữ liệu.
 

@@ -34,7 +34,7 @@ def build_dashboard(cfg: dict) -> dict:
                 }
             ],
             "fieldConfig": {
-                "defaults": {"unit": unit, "noValue": "Chưa có dữ liệu"},
+                "defaults": {"unit": unit, "noValue": "No data"},
                 "overrides": [],
             },
             "options": {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False}},
@@ -51,7 +51,7 @@ def build_dashboard(cfg: dict) -> dict:
         return item
 
     panel(
-        "Kết quả model đã lưu",
+        "Saved model result",
         "stat",
         query("cg_model_ready"),
         0,
@@ -59,35 +59,35 @@ def build_dashboard(cfg: dict) -> dict:
         6,
         4,
         mappings={
-            "0": {"text": "Chưa sẵn sàng", "color": "orange"},
-            "1": {"text": "Sẵn sàng", "color": "green"},
+            "0": {"text": "Not ready", "color": "orange"},
+            "1": {"text": "Ready", "color": "green"},
         },
     )
     panel(
-        "Đủ sự kiện test để kết luận",
+        "Enough test events to conclude",
         "stat",
         query("cg_model_evaluation_conclusive"),
         6,
         0,
         6,
         4,
-        note="Giữ nguyên conclusive của báo cáo. Demo in-sample không chứng minh khả năng tổng quát hóa.",
+        note="Mirrors the report's conclusive flag. An in-sample demo does not demonstrate generalization.",
         mappings={
-            "0": {"text": "Chưa đủ", "color": "orange"},
-            "1": {"text": "Đủ theo protocol", "color": "green"},
+            "0": {"text": "Not enough", "color": "orange"},
+            "1": {"text": "Enough per protocol", "color": "green"},
         },
     )
-    panel("Cửa sổ replay đã chấm điểm", "stat", query("cg_model_scored_windows"), 12, 0, 6, 4)
-    panel("Cảnh báo trong báo cáo train", "stat", query("cg_model_warning_count"), 18, 0, 6, 4)
+    panel("Scored replay windows", "stat", query("cg_model_scored_windows"), 12, 0, 6, 4)
+    panel("Warnings in training report", "stat", query("cg_model_warning_count"), 18, 0, 6, 4)
     info = panel(
-        "Phiên bản / training run / phạm vi đánh giá",
+        "Version / training run / evaluation scope",
         "table",
         query("cg_model_run_info"),
         0,
         4,
         24,
         5,
-        note="Snapshot model của replay đang chọn; không khẳng định đây là champion đang phục vụ live.",
+        note="Model snapshot of the selected replay; does not imply this is the champion serving live.",
     )
     info["transformations"] = [
         {
@@ -116,7 +116,7 @@ def build_dashboard(cfg: dict) -> dict:
         }
     ]
     panel(
-        "Chất lượng rule và model",
+        "Rule and model quality",
         "bargauge",
         query("cg_model_training_metric", 'metric=~"recall|precision|precision_at_10|pr_auc"'),
         0,
@@ -125,7 +125,7 @@ def build_dashboard(cfg: dict) -> dict:
         9,
         unit="percentunit",
         legend="{{model}} · {{metric}} · {{scope}}",
-        note="Metric gốc từ training report. PR-AUC theo cửa sổ; recall/precision theo sự kiện. So sánh cùng scope; thiếu dữ liệu giữ trống.",
+        note="Raw metrics from the training report. PR-AUC is per window; recall/precision are per event. Compare within the same scope; missing data stays empty.",
     )
     panel(
         "Feature importance · mean |SHAP|",
@@ -136,10 +136,10 @@ def build_dashboard(cfg: dict) -> dict:
         12,
         9,
         legend="{{feature}}",
-        note="Độ lớn đóng góp, không phải chiều tác động. Giới hạn số feature theo config.",
+        note="Contribution magnitude, not direction of effect. Number of features is capped by config.",
     )
     panel(
-        "Cảnh báo sai / symbol-ngày",
+        "False alerts / symbol-day",
         "bargauge",
         query("cg_model_training_metric", 'metric="false_alerts_per_day"'),
         0,
@@ -149,7 +149,7 @@ def build_dashboard(cfg: dict) -> dict:
         legend="{{model}} · {{scope}}",
     )
     panel(
-        "Lead / delay trung vị · giây",
+        "Median lead / delay · seconds",
         "table",
         query("cg_model_training_metric", 'metric=~"median_lead_s|median_delay_s"'),
         8,
@@ -157,10 +157,10 @@ def build_dashboard(cfg: dict) -> dict:
         8,
         6,
         unit="s",
-        note="median_lead_s có dấu: âm là báo trước; median_delay_s cũ cắt về 0. Không cộng hoặc thay thế hai metric.",
+        note="median_lead_s is signed: negative means alerted early; legacy median_delay_s is clipped at 0. Do not add or substitute the two metrics.",
     )
     panel(
-        "Số sự kiện đánh giá",
+        "Evaluated events",
         "bargauge",
         query("cg_model_training_metric", 'metric="n_events"'),
         16,
@@ -170,17 +170,17 @@ def build_dashboard(cfg: dict) -> dict:
         legend="{{model}} · {{scope}}",
     )
     panel(
-        "Ngưỡng model đã lưu",
+        "Saved model thresholds",
         "table",
         query("cg_model_threshold"),
         0,
         24,
         8,
         6,
-        note="XGBoost: xác suất chưa hiệu chỉnh [0,1]. IsolationForest: anomaly score thô, có thể âm; không cùng đơn vị.",
+        note="XGBoost: uncalibrated probability [0,1]. IsolationForest: raw anomaly score, can be negative; not the same unit.",
     )
     panel(
-        "Cửa sổ theo phần dữ liệu",
+        "Windows per data split",
         "bargauge",
         query("cg_model_split_windows"),
         8,
@@ -188,10 +188,10 @@ def build_dashboard(cfg: dict) -> dict:
         8,
         6,
         legend="{{split}}",
-        note="Diagnostic/supervised_fit có thể chồng lấn; không cộng các phần thành tổng.",
+        note="Diagnostic/supervised_fit may overlap; do not sum the splits into a total.",
     )
     panel(
-        "Cửa sổ match · phút",
+        "Match window · minutes",
         "bargauge",
         query("cg_model_match_window_minutes"),
         16,
@@ -199,34 +199,34 @@ def build_dashboard(cfg: dict) -> dict:
         8,
         6,
         legend="{{side}}",
-        note="Tham số đã lưu trong báo cáo; không tự suy diễn khi thiếu.",
+        note="Parameter saved in the report; not inferred when missing.",
     )
     panel(
-        "Catalog vượt giới hạn snapshot",
+        "Catalog exceeds snapshot limit",
         "stat",
         "cg_model_catalog_truncated",
         0,
         30,
         24,
         3,
-        note="0: đang thấy toàn bộ catalog; 1: chỉ export số run được cấu hình. Tăng giới hạn có chủ đích.",
+        note="0: the whole catalog is visible; 1: only the configured number of runs is exported. Raise the limit deliberately.",
         mappings={
-            "0": {"text": "Toàn bộ trong giới hạn", "color": "green"},
-            "1": {"text": "Catalog bị giới hạn", "color": "orange"},
+            "0": {"text": "All within limit", "color": "green"},
+            "1": {"text": "Catalog truncated", "color": "orange"},
         },
     )
     panel(
-        "Retraining · trạng thái và lý do",
+        "Retraining · status and reason",
         "table",
         "cg_retraining_run_info",
         0,
         33,
         24,
         7,
-        note="Trạng thái worker đã lưu. AWAITING_REVIEW chưa phải model đang phục vụ live; SKIPPED giữ nguyên model cũ.",
+        note="Saved worker status. AWAITING_REVIEW is not yet the model serving live; SKIPPED keeps the previous model.",
     )
     panel(
-        "Retraining · thời lượng từng lần",
+        "Retraining · duration per run",
         "bargauge",
         "cg_retraining_duration_seconds",
         0,
@@ -237,7 +237,7 @@ def build_dashboard(cfg: dict) -> dict:
         legend="{{run_key}} · {{status}}",
     )
     panel(
-        "Retraining · thời điểm hoàn thành",
+        "Retraining · completion time",
         "table",
         "cg_retraining_finished_timestamp_seconds * 1000",
         12,
@@ -245,14 +245,14 @@ def build_dashboard(cfg: dict) -> dict:
         12,
         6,
         unit="dateTimeAsIso",
-        note="Thời gian hoàn thành job; tách khỏi event time thị trường.",
+        note="Job completion time; separate from market event time.",
     )
     links = []
     uri = cfg["mlflow"]["tracking_uri"]
     if uri.startswith(("http://", "https://")):
         links.append(
             {
-                "title": "MLflow · xem run và registry",
+                "title": "MLflow · runs and registry",
                 "url": uri,
                 "targetBlank": True,
                 "type": "link",

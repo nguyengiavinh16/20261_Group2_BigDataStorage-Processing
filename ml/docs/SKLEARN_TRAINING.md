@@ -34,7 +34,7 @@ Snapshot hiện chỉ có một ngày sự kiện có coverage nên readiness `e
 Dashboard dùng `cg-pump-model-demo` theo `serving/config/local.yaml`. Khởi động lại sau khi đăng ký version mới:
 
 ```bash
-bash serving/scripts/run-local.sh --data-dir data --port 8010
+bash serving/run-local.sh --data-dir data --port 8010
 ```
 
 Input/output cho R3 và CLI ghi điểm replay vào Mongo: [MODEL_INTERFACE.md](MODEL_INTERFACE.md), [Serving](../../serving/README.md).

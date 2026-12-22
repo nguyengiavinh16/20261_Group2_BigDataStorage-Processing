@@ -1,4 +1,4 @@
-"""Contract check (team/05 §9): documents returned by the API validate against alert.v1 once _id is
+"""Contract check: documents returned by the API validate against alert.v1 once _id is
 dropped. Path tested: contract sample -> sink mapping -> API shaping -> schema validation.
 
 Needs jsonschema (libs/common dependency). Skipped when it is missing.

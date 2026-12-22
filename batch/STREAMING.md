@@ -1,7 +1,7 @@
 # Luồng xử lý nâng cao của R4: streaming lakehouse, cổng chất lượng, bảo trì (BAT-15 → BAT-17)
 
 > Trả lời ba ý của `levelupproject.txt`: (1) luồng xử lý phức tạp hơn, (2) nêu rõ **từng** cách xử lý,
-> (3) thêm công nghệ để giải quyết vấn đề. Phần batch có sẵn: [TECHNOLOGY.md](TECHNOLOGY.md).
+> (3) thêm công nghệ để giải quyết vấn đề.
 > Quyết định công nghệ: [ADR-0008](../docs/decisions/ADR-0008-streaming-lakehouse.md).
 
 ## 1. Trước và sau
@@ -287,7 +287,6 @@ của snapshot vốn nhảy cách), 3.328 lần với OKX và 453 lần với Kr
 không flush producer (Binance còn 60 tin trong hàng đợi lúc tắt). `dlq.normalizer.v1` nhận 29 tin `PARSE_ERROR`, đều là
 chữ `pong` mà sàn OKX trả lời heartbeat và collector lỡ đẩy vào Kafka như dữ liệu.
 
-Giải thích khái niệm (thế nào là kết quả đúng, cần xây những gì): [`LIVE_FLOWS_EXPLAINED.md`](LIVE_FLOWS_EXPLAINED.md).
 Cách đọc từng luồng, phát hiện bất thường và kiểm tra chương trình đọc đúng: [`FLOW_CHECKS.md`](FLOW_CHECKS.md)
 (`python -m cg_batch.tools.flow_checks`).
 

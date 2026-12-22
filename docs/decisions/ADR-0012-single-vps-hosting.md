@@ -32,7 +32,7 @@ install upstream Kubernetes on it with **kubeadm + containerd** (`infra/vps/boot
   `nodePortAddresses: 127.0.0.1/32`, so the UIs are reached through SSH tunnels; sshd `PermitOpen` lets
   r2-r5 tunnel to the UI ports and the API server only, not to Kafka or the databases. No VPN (Tailscale
   was considered and dropped: one more account per person and a third-party service for little gain).
-- Access per person (`infra/vps/users.sh`, `docs/vps-access.html`): Linux accounts `r1`…`r5` (sudo for
+- Access per person (`infra/vps/users.sh`, `docs/vps-setup.md`): Linux accounts `r1`…`r5` (sudo for
   R1 only); a kubeadm client certificate per person (30 days); RBAC in `infra/k8s/rbac/team.yaml`
   (everyone reads, each role writes its namespaces, R1 is cluster-admin); API audit log; personal
   Grafana/Airflow/MinIO accounts. Contabo panel: R1 + one backup sub-user without billing rights.

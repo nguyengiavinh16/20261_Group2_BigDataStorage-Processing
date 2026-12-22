@@ -33,7 +33,7 @@ test("all missing volume and z stay explicitly unavailable", () => {
 test("combined alert and risk chart keeps missing risk as a gap", () => {
   const buckets = [0, null, .8].map((avgRisk, i) => ({t: i * MINUTE, low: 1, total: 1, avgRisk}));
   const svg = alertRiskChart(buckets, {fromUs: 0, toUs: 3 * MINUTE});
-  assert.match(svg, /trái.*phải/);
+  assert.match(svg, /left.*right/);
   const path = svg.match(/class="line-live" d="([^"]*)"/)[1];
   assert.equal((path.match(/M/g) ?? []).length, 2);
   assert.ok(!/NaN|Infinity/.test(svg));

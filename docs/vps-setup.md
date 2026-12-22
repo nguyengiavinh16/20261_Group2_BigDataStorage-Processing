@@ -2,7 +2,8 @@
 
 Upstream Kubernetes installed with kubeadm on one rented VPS (ADR-0012). Same manifests and `make`
 targets as the laptops (`docs/local-setup.md`, kind); the switch is `CLUSTER_DRIVER=kubeadm`.
-Team access and permissions: `docs/vps-access.html`.
+Team access: `infra/vps/users.sh` creates the personal Linux, Kubernetes, Grafana, Airflow and MinIO accounts
+(sections 3 and 4); everyone reaches the UIs through SSH tunnels.
 
 | | Minimum | Recommended (one week of data) |
 |---|---|---|
@@ -31,7 +32,7 @@ passwd r1                                             # the password sudo asks f
 chown -R r1:r1 /opt/cryptoguard                       # one checkout: root runs the scripts, r1 runs make
 ```
 
-No VPN: the team reaches the UIs through SSH tunnels (`docs/vps-access.html`). Only port 22 is public.
+No VPN: the team reaches the UIs through SSH tunnels. Only port 22 is public.
 
 ## 2. Kubernetes node (root, once, ~10 min)
 
@@ -98,7 +99,28 @@ Then in Airflow (`http://localhost:30808` through the tunnel) unpause and trigge
 `aws_eth_transfers_daily` (wallet graph → Redis/Mongo), `data_quality_daily`, then `ml_retrain_daily`
 (Spark MLlib retraining; docs/integration/ml-retraining.md).
 
-## 6. Check every hop
+## 6. Reach the UIs from a laptop (SSH tunnel)
+
+NodePorts listen on the VPS loopback only. Each member adds one entry to `~/.ssh/config`
+(Windows: `C:\Users\<you>\.ssh\config`, a file with no extension) and keeps `ssh cg-vps` open:
+
+```
+Host cg-vps
+  HostName <vps-ip>
+  User r3                          # your account, r1..r5
+  IdentityFile ~/.ssh/cryptoguard  # the key whose .pub you sent to R1
+  ServerAliveInterval 30
+  ExitOnForwardFailure yes
+  LocalForward 30300 127.0.0.1:30300   # Grafana
+  LocalForward 30808 127.0.0.1:30808   # Airflow
+  LocalForward 30500 127.0.0.1:30500   # MLflow
+  LocalForward 30901 127.0.0.1:30901   # MinIO console (login cg-r1..cg-r5)
+  LocalForward 30800 127.0.0.1:30800   # API + dashboard (/ui)
+```
+
+Passwords for Grafana, Airflow and MinIO are in `~/cryptoguard-credentials.txt` on the VPS.
+
+## 7. Check every hop
 
 | Hop | Check |
 |---|---|
@@ -114,7 +136,7 @@ Then in Airflow (`http://localhost:30808` through the tunnel) unpause and trigge
 A quiet market produces features but few or no alerts; replay a known pump to see alerts
 (`ingest/k8s/replay.job.yaml`, detector-replay is deployed suspended).
 
-## 7. Before the demo, and when done
+## 8. Before the demo, and when done
 
 ```bash
 make backup                       # Postgres + MinIO into backups/<ts>; copy it off the VPS

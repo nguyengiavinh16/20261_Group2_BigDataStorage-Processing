@@ -32,4 +32,4 @@ chuẩn so sánh cho thử nghiệm này. Chỉ so sánh độ khớp giữa cá
 cùng chính sách tỷ giá. Chưa gộp kết quả với O6 strict USD.
 
 Muốn quay về mặc định, bỏ các tùy chọn BTC và dùng run mới. Xem
-[hướng dẫn chạy và kiểm chứng](../../ml/R5_COMMANDS.md#replay-btc).
+[hướng dẫn chạy và kiểm chứng](../../ml/docs/R5_COMMANDS.md#replay-btc).

@@ -1,6 +1,6 @@
 # R5 Serving — MLS-02/03/04/05/07/10
 
-[Toàn bộ lệnh R5](../ml/R5_COMMANDS.md) · [Báo cáo HTML cập nhật](../ml/reports/R5_REPORT.html).
+[Toàn bộ lệnh R5](../ml/docs/R5_COMMANDS.md).
 
 Đồng bộ R3 ngày 21/12/2026: `/metrics` giữ counters chung trong `obs.py`, thêm snapshot
 model/retraining cùng O5/O7, không đăng ký trùng Prometheus. `/retraining/runs` trả danh sách
@@ -9,7 +9,6 @@ override qua `CG_SERVING__*`. Trang model trong UI vẫn được giữ.
 
 API FastAPI, sink Kafka → Mongo, dashboard JavaScript/SVG và dashboard Grafana O5/O7.
 Thiết kế: [API.md](API.md), [quyết định và wireframe](dashboard/DECISIONS.md).
-Trạng thái nghiệm thu đầy đủ: [báo cáo R5](../ml/reports/R5_REPORT.vi.md).
 
 ## Xem ngay dữ liệu đính kèm
 

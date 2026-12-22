@@ -1,6 +1,6 @@
 // Sample data for `index.html?demo=1` (no backend needed). Shapes follow alert.v1 and
 // symbol_features_1m.v1, so the UI code path is the same as with the real API. The UI shows a
-// "DỮ LIỆU MẪU" badge whenever this module is active. Nothing here is market data.
+// "SAMPLE DATA" badge whenever this module is active. Nothing here is market data.
 
 import { MINUTE_US, deriveCases, severityFromScore } from "./lib.js";
 

@@ -50,7 +50,7 @@ spec:
 # Least-privilege policies (IAM JSON). s3:prefix conditions only on s3:ListBucket: MinIO rejects them on
 # s3:GetBucketLocation ("unsupported condition keys").
 # One user per consumer; prefixes = Bronze/warehouse layout of R4 and the
-# checkpoint layout of R3. Changing a prefix here = tell the owning role (docs/integration/r1-interfaces.md).
+# checkpoint layout of R3. Changing a prefix here = tell the owning role.
 apiVersion: v1
 kind: ConfigMap
 metadata: {name: cg-minio-policies, namespace: cg-storage, labels: {app.kubernetes.io/part-of: cryptoguard}}

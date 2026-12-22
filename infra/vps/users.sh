@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Team accounts on the VPS (ADR-0012, docs/vps-access.html). Run by R1 with sudo, from the repo checkout.
+# Team accounts on the VPS (ADR-0012, docs/vps-setup.md). Run by R1 with sudo, from the repo checkout.
 # Usage: sudo infra/vps/users.sh <command> ...
 #   add <user> <key.pub>   Linux account (groups cg, cg-build; r1 also sudo), SSH key, personal kubeconfig
 #   kubeconfig <user>      (re)issue the personal kubeconfig: client cert CN=<user>, valid CERT_HOURS (720 h)
@@ -7,7 +7,7 @@
 #   apps <user>            Grafana, Airflow and MinIO console accounts; passwords -> ~<user>/cryptoguard-credentials.txt
 #   revoke <user>          lock the account, drop the SSH key, remove the user from every team binding
 #   list                   accounts, groups, certificate expiry
-# Users are r1..r5 (= roles, team/0X-*.md). A certificate cannot be revoked early: RBAC is the switch.
+# Users are r1..r5 (= project roles 1-5). A certificate cannot be revoked early: RBAC is the switch.
 set -euo pipefail
 
 CMD="${1:?command required: add|kubeconfig|rbac|apps|revoke|list}"

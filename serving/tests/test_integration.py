@@ -1,4 +1,4 @@
-"""Integration (team/05 §9): seed -> sink -> API returns the right number of alerts.
+"""Integration: seed -> sink -> API returns the right number of alerts.
 
 Needs the local cluster: `make up && make up-serving`. Excluded from `make test` by the
 `integration` marker (pyproject addopts). Run with: pytest -m integration serving/tests

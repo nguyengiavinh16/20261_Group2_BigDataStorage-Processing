@@ -45,4 +45,4 @@ Lượt kiểm thử riêng dùng cùng snapshot 00 UTC của ngày nền cho b�
 
 P là partition, điểm cuối bị loại trừ. Các mã có tiền tố `det01` vì dùng lại trình phát DET-01. Cả ba lượt đều được tạo mới cho DET-02. Broker thử nghiệm đã dừng. Khi chạy lại, mã lượt và offset có thể thay đổi.
 
-[Xem kết quả JSON](DET-02.results.json) · [Lệnh chạy](../README.md#det-02--flink-vs-spark-feature-parity) · [Bộ so sánh](../src/detector/parity.py) · [Test tích hợp](../tests/test_batch_parity.py) · [Kế hoạch R3](../NEXT_STEPS_R3.vi.html#parity)
+[Xem kết quả JSON](DET-02.results.json) · [Lệnh chạy](../README.md#det-02--flink-vs-spark-feature-parity) · [Bộ so sánh](../src/detector/parity.py) · [Test tích hợp](../tests/test_batch_parity.py)

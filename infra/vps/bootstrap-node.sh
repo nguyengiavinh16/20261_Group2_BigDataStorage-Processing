@@ -258,7 +258,7 @@ step_harden() {
   id -nG "$ADMIN_USER" | grep -qw sudo || die "$ADMIN_USER is not in group sudo"
   id -nG "$ADMIN_USER" | grep -qw cg || die "$ADMIN_USER is not in group cg"
   log "sshd: keys only, no root login, AllowGroups cg; r2-r5 may tunnel to the UI ports only"
-  # The team reaches the UIs through SSH tunnels (docs/vps-access.html). PermitOpen keeps r2-r5 off the
+  # The team reaches the UIs through SSH tunnels (docs/vps-setup.md). PermitOpen keeps r2-r5 off the
   # data stores from their laptops (Kafka 32100/32000, Postgres 30432, Mongo 30017, Redis 30379).
   local ui="30300 30500 30800 30808 30901 6443 8081" permit="" port   # 8081: kubectl port-forward of a Flink UI
   for port in $ui; do permit="$permit 127.0.0.1:$port localhost:$port"; done

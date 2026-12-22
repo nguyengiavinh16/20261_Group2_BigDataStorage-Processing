@@ -65,4 +65,4 @@ docs(contracts): document alert reason codes [DET-05]
 2. Runs on the **local** profile via `make` / documented command.
 3. Inputs and outputs conform to `contracts/` (validated in tests).
 4. Component README updated (how to run, config keys, metrics).
-5. Task status updated in your `team/0X-*.md` file (section "Task board").
+5. Task status updated in the team tracker.

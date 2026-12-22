@@ -1,11 +1,8 @@
 # Streaming detector
 
-[Bàn giao R3 và MLS-06 · Replay BTC và E-10 (HTML)](report/HANDOFF_R3_MLS06.vi.html)
-— Open the downloaded file in a browser for the run IDs, checks and remaining work.
-
 ## Modular Multi-Branch V2 · R3 local
 
-[Plan and architecture](NEXT_STEPS_R3.vi.html) · [Local results](report/V2.vi.md) ·
+[Local results](report/V2.vi.md) ·
 [Measurements and Kafka offsets](report/V2.local.json) ·
 [E-10, recovery, R2 and R5 follow-up](report/V2.next.vi.md) ·
 [Event metrics](report/V2.next.json) · [Flink runs](report/V2.next.flink.json)
@@ -752,7 +749,7 @@ follow the M09 topic table.
 
 ### Run one bounded replay
 
-The proposed [BTC replay experiment](../../ml/R5_COMMANDS.md#replay-btc)
+The proposed [BTC replay experiment](../../ml/docs/R5_COMMANDS.md#replay-btc)
 uses R2's converted `quote_qty_usd`. The demo and R2 share the previous
 closed minute calculation. The detector consumes the value exactly once.
 

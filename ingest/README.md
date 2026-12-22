@@ -12,7 +12,7 @@
 
 ## Run on the host (fast dev loop)
 
-For the proposed [BTC replay experiment](../ml/R5_COMMANDS.md#replay-btc),
+For the proposed [BTC replay experiment](../ml/docs/R5_COMMANDS.md#replay-btc),
 `--btc-usd` requires full UTC days, mapped BTC pairs, R4 Bronze klines for
 each date and the preceding day, and `--manifest-out`. The default is unchanged.
 

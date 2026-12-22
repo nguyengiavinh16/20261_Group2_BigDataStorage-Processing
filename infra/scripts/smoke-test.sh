@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Acceptance checks per profile (team/01 §5). Prints PASS/FAIL per check, exit 1 if anything failed.
+# Acceptance checks per profile. Prints PASS/FAIL per check, exit 1 if anything failed.
 # Usage: [LAYOUT=single|ha] smoke-test.sh core|stream|batch|serving|mlflow|monitoring|all
 set -uo pipefail
 PROFILE="${1:-core}"

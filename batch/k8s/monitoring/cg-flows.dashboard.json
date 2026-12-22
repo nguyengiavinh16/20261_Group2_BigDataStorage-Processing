@@ -1,6 +1,6 @@
 {
  "uid": "cg-flows",
- "title": "CryptoGuard · Luồng dữ liệu (R4)",
+ "title": "CryptoGuard · Data flows (R4)",
  "tags": [
   "cryptoguard",
   "r4"
@@ -18,7 +18,7 @@
    {
     "type": "datasource",
     "name": "datasource",
-    "label": "Nguồn",
+    "label": "Source",
     "query": "prometheus",
     "current": {},
     "hide": 0
@@ -29,8 +29,8 @@
   {
    "id": 1,
    "type": "stat",
-   "title": "Raw vào Kafka",
-   "description": "Tin/giây collector ghi vào các topic raw.trades.*",
+   "title": "Raw into Kafka",
+   "description": "Messages/s written by the collector to raw.trades.* topics",
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -83,7 +83,7 @@
    "id": 2,
    "type": "stat",
    "title": "Canonical",
-   "description": "Tin/giây vào canonical.trades.v1 (sau normalizer / live_bridge)",
+   "description": "Messages/s into canonical.trades.v1 (after normalizer / live_bridge)",
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -136,7 +136,7 @@
    "id": 3,
    "type": "stat",
    "title": "DLQ",
-   "description": "Tin/giây bị loại vào các topic dlq.*; khác 0 là có dữ liệu hỏng",
+   "description": "Messages/s rejected to dlq.* topics; non-zero means malformed data",
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -193,7 +193,7 @@
    "id": 4,
    "type": "stat",
    "title": "silver.trades",
-   "description": "Tổng số giao dịch trong lakehouse",
+   "description": "Total trades in the lakehouse",
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -245,8 +245,8 @@
   {
    "id": 5,
    "type": "stat",
-   "title": "Spark chạy",
-   "description": "Số SparkApplication ở trạng thái RUNNING",
+   "title": "Spark running",
+   "description": "Number of SparkApplications in RUNNING state",
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -298,8 +298,8 @@
   {
    "id": 6,
    "type": "stat",
-   "title": "Nguồn OK",
-   "description": "Kafka, Spark, Airflow, Iceberg: 4 là đủ; thiếu thì xem log pod cg-flow-exporter",
+   "title": "Sources OK",
+   "description": "Kafka, Spark, Airflow, Iceberg: 4 means all up; if lower, check the cg-flow-exporter pod logs",
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -355,8 +355,8 @@
   {
    "id": 7,
    "type": "state-timeline",
-   "title": "Luồng nào đang chạy",
-   "description": "Xanh: topic có tin mới trong 1 phút, job Spark đang chạy, hoặc bảng có commit trong 3 phút gần nhất.",
+   "title": "Active flows",
+   "description": "Green: topic received messages in the last minute, Spark job is running, or table had a commit in the last 3 minutes.",
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -394,7 +394,7 @@
       "uid": "${datasource}"
      },
      "expr": "(time() - cg_iceberg_table_last_commit_timestamp_seconds) < bool 180",
-     "legendFormat": "bảng {{table}}",
+     "legendFormat": "table {{table}}",
      "refId": "C",
      "interval": ""
     }
@@ -422,11 +422,11 @@
        "type": "value",
        "options": {
         "0": {
-         "text": "Nghỉ",
+         "text": "Idle",
          "color": "transparent"
         },
         "1": {
-         "text": "Đang chạy",
+         "text": "Running",
          "color": "green"
         }
        }
@@ -447,7 +447,7 @@
   {
    "id": 8,
    "type": "timeseries",
-   "title": "Tin/giây theo topic Kafka",
+   "title": "Messages/s per Kafka topic",
    "description": "",
    "datasource": {
     "type": "prometheus",
@@ -498,8 +498,8 @@
   {
    "id": 9,
    "type": "timeseries",
-   "title": "Dòng mới vào bảng lakehouse (dòng/phút)",
-   "description": "Mức tăng số dòng mỗi bảng; batch hiện thành cột, streaming thành đường liên tục.",
+   "title": "New rows into lakehouse tables (rows/min)",
+   "description": "Row count increase per table; batch shows as bars, streaming as a continuous line.",
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -550,8 +550,8 @@
   {
    "id": 10,
    "type": "timeseries",
-   "title": "Spark streaming: dòng/giây vào và xử lý",
-   "description": "Từ PrometheusServlet của driver cg-stream-trades. Xử lý thấp hơn vào lâu dài nghĩa là job bị dồn.",
+   "title": "Spark streaming: input vs processed rows/s",
+   "description": "From the PrometheusServlet of the cg-stream-trades driver. Processed rate staying below input rate means the job is falling behind.",
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -569,7 +569,7 @@
       "uid": "${datasource}"
      },
      "expr": "label_replace({__name__=~\"metrics_cg_stream_trades_driver_spark_streaming_(.+)_inputRate_total_Value\"}, \"query\", \"$1\", \"__name__\", \"metrics_cg_stream_trades_driver_spark_streaming_(.+)_inputRate_total_Value\")",
-     "legendFormat": "vào · {{query}}",
+     "legendFormat": "input · {{query}}",
      "refId": "A",
      "interval": ""
     },
@@ -579,7 +579,7 @@
       "uid": "${datasource}"
      },
      "expr": "label_replace({__name__=~\"metrics_cg_stream_trades_driver_spark_streaming_(.+)_processingRate_total_Value\"}, \"query\", \"$1\", \"__name__\", \"metrics_cg_stream_trades_driver_spark_streaming_(.+)_processingRate_total_Value\")",
-     "legendFormat": "xử lý · {{query}}",
+     "legendFormat": "processed · {{query}}",
      "refId": "B",
      "interval": ""
     }
@@ -608,7 +608,7 @@
   {
    "id": 11,
    "type": "timeseries",
-   "title": "Spark streaming: thời gian một micro-batch",
+   "title": "Spark streaming: micro-batch duration",
    "description": "",
    "datasource": {
     "type": "prometheus",
@@ -656,7 +656,7 @@
   {
    "id": 12,
    "type": "table",
-   "title": "Bảng lakehouse (Iceberg)",
+   "title": "Lakehouse tables (Iceberg)",
    "description": "",
    "datasource": {
     "type": "prometheus",
@@ -728,7 +728,7 @@
      {
       "matcher": {
        "id": "byName",
-       "options": "Ghi lần cuối cách đây"
+       "options": "Last write ago"
       },
       "properties": [
        {
@@ -751,10 +751,10 @@
        "Time": true
       },
       "renameByName": {
-       "table": "Bảng",
-       "Value #A": "Số dòng",
-       "Value #B": "Ghi lần cuối cách đây",
-       "Value #C": "Dòng thêm lần cuối",
+       "table": "Table",
+       "Value #A": "Rows",
+       "Value #B": "Last write ago",
+       "Value #C": "Rows added last commit",
        "Value #D": "Snapshot"
       }
      }
@@ -765,7 +765,7 @@
     "cellHeight": "sm",
     "sortBy": [
      {
-      "displayName": "Ghi lần cuối cách đây",
+      "displayName": "Last write ago",
       "desc": false
      }
     ]
@@ -774,7 +774,7 @@
   {
    "id": 13,
    "type": "table",
-   "title": "DAG Airflow, lần chạy gần nhất",
+   "title": "Airflow DAGs, latest run",
    "description": "",
    "datasource": {
     "type": "prometheus",
@@ -833,7 +833,7 @@
      {
       "matcher": {
        "id": "byName",
-       "options": "Kết thúc"
+       "options": "Finished"
       },
       "properties": [
        {
@@ -858,9 +858,9 @@
       },
       "renameByName": {
        "dag_id": "DAG",
-       "state": "Trạng thái",
-       "Value #B": "Kết thúc",
-       "Value #C": "Paused (1 = có)"
+       "state": "State",
+       "Value #B": "Finished",
+       "Value #C": "Paused (1 = yes)"
       }
      }
     }
@@ -920,7 +920,7 @@
       "renameByName": {
        "app": "SparkApplication",
        "spark_job": "Job",
-       "state": "Trạng thái"
+       "state": "State"
       }
      }
     }
@@ -930,7 +930,7 @@
     "cellHeight": "sm",
     "sortBy": [
      {
-      "displayName": "Trạng thái",
+      "displayName": "State",
       "desc": true
      }
     ]

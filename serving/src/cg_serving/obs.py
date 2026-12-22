@@ -1,4 +1,4 @@
-"""Prometheus metrics for the serving layer (names fixed in serving/README.md and team/05 §8)."""
+"""Prometheus metrics for the serving layer (names fixed in serving/README.md)."""
 
 from prometheus_client import Counter, Gauge, Histogram
 

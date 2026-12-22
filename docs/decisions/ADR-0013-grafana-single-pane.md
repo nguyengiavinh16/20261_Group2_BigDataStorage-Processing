@@ -37,7 +37,7 @@ backpressure). Trino UI is not needed day to day.
 - Bad: ~0.5-1 GB more RAM (Loki + Alloy); dashboards depend on Airflow/MLflow table names (MLflow 3.18,
   Airflow 2.10: re-check on upgrades); Loki is not an archive (Bronze in MinIO is).
 - Follow-up: R1 adds the contact point after the first deploy; owners of new components keep the
-  `metrics` port convention (docs/integration/r1-interfaces.md) so their pods appear in both metrics and
+  `metrics` port convention so their pods appear in both metrics and
   the "component not scraped" alert.
 
 ## Alternatives considered

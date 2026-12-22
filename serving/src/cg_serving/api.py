@@ -160,7 +160,7 @@ def model_summary(repo: Annotated[Repo, Depends(get_repo)]) -> dict:
     if doc is None:
         return {
             "status": "unavailable",
-            "message": "Chưa có model cho chế độ và replay run đang chọn.",
+            "message": "No model is available for the selected mode and replay run.",
         }
     return to_api(doc)
 

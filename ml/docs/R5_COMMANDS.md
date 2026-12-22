@@ -6,7 +6,7 @@ Chạy từng khối từ gốc repo. UI, API, sink và port-forward giữ termi
 
 ## A. Chọn command theo task
 
-Máy hiện không có `~/Downloads/r5.sh`. Dùng các lệnh đầy đủ ở từng mục dưới hoặc hai script đã có: `ml/scripts/run-collector.sh`, `serving/scripts/run-local.sh`.
+Máy hiện không có `~/Downloads/r5.sh`. Dùng các lệnh đầy đủ ở từng mục dưới hoặc hai script đã có: `ml/scripts/run-collector.sh`, `serving/run-local.sh`.
 Đầu tiên chạy mục C trong mỗi tab. Không chạy toàn bộ Markdown như một script.
 
 | Task / mục | Command và kết quả |
@@ -15,7 +15,7 @@ Máy hiện không có `~/Downloads/r5.sh`. Dùng các lệnh đầy đủ ở t
 | MLS-02 | OpenAPI + test API/query; tài liệu `serving/docs/API.md`, `serving/docs/DASHBOARD_DESIGN.md`. |
 | MLS-03 | Test offline hoặc Mongo index + API thật ở 8000. |
 | MLS-04 | Test sink; consumer thật live/replay chạy hai terminal, cổng metric 8001/8002. |
-| MLS-05 | Dashboard mẫu ở 8011; Gold rule/model bằng `serving/scripts/run-local.sh` ở 8010. |
+| MLS-05 | Dashboard mẫu ở 8011; Gold rule/model bằng `serving/run-local.sh` ở 8010. |
 | MLS-06 | O6 Gold local; replay R2/R3 dùng `cg_ml.evaluation.run` với coverage thực. |
 | MLS-07 | Test và truy vấn wallet risk/graph; export cạnh cần Gold của R4. |
 | MLS-08A | `bash ml/scripts/run-collector.sh "$DATA_ROOT" forest` hoặc `spark` hoặc `both`. |
@@ -232,13 +232,13 @@ Mở [dashboard mẫu](http://127.0.0.1:8011/index.html?demo=1#/overview). Giữ
 ```bash
 ls -lh "$FULL_ROOT/gold/symbol_features_1m.parquet" "$FULL_ROOT/gold/pump_cases.parquet" \
   "$FULL_ROOT/gold/wallet_risk.parquet" "$FULL_ROOT/gold/data_quality_daily.parquet"
-bash serving/scripts/run-local.sh --data-dir "$FULL_ROOT" --port 8010 --no-model
+bash serving/run-local.sh --data-dir "$FULL_ROOT" --port 8010 --no-model
 ```
 
 Để dùng model demo đã đăng ký ở MLS-08B, dừng bản rule ở cổng 8010, rồi chạy lại.
 
 ```bash
-bash serving/scripts/run-local.sh --data-dir "$FULL_ROOT" --port 8010
+bash serving/run-local.sh --data-dir "$FULL_ROOT" --port 8010
 ```
 
 Mở [feed replay](http://127.0.0.1:8010/ui/index.html?mode=replay&replay_run_id=r5-attached-gold-v1#/feed), [case](http://127.0.0.1:8010/ui/index.html?mode=replay&replay_run_id=r5-attached-gold-v1#/cases) hoặc [model demo](http://127.0.0.1:8010/ui/index.html?mode=replay&replay_run_id=r5-attached-gold-v1#/model).
@@ -485,13 +485,7 @@ read -r MONGO_RUN
 
 ## MLS-10 · Báo cáo O6, dashboard O5/O7 và kiểm tra cuối
 
-Xem báo cáo và slide có sẵn trong `ml/reports/`. Đây là bản đã lưu trước đó. Kết quả chạy mới ở MLS-06 nằm trong thư mục chỉ định bởi `--out-dir`.
-
-```bash
-.venv/bin/python -m http.server 8070 --bind 127.0.0.1 --directory ml/reports
-```
-
-Mở [báo cáo HTML](http://127.0.0.1:8070/R5_REPORT.html) hoặc [slide](http://127.0.0.1:8070/R5_SLIDES.html). Với dashboard Gold đang chạy ở 8010, mở [O5 thị trường](http://127.0.0.1:8010/ui/index.html?mode=replay&replay_run_id=r5-attached-gold-v1#/market) và [O7 chất lượng dữ liệu](http://127.0.0.1:8010/ui/index.html?mode=replay&replay_run_id=r5-attached-gold-v1#/quality).
+Kết quả chạy MLS-06 nằm trong thư mục chỉ định bởi `--out-dir`. Với dashboard Gold đang chạy ở 8010, mở [O5 thị trường](http://127.0.0.1:8010/ui/index.html?mode=replay&replay_run_id=r5-attached-gold-v1#/market) và [O7 chất lượng dữ liệu](http://127.0.0.1:8010/ui/index.html?mode=replay&replay_run_id=r5-attached-gold-v1#/quality).
 
 ```bash
 curl -fsSG http://127.0.0.1:8010/market/summary \
@@ -531,7 +525,7 @@ Kết quả mới sau triển khai retrain và tổ chức thư mục được g
 
 Smoke với `data/gold` qua TestClient/mongomock đạt: các route kiểm tra trả HTTP 200, alert/ví validate contract và replay tách khỏi live. Model chưa có version nên smoke này chỉ xác nhận đường rule/API, chưa xác nhận model hay SLA trên kind. Các khối Bash đã được kiểm tra cú pháp và các đường dẫn test/script trong repo đều tồn tại.
 
-Không tự sửa file ngoài vai trò hoặc đổi contract để vượt các lỗi này. Trạng thái nghiệm thu còn phụ thuộc nhóm: [TASK_STATUS.md](TASK_STATUS.md). MLS-06 cần replay R2/R3 thật, MLS-08 cần thêm event days, MLS-09 cần tích hợp DET-11, MLS-10 cần so sánh cùng tập đánh giá và tổng hợp đầu vào R1–R4.
+Không tự sửa file ngoài vai trò hoặc đổi contract để vượt các lỗi này. Trạng thái nghiệm thu còn phụ thuộc nhóm. MLS-06 cần replay R2/R3 thật, MLS-08 cần thêm event days, MLS-09 cần tích hợp DET-11, MLS-10 cần so sánh cùng tập đánh giá và tổng hợp đầu vào R1–R4.
 
 ## Retrain · GBT và KMeans trên Parquet local
 

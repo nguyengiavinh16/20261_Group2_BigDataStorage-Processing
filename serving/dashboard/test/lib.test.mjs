@@ -62,7 +62,7 @@ test("severity thresholds match alert.v1 (low<0.5, medium<0.7, high<0.9, critica
 });
 
 test("labels fall back to readable text for unknown codes", () => {
-  assert.equal(L.reasonLabel("VOLUME_Z_HIGH"), "Khối lượng vượt nền");
+  assert.equal(L.reasonLabel("VOLUME_Z_HIGH"), "Volume above baseline");
   assert.equal(L.reasonLabel("SOME_NEW_CODE"), "some new code");
   assert.equal(L.alertTypeLabel("FUTURE_TYPE"), "FUTURE_TYPE");
   assert.equal(L.sourceLabel("ofac"), "OFAC SDN");
@@ -79,11 +79,11 @@ test("USD, percent and score formatting", () => {
 });
 
 test("relative time reads naturally", () => {
-  assert.equal(L.fmtAgo(NOW - 3_000_000, NOW), "vừa xong");
-  assert.equal(L.fmtAgo(NOW - 45 * 1_000_000, NOW), "45 giây trước");
-  assert.equal(L.fmtAgo(NOW - 90 * 1_000_000, NOW), "1 phút trước");
-  assert.equal(L.fmtAgo(NOW - 5 * MIN, NOW), "5 phút trước");
-  assert.equal(L.fmtAgo(NOW - 3 * 60 * MIN, NOW), "3 giờ trước");
+  assert.equal(L.fmtAgo(NOW - 3_000_000, NOW), "just now");
+  assert.equal(L.fmtAgo(NOW - 45 * 1_000_000, NOW), "45s ago");
+  assert.equal(L.fmtAgo(NOW - 90 * 1_000_000, NOW), "1 min ago");
+  assert.equal(L.fmtAgo(NOW - 5 * MIN, NOW), "5 min ago");
+  assert.equal(L.fmtAgo(NOW - 3 * 60 * MIN, NOW), "3 h ago");
 });
 
 test("ring geometry: offset is zero at score 1 and full circumference at 0", () => {

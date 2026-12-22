@@ -40,4 +40,4 @@ Số phút vượt ngưỡng tính trên ngày đối chứng và ngày sự ki�
 
 **Việc cần chốt với R4.** Phân biệt phút thị trường im lặng với khoảng thiếu dữ liệu, thống nhất số phút có giao dịch tối thiểu, ngày hiệu lực, cách ghi nhận EMA và xử lý giờ trung bình bằng 0. Giữ nguyên kiểm tra thời gian hiện có để tránh dùng dữ liệu tương lai.
 
-[Kết quả JSON và SHA-256](DET-03.results.json) · [Mã so sánh](../src/detector/baseline_comparison.py) · [Kế hoạch R3](../NEXT_STEPS_R3.vi.html#parity)
+[Kết quả JSON và SHA-256](DET-03.results.json) · [Mã so sánh](../src/detector/baseline_comparison.py)

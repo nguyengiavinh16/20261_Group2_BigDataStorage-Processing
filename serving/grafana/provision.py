@@ -1,4 +1,4 @@
-"""Render the model dashboard ConfigMap; apply explicitly with kubectl (see ml/README_COMMANDS.md)."""
+"""Render the model dashboard ConfigMap; apply explicitly with kubectl (see ml/docs/R5_COMMANDS.md)."""
 
 import json
 

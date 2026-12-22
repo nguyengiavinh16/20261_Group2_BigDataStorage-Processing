@@ -45,38 +45,38 @@ export function createToastFilter(limit) {
 }
 
 export const SEVERITY_LABEL = {
-  low: "Thấp",
-  medium: "Trung bình",
-  high: "Cao",
-  critical: "Nghiêm trọng",
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  critical: "Critical",
 };
 
 export const ALERT_TYPE_LABEL = {
-  PUMP_SUSPECTED: "Nghi bơm giá",
-  DUMP_PHASE: "Pha xả hàng",
-  WASH_TRADING_SUSPECTED: "Nghi wash trading",
-  CROSS_VENUE_DIVERGENCE: "Lệch giá giữa sàn",
-  SPOOFING_SUSPECTED: "Nghi spoofing",
-  RISKY_INFLOW_TO_EXCHANGE: "Dòng tiền rủi ro vào sàn",
+  PUMP_SUSPECTED: "Suspected pump",
+  DUMP_PHASE: "Dump phase",
+  WASH_TRADING_SUSPECTED: "Suspected wash trading",
+  CROSS_VENUE_DIVERGENCE: "Cross-venue divergence",
+  SPOOFING_SUSPECTED: "Suspected spoofing",
+  RISKY_INFLOW_TO_EXCHANGE: "Risky inflow to exchange",
 };
 
 export const REASON_LABEL = {
-  VOLUME_Z_HIGH: "Khối lượng vượt nền",
-  PRICE_SPIKE: "Giá tăng đột biến",
-  TAKER_BUY_DOMINANT: "Lệnh mua chủ động áp đảo",
-  INCOMPLETE_WINDOW: "Dữ liệu cửa sổ chưa đủ",
-  PRICE_DROP_AFTER_PUMP: "Giá giảm sau khi bơm",
-  CROSS_VENUE_DIVERGENCE: "Lệch giá giữa các sàn",
-  NO_NEWS: "Không có tin tức",
-  RISKY_INFLOW_TO_EXCHANGE: "Dòng tiền rủi ro vào sàn",
-  MODEL_SCORE_HIGH: "Điểm mô hình cao",
+  VOLUME_Z_HIGH: "Volume above baseline",
+  PRICE_SPIKE: "Price spike",
+  TAKER_BUY_DOMINANT: "Taker buys dominant",
+  INCOMPLETE_WINDOW: "Incomplete window",
+  PRICE_DROP_AFTER_PUMP: "Price drop after pump",
+  CROSS_VENUE_DIVERGENCE: "Price divergence across venues",
+  NO_NEWS: "No news",
+  RISKY_INFLOW_TO_EXCHANGE: "Risky inflow to exchange",
+  MODEL_SCORE_HIGH: "High model score",
 };
 
 export const SOURCE_LABEL = {
   ofac: "OFAC SDN",
   darklist: "Darklist",
   opensanctions: "OpenSanctions",
-  manual: "Gán thủ công",
+  manual: "Manual label",
 };
 
 const HTML_ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -125,13 +125,13 @@ export function fmtDateTime(tsUs) {
 
 export function fmtAgo(tsUs, nowUs) {
   const secs = Math.max(0, Math.round((nowUs - tsUs) / 1_000_000));
-  if (secs < 10) return "vừa xong";
-  if (secs < 60) return `${secs} giây trước`;
+  if (secs < 10) return "just now";
+  if (secs < 60) return `${secs}s ago`;
   const mins = Math.floor(secs / 60);
-  if (mins < 60) return `${mins} phút trước`;
+  if (mins < 60) return `${mins} min ago`;
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} giờ trước`;
-  return `${Math.floor(hours / 24)} ngày trước`;
+  if (hours < 24) return `${hours} h ago`;
+  return `${Math.floor(hours / 24)} d ago`;
 }
 
 export function fmtUsd(value) {

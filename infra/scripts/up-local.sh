@@ -120,7 +120,7 @@ up_batch() {
     local extra=()
     # VPS: no shared admin/admin user (personal accounts via infra/vps/users.sh apps)
     [ "$CLUSTER_DRIVER" = kubeadm ] && extra+=(-f "$VALUES/airflow.vps.yaml")
-    # R4 owns the DAG runtime env; layer it when present (match point, docs/integration/r1-interfaces.md)
+    # R4 owns the DAG runtime env; layer it when present (match point)
     [ -f "$ROOT/batch/airflow/airflow.cg-env.local.yaml" ] && extra+=(-f "$ROOT/batch/airflow/airflow.cg-env.local.yaml")
     helm upgrade --install airflow apache-airflow/airflow --version "$AIRFLOW_CHART_VERSION" -n cg-batch \
       -f "$VALUES/airflow.local.yaml" "${extra[@]}" --wait --timeout 15m

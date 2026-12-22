@@ -17,7 +17,7 @@
   },
   "links": [
     {
-      "title": "MLflow · xem run và registry",
+      "title": "MLflow · runs and registry",
       "url": "http://localhost:30500",
       "targetBlank": true,
       "type": "link"
@@ -51,7 +51,7 @@
   "panels": [
     {
       "id": 1,
-      "title": "Kết quả model đã lưu",
+      "title": "Saved model result",
       "type": "stat",
       "description": "",
       "datasource": {
@@ -77,17 +77,17 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "noValue": "Chưa có dữ liệu",
+          "noValue": "No data",
           "mappings": [
             {
               "type": "value",
               "options": {
                 "0": {
-                  "text": "Chưa sẵn sàng",
+                  "text": "Not ready",
                   "color": "orange"
                 },
                 "1": {
-                  "text": "Sẵn sàng",
+                  "text": "Ready",
                   "color": "green"
                 }
               }
@@ -108,9 +108,9 @@
     },
     {
       "id": 2,
-      "title": "Đủ sự kiện test để kết luận",
+      "title": "Enough test events to conclude",
       "type": "stat",
-      "description": "Giữ nguyên conclusive của báo cáo. Demo in-sample không chứng minh khả năng tổng quát hóa.",
+      "description": "Mirrors the report's conclusive flag. An in-sample demo does not demonstrate generalization.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -134,17 +134,17 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "noValue": "Chưa có dữ liệu",
+          "noValue": "No data",
           "mappings": [
             {
               "type": "value",
               "options": {
                 "0": {
-                  "text": "Chưa đủ",
+                  "text": "Not enough",
                   "color": "orange"
                 },
                 "1": {
-                  "text": "Đủ theo protocol",
+                  "text": "Enough per protocol",
                   "color": "green"
                 }
               }
@@ -165,7 +165,7 @@
     },
     {
       "id": 3,
-      "title": "Cửa sổ replay đã chấm điểm",
+      "title": "Scored replay windows",
       "type": "stat",
       "description": "",
       "datasource": {
@@ -191,7 +191,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "noValue": "Chưa có dữ liệu"
+          "noValue": "No data"
         },
         "overrides": []
       },
@@ -207,7 +207,7 @@
     },
     {
       "id": 4,
-      "title": "Cảnh báo trong báo cáo train",
+      "title": "Warnings in training report",
       "type": "stat",
       "description": "",
       "datasource": {
@@ -233,7 +233,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "noValue": "Chưa có dữ liệu"
+          "noValue": "No data"
         },
         "overrides": []
       },
@@ -249,9 +249,9 @@
     },
     {
       "id": 5,
-      "title": "Phiên bản / training run / phạm vi đánh giá",
+      "title": "Version / training run / evaluation scope",
       "type": "table",
-      "description": "Snapshot model của replay đang chọn; không khẳng định đây là champion đang phục vụ live.",
+      "description": "Model snapshot of the selected replay; does not imply this is the champion serving live.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -275,7 +275,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "noValue": "Chưa có dữ liệu"
+          "noValue": "No data"
         },
         "overrides": []
       },
@@ -317,9 +317,9 @@
     },
     {
       "id": 6,
-      "title": "Chất lượng rule và model",
+      "title": "Rule and model quality",
       "type": "bargauge",
-      "description": "Metric gốc từ training report. PR-AUC theo cửa sổ; recall/precision theo sự kiện. So sánh cùng scope; thiếu dữ liệu giữ trống.",
+      "description": "Raw metrics from the training report. PR-AUC is per window; recall/precision are per event. Compare within the same scope; missing data stays empty.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -343,7 +343,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
-          "noValue": "Chưa có dữ liệu",
+          "noValue": "No data",
           "min": 0,
           "max": 1,
           "decimals": 3
@@ -367,7 +367,7 @@
       "id": 7,
       "title": "Feature importance · mean |SHAP|",
       "type": "bargauge",
-      "description": "Độ lớn đóng góp, không phải chiều tác động. Giới hạn số feature theo config.",
+      "description": "Contribution magnitude, not direction of effect. Number of features is capped by config.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -391,7 +391,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "noValue": "Chưa có dữ liệu"
+          "noValue": "No data"
         },
         "overrides": []
       },
@@ -410,7 +410,7 @@
     },
     {
       "id": 8,
-      "title": "Cảnh báo sai / symbol-ngày",
+      "title": "False alerts / symbol-day",
       "type": "bargauge",
       "description": "",
       "datasource": {
@@ -436,7 +436,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "noValue": "Chưa có dữ liệu"
+          "noValue": "No data"
         },
         "overrides": []
       },
@@ -455,9 +455,9 @@
     },
     {
       "id": 9,
-      "title": "Lead / delay trung vị · giây",
+      "title": "Median lead / delay · seconds",
       "type": "table",
-      "description": "median_lead_s có dấu: âm là báo trước; median_delay_s cũ cắt về 0. Không cộng hoặc thay thế hai metric.",
+      "description": "median_lead_s is signed: negative means alerted early; legacy median_delay_s is clipped at 0. Do not add or substitute the two metrics.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -481,7 +481,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "s",
-          "noValue": "Chưa có dữ liệu"
+          "noValue": "No data"
         },
         "overrides": []
       },
@@ -497,7 +497,7 @@
     },
     {
       "id": 10,
-      "title": "Số sự kiện đánh giá",
+      "title": "Evaluated events",
       "type": "bargauge",
       "description": "",
       "datasource": {
@@ -523,7 +523,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "noValue": "Chưa có dữ liệu"
+          "noValue": "No data"
         },
         "overrides": []
       },
@@ -542,9 +542,9 @@
     },
     {
       "id": 11,
-      "title": "Ngưỡng model đã lưu",
+      "title": "Saved model thresholds",
       "type": "table",
-      "description": "XGBoost: xác suất chưa hiệu chỉnh [0,1]. IsolationForest: anomaly score thô, có thể âm; không cùng đơn vị.",
+      "description": "XGBoost: uncalibrated probability [0,1]. IsolationForest: raw anomaly score, can be negative; not the same unit.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -568,7 +568,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "noValue": "Chưa có dữ liệu"
+          "noValue": "No data"
         },
         "overrides": []
       },
@@ -584,9 +584,9 @@
     },
     {
       "id": 12,
-      "title": "Cửa sổ theo phần dữ liệu",
+      "title": "Windows per data split",
       "type": "bargauge",
-      "description": "Diagnostic/supervised_fit có thể chồng lấn; không cộng các phần thành tổng.",
+      "description": "Diagnostic/supervised_fit may overlap; do not sum the splits into a total.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -610,7 +610,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "noValue": "Chưa có dữ liệu"
+          "noValue": "No data"
         },
         "overrides": []
       },
@@ -629,9 +629,9 @@
     },
     {
       "id": 13,
-      "title": "Cửa sổ match · phút",
+      "title": "Match window · minutes",
       "type": "bargauge",
-      "description": "Tham số đã lưu trong báo cáo; không tự suy diễn khi thiếu.",
+      "description": "Parameter saved in the report; not inferred when missing.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -655,7 +655,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "noValue": "Chưa có dữ liệu"
+          "noValue": "No data"
         },
         "overrides": []
       },
@@ -674,9 +674,9 @@
     },
     {
       "id": 14,
-      "title": "Catalog vượt giới hạn snapshot",
+      "title": "Catalog exceeds snapshot limit",
       "type": "stat",
-      "description": "0: đang thấy toàn bộ catalog; 1: chỉ export số run được cấu hình. Tăng giới hạn có chủ đích.",
+      "description": "0: the whole catalog is visible; 1: only the configured number of runs is exported. Raise the limit deliberately.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -700,17 +700,17 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "noValue": "Chưa có dữ liệu",
+          "noValue": "No data",
           "mappings": [
             {
               "type": "value",
               "options": {
                 "0": {
-                  "text": "Toàn bộ trong giới hạn",
+                  "text": "All within limit",
                   "color": "green"
                 },
                 "1": {
-                  "text": "Catalog bị giới hạn",
+                  "text": "Catalog truncated",
                   "color": "orange"
                 }
               }
@@ -731,9 +731,9 @@
     },
     {
       "id": 15,
-      "title": "Retraining · trạng thái và lý do",
+      "title": "Retraining · status and reason",
       "type": "table",
-      "description": "Trạng thái worker đã lưu. AWAITING_REVIEW chưa phải model đang phục vụ live; SKIPPED giữ nguyên model cũ.",
+      "description": "Saved worker status. AWAITING_REVIEW is not yet the model serving live; SKIPPED keeps the previous model.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -757,7 +757,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "noValue": "Chưa có dữ liệu"
+          "noValue": "No data"
         },
         "overrides": []
       },
@@ -773,7 +773,7 @@
     },
     {
       "id": 16,
-      "title": "Retraining · thời lượng từng lần",
+      "title": "Retraining · duration per run",
       "type": "bargauge",
       "description": "",
       "datasource": {
@@ -799,7 +799,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "s",
-          "noValue": "Chưa có dữ liệu"
+          "noValue": "No data"
         },
         "overrides": []
       },
@@ -818,9 +818,9 @@
     },
     {
       "id": 17,
-      "title": "Retraining · thời điểm hoàn thành",
+      "title": "Retraining · completion time",
       "type": "table",
-      "description": "Thời gian hoàn thành job; tách khỏi event time thị trường.",
+      "description": "Job completion time; separate from market event time.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -844,7 +844,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "dateTimeAsIso",
-          "noValue": "Chưa có dữ liệu"
+          "noValue": "No data"
         },
         "overrides": []
       },

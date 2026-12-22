@@ -9,7 +9,7 @@ export const SEVS = ["low", "medium", "high", "critical"];
 export const RANGES = { "6H": 6 * HOUR_US, "24H": DAY_US, "3D": 3 * DAY_US, "7D": 7 * DAY_US };
 export const VN_OFFSET_US = 7 * HOUR_US;
 const PAD = { l: 46, r: 12, t: 12, b: 26 };
-const SEV_VI = { low: "Thấp", medium: "Trung bình", high: "Cao", critical: "Nghiêm trọng" };
+const SEV_VI = { low: "Low", medium: "Medium", high: "High", critical: "Critical" };
 
 // ---------- aggregation ----------
 
@@ -142,7 +142,7 @@ export function stackedBars(buckets, { W = 720, H = 250, fromUs, toUs }) {
   const bars = buckets
     .map((b) => {
       let top = H - PAD.b;
-      const tip = `${fmtTick(b.t, toUs - fromUs)}: ${b.total} cảnh báo`;
+      const tip = `${fmtTick(b.t, toUs - fromUs)}: ${b.total} alerts`;
       return SEVS.map((s) => {
         const h = (b[s] / max) * (H - PAD.b - PAD.t);
         top -= h;
@@ -150,7 +150,7 @@ export function stackedBars(buckets, { W = 720, H = 250, fromUs, toUs }) {
       }).join("");
     })
     .join("");
-  return frame(W, H, "Số cảnh báo theo thời gian, chia theo mức độ", yGrid(evenTicks(max), y, W, (v) => Math.round(v)) + bars + xTicks(x, fromUs, toUs, H));
+  return frame(W, H, "Alerts over time by severity", yGrid(evenTicks(max), y, W, (v) => Math.round(v)) + bars + xTicks(x, fromUs, toUs, H));
 }
 
 /** Line over time; null values break the line. refs are dashed reference levels. */
@@ -166,7 +166,7 @@ export function lineChart(points, { W = 720, H = 230, fromUs, toUs, yMax = 1, re
   }
   const dots = points.filter((p) => p.v != null).map((p) => `<circle class="dot-live" cx="${f1(x(p.t))}" cy="${f1(y(p.v))}" r="2.6"><title>${esc(fmtTick(p.t, toUs - fromUs))}: ${esc(fmt(p.v))}</title></circle>`).join("");
   const refLines = refs.map((r) => `<line class="ref" x1="${PAD.l}" x2="${W - PAD.r}" y1="${f1(y(r))}" y2="${f1(y(r))}"/>`).join("");
-  return frame(W, H, "Đường theo thời gian", yGrid(evenTicks(yMax), y, W, fmt) + refLines + `<path class="line-live" d="${d}"/>` + dots + xTicks(x, fromUs, toUs, H));
+  return frame(W, H, "Line over time", yGrid(evenTicks(yMax), y, W, fmt) + refLines + `<path class="line-live" d="${d}"/>` + dots + xTicks(x, fromUs, toUs, H));
 }
 
 export function sparkline(values, { W = 120, H = 34 } = {}) {
@@ -199,7 +199,7 @@ export function groupedBars(categories, { W = 520, H = 250 }) {
       return `${bars}<text class="ax" x="${f1(PAD.l + gi * groupW + groupW / 2)}" y="${H - 8}" text-anchor="middle">${esc(c.label)}</text>`;
     })
     .join("");
-  return frame(W, H, "Số cảnh báo theo loại và mức độ", yGrid(evenTicks(max), y, W, (v) => Math.round(v)) + groups);
+  return frame(W, H, "Alerts by type and severity", yGrid(evenTicks(max), y, W, (v) => Math.round(v)) + groups);
 }
 
 /** Dots on numeric axes. points: [{x, y, sev, risk, label}] */
@@ -217,23 +217,23 @@ export function scatter(points, { W = 520, H = 250, xLabel = "", yLabel = "" }) 
   const xl = xt.map((v) => `<text class="ax" x="${f1(x(v))}" y="${H - 14}" text-anchor="middle">${Math.round(v)}</text>`).join("");
   const dots = points.map((p) => `<circle class="dot s-${p.sev}" cx="${f1(x(p.x))}" cy="${f1(y(p.y))}" r="${f1(3 + p.risk * 3)}"><title>${esc(p.label)}</title></circle>`).join("");
   const labels = `<text class="ax" x="${(PAD.l + W - PAD.r) / 2}" y="${H - 1}" text-anchor="middle">${esc(xLabel)}</text><text class="ax" x="10" y="${H / 2}" text-anchor="middle" transform="rotate(-90 10 ${H / 2})">${esc(yLabel)}</text>`;
-  return frame(W, H, "Phân tán khối lượng và biến động giá", grid + xl + dots + labels);
+  return frame(W, H, "Volume vs price change scatter", grid + xl + dots + labels);
 }
 
 /** 7 x 24 matrix of counts, Monday first. */
 export function heatmap(matrix, { W = 900, H = 230 } = {}) {
-  const days = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+  const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const left = 34;
   const top = 6;
   const cw = (W - left - 8) / 24;
   const ch = (H - top - 24) / 7;
   const max = Math.max(1, ...matrix.flat());
   const cells = matrix
-    .map((row, r) => row.map((v, c) => `<rect class="heat" style="--v:${(v / max).toFixed(3)}" x="${f1(left + c * cw + 1)}" y="${f1(top + r * ch + 1)}" width="${f1(cw - 2)}" height="${f1(ch - 2)}" rx="2"><title>${days[r]} ${String(c).padStart(2, "0")}:00 · ${v} cảnh báo</title></rect>`).join(""))
+    .map((row, r) => row.map((v, c) => `<rect class="heat" style="--v:${(v / max).toFixed(3)}" x="${f1(left + c * cw + 1)}" y="${f1(top + r * ch + 1)}" width="${f1(cw - 2)}" height="${f1(ch - 2)}" rx="2"><title>${days[r]} ${String(c).padStart(2, "0")}:00 · ${v} alerts</title></rect>`).join(""))
     .join("");
   const rows = days.map((d, r) => `<text class="ax" x="${left - 6}" y="${f1(top + r * ch + ch / 2)}" text-anchor="end" dominant-baseline="middle">${d}</text>`).join("");
   const hours = [0, 3, 6, 9, 12, 15, 18, 21].map((h) => `<text class="ax" x="${f1(left + h * cw + cw / 2)}" y="${H - 6}" text-anchor="middle">${String(h).padStart(2, "0")}</text>`).join("");
-  return frame(W, H, "Bản đồ nhiệt cảnh báo theo thứ và giờ (giờ Việt Nam)", cells + rows + hours);
+  return frame(W, H, "Alert heatmap by weekday and hour (Vietnam time)", cells + rows + hours);
 }
 
 /** values in seconds; the last bin is open ended. */
@@ -252,7 +252,7 @@ export function histogram(values, { edges = [0, 1, 2, 3, 4, 5, 7, 10], W = 520, 
       return `<rect class="b-medium" x="${f1(PAD.l + i * bw + 2)}" y="${f1(y(c))}" width="${f1(bw - 4)}" height="${f1(H - PAD.b - y(c))}"><title>${lab}: ${c}</title></rect><text class="ax" x="${f1(PAD.l + i * bw + bw / 2)}" y="${H - 8}" text-anchor="middle">${lab}</text>`;
     })
     .join("");
-  return { svg: frame(W, H, "Phân bố độ trễ phát hiện", yGrid(evenTicks(max), y, W, (v) => Math.round(v)) + bars), counts };
+  return { svg: frame(W, H, "Detection latency distribution", yGrid(evenTicks(max), y, W, (v) => Math.round(v)) + bars), counts };
 }
 
 /** Horizontal bars as HTML (accessible, wraps text). rows: [{label, value, sev?}] */
@@ -287,7 +287,7 @@ export function alertRiskChart(buckets, {W = 720, H = 250, fromUs, toUs}) {
   }
   const right = [0, .5, 1].map(v => `<text class="ax" x="${W - 2}" y="${f1(y(v))}" text-anchor="end">${v.toFixed(1)}</text>`).join("");
   return stackedBars(buckets, {W, H, fromUs, toUs}).replace("</svg>",
-    `<path class="line-live" d="${path}"/>${right}<text class="ax" x="${PAD.l}" y="10">trái: số cảnh báo · phải: điểm rủi ro</text></svg>`);
+    `<path class="line-live" d="${path}"/>${right}<text class="ax" x="${PAD.l}" y="10">left: alert count · right: risk score</text></svg>`);
 }
 
 /** One row per market and UTC date, all 24 hours; missing values remain distinct from zero. */
@@ -306,9 +306,9 @@ export function volumeHeatmap(rows) {
     const cell = row.hours.get(hour);
     if (!cell || !Number.isFinite(cell.volume_z)) return '<td class="matrix-missing">—</td>';
     const intensity = Math.min(.9, .08 + Math.abs(cell.volume_z) / 20);
-    return `<td class="matrix-value" style="background:rgba(37,99,235,${intensity})" title="${esc(cell.windows)} cửa sổ">${cell.volume_z.toFixed(1)}</td>`;
+    return `<td class="matrix-value" style="background:rgba(37,99,235,${intensity})" title="${esc(cell.windows)} windows">${cell.volume_z.toFixed(1)}</td>`;
   }).join("")}</tr>`).join("");
-  return `<div class="matrix-scroll"><table class="ov-table volume-matrix"><thead><tr><th>Thị trường · ngày UTC</th>${Array.from({length: 24}, (_, h) => `<th>${String(h).padStart(2, "0")}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
+  return `<div class="matrix-scroll"><table class="ov-table volume-matrix"><thead><tr><th>Market · UTC date</th>${Array.from({length: 24}, (_, h) => `<th>${String(h).padStart(2, "0")}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
 /** Price, actual USD volume and signed volume_z. Gaps and missing baselines stay visible. */
@@ -349,7 +349,7 @@ export function priceChart(features, alerts, { W = 760, H = 330, x0, x1 }) {
     .join("");
   const pTicks = [lo, (lo + hi) / 2, hi].map((v) => `<text class="ax" x="${PAD.l - 6}" y="${f1(y(v))}" text-anchor="end" dominant-baseline="middle">${Number(v).toPrecision(4)}</text>`).join("");
   const svg = frame(
-    W, H, "Giá đóng cửa, volume USD và z-score",
+    W, H, "Close price, USD volume and z-score",
     `${pTicks}<path class="line-live" d="${line}"/>${marks}${volumes}` +
       `<line class="ref" x1="${PAD.l}" x2="${W - PAD.r}" y1="${f1(zy(0))}" y2="${f1(zy(0))}"/>${bars}` +
       `<text class="ax" x="${PAD.l}" y="${f1(volumeTop - 4)}">Volume USD${volumeRows.length ? "" : " —"}</text>` +

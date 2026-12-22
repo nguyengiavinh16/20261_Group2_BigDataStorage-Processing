@@ -341,7 +341,7 @@ def pipeline() -> dict:
                 f"histogram_quantile(0.95, sum by (le) (rate({m('cg_detector_latency_ms_bucket')}[5m])))",
                 unit="ms",
                 thresholds=[(None, "green"), (5000, "orange"), (10000, "red")],
-                desc="Target from team/03: p95 < 10 s in live mode",
+                desc="Detector target: p95 < 10 s in live mode",
             ),
             stat(
                 "Late events (1h)",
@@ -488,7 +488,7 @@ def logs(title: str, expr: str, desc: str = "") -> dict:
     }
 
 
-LINKS = """Grafana shows the state. To **act**, open the tool (through the SSH tunnel, docs/vps-access.html):
+LINKS = """Grafana shows the state. To **act**, open the tool (through the SSH tunnel, docs/vps-setup.md):
 
 | Do | Open |
 |---|---|

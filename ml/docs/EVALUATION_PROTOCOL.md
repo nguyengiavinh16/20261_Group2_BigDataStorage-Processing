@@ -125,7 +125,7 @@ make test       # toàn repo; ml/tests gồm test_metrics.py, test_events.py, ..
 
 ## 6. Câu hỏi mở (chuyển cho giảng viên và team)
 
-- Demo bằng replay có được tính là streaming không? (luồng live vẫn chạy song song, xem team/05 §12).
+- Demo bằng replay có được tính là streaming không? (luồng live vẫn chạy song song).
 - Có chấp nhận quy đổi BTC→USD (đổi contract hành vi) để tăng số vụ dùng được không?
 
 ## 7. Duyệt protocol

@@ -65,7 +65,7 @@ def create_app(
             )
             model_status = {
                 "status": "unavailable",
-                "message": "Chưa nạp được model MLS-08 đã lưu. Kiểm tra model và cấu hình MLflow rồi khởi động lại dashboard.",
+                "message": "Could not load the saved MLS-08 model. Check the model and the MLflow configuration, then restart the dashboard.",
             }
     db = mongomock.MongoClient()["cryptoguard_offline"]
     counts = populate(db, gold, run_id, docs, alerts)

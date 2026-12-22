@@ -1,10 +1,9 @@
 # batch/: lakehouse, labels, graph (owner: R4)
 
-For the proposed [BTC replay experiment](../ml/R5_COMMANDS.md#replay-btc),
+For the proposed [BTC replay experiment](../ml/docs/R5_COMMANDS.md#replay-btc),
 set `replay_btc_usd` on the Bronze DAG to include previous-day BTCUSDT
 klines for midnight UTC. This does not change existing Silver or Gold pricing.
 
-Technology overview, benefits and a detailed walk-through of every part (Vietnamese): [TECHNOLOGY.md](TECHNOLOGY.md).
 Streaming lakehouse, quality gate and table maintenance (BAT-15/16/17), case by case: [STREAMING.md](STREAMING.md).
 
 ```

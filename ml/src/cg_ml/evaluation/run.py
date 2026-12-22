@@ -7,7 +7,7 @@ Offline (no Mongo) from an exported JSONL of replay alerts:
 From Mongo (alerts_replay written by the sink in replay mode):
     PYTHONPATH=ml/src python -m cg_ml.evaluation.run --events ... --mongo --run-id <id> --days-covered 14
 
-MLflow logging is ON by default (team/05 MLS-06: results saved to MLflow). If mlflow is missing or
+MLflow logging is ON by default (MLS-06: results saved to MLflow). If mlflow is missing or
 the tracking server is unreachable, the local report files are still written and a warning is logged.
 Use --no-mlflow to skip it.
 """

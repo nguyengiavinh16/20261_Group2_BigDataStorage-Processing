@@ -18,11 +18,11 @@ const FEED_KEEP = 300;
 const shouldToast = L.createToastFilter(FEED_KEEP);
 const LEDGER_SHOW = 150;
 const STATUS_TEXT = {
-  connecting: "Đang kết nối",
-  live: "Trực tiếp",
-  reconnecting: "Kết nối lại…",
-  demo: "Dữ liệu mẫu",
-  replay: "Phát lại lịch sử",
+  connecting: "Connecting",
+  live: "Live",
+  reconnecting: "Reconnecting…",
+  demo: "Sample data",
+  replay: "Historical replay",
 };
 
 // ---------- shared live store ----------
@@ -64,7 +64,7 @@ async function bootstrap() {
     if (params.get("mode") === "replay") {
       const banner = document.getElementById("replay-banner");
       banner.hidden = false;
-      banner.textContent = `Dữ liệu phát lại lịch sử · run ${params.get("replay_run_id") ?? "chưa chọn"}`;
+      banner.textContent = `Historical replay data · run ${params.get("replay_run_id") ?? "not selected"}`;
     }
   }
   setStatus(DEMO ? "demo" : "connecting");
@@ -115,7 +115,7 @@ function ringHTML(score, size = 120) {
           stroke-dashoffset="${circumference.toFixed(2)}"
           data-offset="${offset.toFixed(2)}"/>
       </svg>
-      <div class="ring-label"><span class="ring-score">${L.fmtScore(score)}</span><span class="ring-unit">rủi ro</span></div>
+      <div class="ring-label"><span class="ring-score">${L.fmtScore(score)}</span><span class="ring-unit">risk</span></div>
     </div>`;
 }
 
@@ -146,8 +146,8 @@ function toast(alert) {
   el.className = "toast sev-critical";
   el.href = `#/cases/${encodeURIComponent(alert.case_id)}`;
   el.innerHTML = `
-    <span class="toast-title">Nghiêm trọng · ${esc(alert.symbol)}</span>
-    <span class="toast-body">${esc(L.alertTypeLabel(alert.alert_type))} · điểm ${L.fmtScore(alert.risk_score)} · ${esc(alert.exchange)}</span>`;
+    <span class="toast-title">Critical · ${esc(alert.symbol)}</span>
+    <span class="toast-body">${esc(L.alertTypeLabel(alert.alert_type))} · score ${L.fmtScore(alert.risk_score)} · ${esc(alert.exchange)}</span>`;
   toasts.prepend(el);
   while (toasts.children.length > 3) toasts.lastElementChild.remove();
   setTimeout(() => el.classList.add("is-leaving"), 6000);
@@ -167,7 +167,7 @@ function entryHTML(a, fresh, count = 1) {
           <div class="entry-head">
             <strong class="symbol">${esc(a.symbol)}</strong>
             <span class="alert-type">${esc(L.alertTypeLabel(a.alert_type))}</span>
-            ${count > 1 ? `<span class="venue" title="Hiển thị cảnh báo có điểm cao nhất. Mở vụ để xem chi tiết.">${count} cảnh báo</span>` : ""}
+            ${count > 1 ? `<span class="venue" title="Showing the highest-scoring alert. Open the case for details.">${count} alerts</span>` : ""}
             <span class="venue">${esc(a.exchange)}</span>
           </div>
           <ul class="reasons">${reasons.join("")}</ul>
@@ -193,35 +193,35 @@ function renderFeed() {
     <section class="page feed" aria-labelledby="feed-title">
       <div class="hero">
         <div class="hero-text">
-          <h1 id="feed-title">Luồng cảnh báo</h1>
-          <p class="lede">Cảnh báo bất thường từ luật phát hiện theo thời gian thực. Mỗi dòng mở ra hồ sơ của cặp giao dịch.</p>
+          <h1 id="feed-title">Alert feed</h1>
+          <p class="lede">Real-time anomaly alerts from the detection rules. Each row opens the case for that trading pair.</p>
         </div>
         <div class="kpis">
-          <div class="kpi"><span class="kpi-value" data-kpi="alertsLastHour">0</span><span class="kpi-label">cảnh báo trong 60 phút</span></div>
-          <div class="kpi kpi-critical"><span class="kpi-value" data-kpi="criticalLastHour">0</span><span class="kpi-label">nghiêm trọng</span></div>
-          <div class="kpi"><span class="kpi-value" data-kpi="symbolsLastHour">0</span><span class="kpi-label">cặp bất thường</span></div>
-          <div class="kpi"><span class="kpi-value" data-kpi="casesTouched">0</span><span class="kpi-label">hồ sơ</span></div>
+          <div class="kpi"><span class="kpi-value" data-kpi="alertsLastHour">0</span><span class="kpi-label">alerts in 60 min</span></div>
+          <div class="kpi kpi-critical"><span class="kpi-value" data-kpi="criticalLastHour">0</span><span class="kpi-label">critical</span></div>
+          <div class="kpi"><span class="kpi-value" data-kpi="symbolsLastHour">0</span><span class="kpi-label">anomalous pairs</span></div>
+          <div class="kpi"><span class="kpi-value" data-kpi="casesTouched">0</span><span class="kpi-label">cases</span></div>
         </div>
       </div>
 
       <figure class="strip-wrap">
-        <svg id="strip" class="strip" viewBox="0 0 600 84" preserveAspectRatio="none" role="img" aria-label="Biểu đồ cảnh báo 60 phút gần nhất"></svg>
-        <figcaption class="strip-axis"><span>60 phút trước</span><span>30 phút</span><span class="now">bây giờ</span></figcaption>
+        <svg id="strip" class="strip" viewBox="0 0 600 84" preserveAspectRatio="none" role="img" aria-label="Alerts in the last 60 minutes"></svg>
+        <figcaption class="strip-axis"><span>60 min ago</span><span>30 min</span><span class="now">now</span></figcaption>
       </figure>
 
       <div class="toolbar">
-        <div class="chips" role="radiogroup" aria-label="Mức nghiêm trọng tối thiểu">
-          ${[["low", "Tất cả"], ["medium", "Từ trung bình"], ["high", "Từ cao"], ["critical", "Nghiêm trọng"]]
+        <div class="chips" role="radiogroup" aria-label="Minimum severity">
+          ${[["low", "All"], ["medium", "Medium and up"], ["high", "High and up"], ["critical", "Critical"]]
             .map(([v, t], i) => `<button type="button" role="radio" class="chip sev-${v}" data-sev="${v}" aria-checked="${i === 0}">${t}</button>`)
             .join("")}
         </div>
-        <label class="field">Loại
+        <label class="field">Type
           <select id="f-type">
-            <option value="">Tất cả</option>
+            <option value="">All</option>
             ${Object.entries(L.ALERT_TYPE_LABEL).map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join("")}
           </select>
         </label>
-        <label class="field">Cặp
+        <label class="field">Pair
           <input id="f-symbol" type="search" placeholder="ABC-USDT" autocomplete="off" spellcheck="false">
         </label>
         <span class="count" id="f-count" aria-live="polite"></span>
@@ -230,7 +230,7 @@ function renderFeed() {
       <ol class="ledger" id="ledger"></ol>
       <div class="feed-foot">
         <p class="empty-note" id="feed-empty" hidden></p>
-        <button type="button" class="more" id="more" hidden>Tải thêm</button>
+        <button type="button" class="more" id="more" hidden>Load more</button>
       </div>
     </section>`;
 
@@ -281,15 +281,15 @@ function renderFeed() {
     const rows = L.groupFeedAlerts(matches);
     ledger.innerHTML = rows.slice(0, LEDGER_SHOW)
       .map(({ alert, count }) => entryHTML(alert, fresh.has(alert.alert_id), count)).join("");
-    countEl.textContent = `${matches.length} cảnh báo khớp · ${rows.length} dòng`;
+    countEl.textContent = `${matches.length} matching alerts · ${rows.length} rows`;
     const noneAtAll = store.alerts.length === 0;
     emptyEl.hidden = rows.length > 0;
     if (noneAtAll) {
       emptyEl.innerHTML = DEMO
-        ? "Chưa có cảnh báo."
-        : "Chưa có cảnh báo nào trong MongoDB. Cảnh báo hiện khi detector và sink đang chạy. Thêm <code>?demo=1</code> vào địa chỉ để xem dữ liệu mẫu.";
+        ? "No alerts yet."
+        : "No alerts in MongoDB yet. Alerts appear while the detector and sink are running. Add <code>?demo=1</code> to the URL to see sample data.";
     } else {
-      emptyEl.textContent = "Không có cảnh báo nào khớp bộ lọc.";
+      emptyEl.textContent = "No alerts match the filters.";
     }
     moreBtn.hidden = !store.nextCursor;
   }
@@ -320,7 +320,7 @@ function renderFeed() {
       store.nextCursor = page.next_cursor;
       paintLedger();
     } catch (err) {
-      notice("Không tải thêm được", errorText(err), "high");
+      notice("Could not load more", errorText(err), "high");
     } finally {
       moreBtn.disabled = false;
     }
@@ -355,18 +355,18 @@ async function renderCases() {
     <section class="page" aria-labelledby="cases-title">
       <div class="page-head">
         <div>
-          <h1 id="cases-title">Hồ sơ</h1>
-          <p class="lede">Các cụm cảnh báo cùng một cặp giao dịch, gộp khi cách nhau dưới 30 phút.</p>
+          <h1 id="cases-title">Cases</h1>
+          <p class="lede">Clusters of alerts on the same trading pair, merged when less than 30 minutes apart.</p>
         </div>
-        <label class="field">Trạng thái
+        <label class="field">Status
           <select id="c-status">
-            <option value="">Tất cả</option>
-            <option value="open">Đang mở</option>
-            <option value="closed">Đã đóng</option>
+            <option value="">All</option>
+            <option value="open">Open</option>
+            <option value="closed">Closed</option>
           </select>
         </label>
       </div>
-      <div id="case-list" class="case-list" aria-busy="true"><p class="loading">Đang tải…</p></div>
+      <div id="case-list" class="case-list" aria-busy="true"><p class="loading">Loading…</p></div>
     </section>`;
   const list = document.getElementById("case-list");
   const sel = document.getElementById("c-status");
@@ -377,13 +377,13 @@ async function renderCases() {
       const qs = sel.value ? `?status=${encodeURIComponent(sel.value)}` : "";
       const page = await getJSON(`/cases${qs}`);
       if (!page.items.length) {
-        list.innerHTML = emptyState("Chưa có hồ sơ", "Hồ sơ được tạo khi có cảnh báo đầu tiên của một cặp giao dịch.");
+        list.innerHTML = emptyState("No cases yet", "A case is created with the first alert on a trading pair.");
         return;
       }
       const now = Date.now() * 1000;
       list.innerHTML = `
         <div class="case-row case-row-head" aria-hidden="true">
-          <span>Cặp</span><span>Mức rủi ro lớn nhất</span><span>Cảnh báo</span><span>Gần nhất</span>
+          <span>Pair</span><span>Max risk</span><span>Alerts</span><span>Latest</span>
         </div>
         ${page.items
           .map(
@@ -391,7 +391,7 @@ async function renderCases() {
           <a class="case-row" href="#/cases/${encodeURIComponent(c.case_id)}" style="--i:${i}">
             <span class="case-name">
               <strong>${esc(c.symbol)}</strong>
-              <span class="venue">${esc(c.exchange)} · <span class="status ${c.status === "open" ? "is-open" : ""}">${c.status === "open" ? "đang mở" : "đã đóng"}</span></span>
+              <span class="venue">${esc(c.exchange)} · <span class="status ${c.status === "open" ? "is-open" : ""}">${c.status === "open" ? "open" : "closed"}</span></span>
             </span>
             <span class="bar sev-${L.severityFromScore(c.max_risk)}"><span class="bar-fill" data-width="${Math.round(c.max_risk * 100)}"></span><span class="bar-label">${L.fmtScore(c.max_risk)}</span></span>
             <span class="count-cell">${c.alert_count}</span>
@@ -401,7 +401,7 @@ async function renderCases() {
           .join("")}`;
       animateRings(list);
     } catch (err) {
-      list.innerHTML = emptyState("Không tải được hồ sơ", errorText(err));
+      list.innerHTML = emptyState("Could not load cases", errorText(err));
     } finally {
       list.setAttribute("aria-busy", "false");
     }
@@ -414,13 +414,13 @@ async function renderCases() {
 // ---------- case page (MLS-05 O2) ----------
 
 async function renderCase(caseId) {
-  view.innerHTML = `<section class="page" aria-busy="true"><p class="loading">Đang tải hồ sơ…</p></section>`;
+  view.innerHTML = `<section class="page" aria-busy="true"><p class="loading">Loading case…</p></section>`;
   let data;
   try {
     data = await getJSON(`/cases/${encodeURIComponent(caseId)}`);
   } catch (err) {
     view.innerHTML = `<section class="page">${backLink()}${emptyState(
-      err.status === 404 ? "Không tìm thấy hồ sơ" : "Không tải được hồ sơ",
+      err.status === 404 ? "Case not found" : "Could not load case",
       errorText(err),
     )}</section>`;
     return () => {};
@@ -434,41 +434,41 @@ async function renderCase(caseId) {
       ${backLink()}
       <header class="case-head">
         <div>
-          <p class="eyebrow-line"><span class="venue">${esc(c.exchange)}</span> · ${c.status === "open" ? "đang mở" : "đã đóng"}</p>
+          <p class="eyebrow-line"><span class="venue">${esc(c.exchange)}</span> · ${c.status === "open" ? "open" : "closed"}</p>
           <h1 id="case-title">${esc(c.symbol)}</h1>
-          <p class="lede">Từ ${esc(L.fmtDateTime(c.first_alert_ts_us))} đến ${esc(L.fmtDateTime(c.last_alert_ts_us))}${span > 0 ? ` · kéo dài ${Math.round(span / L.MINUTE_US)} phút` : ""}</p>
+          <p class="lede">From ${esc(L.fmtDateTime(c.first_alert_ts_us))} to ${esc(L.fmtDateTime(c.last_alert_ts_us))}${span > 0 ? ` · lasting ${Math.round(span / L.MINUTE_US)} min` : ""}</p>
           <dl class="case-stats">
-            <div><dt>Cảnh báo</dt><dd>${c.alert_count}</dd></div>
-            <div><dt>Loại</dt><dd>${c.alert_types.map((t) => esc(L.alertTypeLabel(t))).join(", ") || "—"}</dd></div>
-            <div><dt>Mức rủi ro cao nhất</dt><dd>${L.fmtScore(c.max_risk)}</dd></div>
+            <div><dt>Alerts</dt><dd>${c.alert_count}</dd></div>
+            <div><dt>Types</dt><dd>${c.alert_types.map((t) => esc(L.alertTypeLabel(t))).join(", ") || "—"}</dd></div>
+            <div><dt>Max risk</dt><dd>${L.fmtScore(c.max_risk)}</dd></div>
           </dl>
         </div>
         ${ringHTML(c.max_risk, 132)}
       </header>
 
       <figure class="chart-card">
-        <figcaption>Giá đóng cửa và khối lượng, mỗi phút, từ 30 phút trước đến 30 phút sau cảnh báo</figcaption>
+        <figcaption>Per-minute close price and volume, from 30 minutes before to 30 minutes after the alerts</figcaption>
         <div class="chart-wrap" id="chart-wrap">
-          ${features.length ? "" : emptyState("Chưa có dữ liệu nến", "Không có bản ghi features cho khoảng này. Kiểm tra sink (MLS-04) và detector.")}
+          ${features.length ? "" : emptyState("No candle data yet", "No feature rows for this range. Check the sink (MLS-04) and the detector.")}
         </div>
         <p class="chart-hint" id="chart-hint" aria-live="off"></p>
       </figure>
 
       <div class="case-cols">
         <section class="panel" aria-labelledby="reasons-title">
-          <h2 id="reasons-title">Lý do</h2>
+          <h2 id="reasons-title">Reasons</h2>
           ${reasons.length ? `
           <table class="reason-table">
-            <thead><tr><th>Mã</th><th>Số lần</th><th>Giá trị lớn nhất</th><th>Ngưỡng</th></tr></thead>
+            <thead><tr><th>Code</th><th>Count</th><th>Max value</th><th>Threshold</th></tr></thead>
             <tbody>${reasons
               .map(
                 (r) => `<tr><td>${esc(L.reasonLabel(r.code))}<span class="code">${esc(r.code)}</span></td><td>${r.count}</td><td>${r.value === null ? "—" : r.value.toFixed(2)}</td><td>${r.threshold ?? "—"}</td></tr>`,
               )
               .join("")}</tbody>
-          </table>` : `<p class="muted">Không có lý do nào được ghi trong cảnh báo.</p>`}
+          </table>` : `<p class="muted">No reasons were recorded in the alerts.</p>`}
         </section>
         <section class="panel" aria-labelledby="alerts-title">
-          <h2 id="alerts-title">Cảnh báo liên quan</h2>
+          <h2 id="alerts-title">Related alerts</h2>
           <ol class="case-alerts">
             ${alerts
               .map(
@@ -519,7 +519,7 @@ function drawChart(features, context, alerts) {
     .join("");
 
   wrap.innerHTML = `
-    <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Biểu đồ giá và khối lượng">
+    <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Price and volume chart">
       <defs>
         <linearGradient id="area-fill" x1="0" x2="0" y1="0" y2="1">
           <stop offset="0" stop-color="var(--live)" stop-opacity="0.26"/>
@@ -561,7 +561,7 @@ function drawChart(features, context, alerts) {
     cDot.setAttribute("cy", p.y.toFixed(1));
     const feature = features.find((f) => f.window_start_ts_us === p.t);
     hint.textContent = feature
-      ? `${L.fmtClock(p.t)} · đóng cửa ${Number(feature.close).toPrecision(5)} · khối lượng ${L.fmtUsd(feature.volume_usd)} · thay đổi ${L.fmtPct(feature.price_change_pct)}`
+      ? `${L.fmtClock(p.t)} · close ${Number(feature.close).toPrecision(5)} · volume ${L.fmtUsd(feature.volume_usd)} · change ${L.fmtPct(feature.price_change_pct)}`
       : "";
   });
   svg.addEventListener("pointerleave", () => {
@@ -584,16 +584,16 @@ async function showFullPath(w) {
   if (!graph.path || !box || view.querySelector(".address")?.textContent !== w.address) return;
   box.innerHTML = graph.path.slice().reverse().map((a, i, all) => {
     const bad = i === all.length - 1;
-    const label = i === 0 ? "Ví này" : bad ? esc(L.sourceLabel(w.nearest_bad_source) || "ví bẩn") : "Trung gian";
+    const label = i === 0 ? "This wallet" : bad ? esc(L.sourceLabel(w.nearest_bad_source) || "flagged wallet") : "Intermediary";
     const node = `<a class="node ${bad ? "node-bad" : ""}" href="#/wallets/${encodeURIComponent(a)}"><span class="node-label">${label}</span><span class="node-addr">${esc(L.shortAddress(a))}</span></a>`;
-    return i === 0 ? node : `<div class="edge" style="--hops:1"><span class="hops">← tiền</span></div>${node}`;
+    return i === 0 ? node : `<div class="edge" style="--hops:1"><span class="hops">← funds</span></div>${node}`;
   }).join("");
   view.querySelector("#path-note")?.remove();
 }
 
 async function renderWallet(address) {
   walletInput.value = address;
-  view.innerHTML = `<section class="page" aria-busy="true"><p class="loading">Đang tra cứu ví…</p></section>`;
+  view.innerHTML = `<section class="page" aria-busy="true"><p class="loading">Looking up wallet…</p></section>`;
   let w;
   try {
     w = await getJSON(`/wallets/${encodeURIComponent(address)}/risk`);
@@ -601,12 +601,12 @@ async function renderWallet(address) {
     const notFound = err.status === 404;
     view.innerHTML = `
       <section class="page wallet">
-        ${backLink("#/feed", "← Luồng cảnh báo")}
-        <h1>Ví</h1>
+        ${backLink("#/feed", "← Alert feed")}
+        <h1>Wallet</h1>
         <p class="address">${esc(address)}</p>
         ${notFound
-          ? `<div class="notice"><strong>Chưa có dữ liệu rủi ro cho địa chỉ này.</strong>
-             <p>Đây <em>không</em> phải kết luận ví sạch. Địa chỉ chưa có trong bản xuất batch (nhãn OFAC, darklist, đồ thị dòng tiền).</p></div>`
+          ? `<div class="notice"><strong>No risk data for this address yet.</strong>
+             <p>This does <em>not</em> mean the wallet is clean. The address is not in the batch export yet (OFAC labels, darklist, fund-flow graph).</p></div>`
           : `<div class="notice is-error">${esc(errorText(err))}</div>`}
       </section>`;
     return () => {};
@@ -617,54 +617,54 @@ async function renderWallet(address) {
 
   view.innerHTML = `
     <section class="page wallet" aria-labelledby="wallet-title">
-      ${backLink("#/feed", "← Luồng cảnh báo")}
+      ${backLink("#/feed", "← Alert feed")}
       <header class="wallet-head">
         <div>
-          <p class="eyebrow-line">Ví Ethereum · dữ liệu tới ${esc(w.as_of_date)}</p>
-          <h1 id="wallet-title">Điểm rủi ro ví</h1>
+          <p class="eyebrow-line">Ethereum wallet · data as of ${esc(w.as_of_date)}</p>
+          <h1 id="wallet-title">Wallet risk score</h1>
           <p class="address">${esc(w.address)}</p>
-          ${w.is_exchange_wallet ? `<p class="notice-inline">Ví sàn. Rủi ro không lan truyền qua ví này (quy tắc BAT-09).</p>` : ""}
+          ${w.is_exchange_wallet ? `<p class="notice-inline">Exchange wallet. Risk does not propagate through this wallet (rule BAT-09).</p>` : ""}
         </div>
         ${ringHTML(w.risk_score, 132)}
       </header>
 
       <div class="wallet-grid">
         <section class="panel path-panel" aria-labelledby="path-title">
-          <h2 id="path-title">Đường tới ví bẩn gần nhất</h2>
+          <h2 id="path-title">Path to the nearest flagged wallet</h2>
           ${hasPath ? `
           <div class="path">
-            <a class="node node-self" href="#/wallets/${encodeURIComponent(w.address)}"><span class="node-label">Ví này</span><span class="node-addr">${esc(L.shortAddress(w.address))}</span></a>
-            <div class="edge" style="--hops:${w.hops_to_nearest_bad}"><span class="hops">${w.hops_to_nearest_bad} bước</span></div>
-            <a class="node node-bad" href="#/wallets/${encodeURIComponent(w.nearest_bad_address)}"><span class="node-label">${esc(L.sourceLabel(w.nearest_bad_source) || "ví bẩn")}</span><span class="node-addr">${esc(L.shortAddress(w.nearest_bad_address))}</span></a>
+            <a class="node node-self" href="#/wallets/${encodeURIComponent(w.address)}"><span class="node-label">This wallet</span><span class="node-addr">${esc(L.shortAddress(w.address))}</span></a>
+            <div class="edge" style="--hops:${w.hops_to_nearest_bad}"><span class="hops">${w.hops_to_nearest_bad} hops</span></div>
+            <a class="node node-bad" href="#/wallets/${encodeURIComponent(w.nearest_bad_address)}"><span class="node-label">${esc(L.sourceLabel(w.nearest_bad_source) || "flagged wallet")}</span><span class="node-addr">${esc(L.shortAddress(w.nearest_bad_address))}</span></a>
           </div>
-          <p class="muted" id="path-note">Chưa có đường đi từng bước (cần xuất cạnh đồ thị). Hiện chỉ có số bước và ví gần nhất.</p>`
-          : `<p class="muted">Không có ví bẩn nào trong đường đi đã biết.</p>`}
+          <p class="muted" id="path-note">The hop-by-hop path is not available yet (graph edges must be exported). Only the hop count and nearest wallet are shown.</p>`
+          : `<p class="muted">No flagged wallet on any known path.</p>`}
         </section>
 
         <section class="panel" aria-labelledby="taint-title">
-          <h2 id="taint-title">Mức nhiễm bẩn (taint)</h2>
+          <h2 id="taint-title">Taint</h2>
           <div class="taint">
             <div class="bar sev-${L.severityFromScore(w.taint_score)}"><span class="bar-fill" data-width="${Math.round(w.taint_score * 100)}"></span></div>
-            <p class="taint-value">${L.fmtScore(w.taint_score)} <span class="muted">trên thang 0 đến 1, lan truyền có suy giảm theo số bước</span></p>
+            <p class="taint-value">${L.fmtScore(w.taint_score)} <span class="muted">on a 0 to 1 scale, propagated with decay per hop</span></p>
           </div>
-          <h3>Nguồn nhãn</h3>
-          ${labels ? `<div class="badges">${labels}</div>` : `<p class="muted">Không có nhãn trực tiếp cho địa chỉ này.</p>`}
+          <h3>Label sources</h3>
+          ${labels ? `<div class="badges">${labels}</div>` : `<p class="muted">No direct labels for this address.</p>`}
         </section>
 
         <section class="panel" aria-labelledby="flows-title">
-          <h2 id="flows-title">Dòng tiền</h2>
+          <h2 id="flows-title">Fund flows</h2>
           <dl class="facts">
-            <div><dt>Tổng vào</dt><dd>${L.fmtUsd(w.total_in_usd)}</dd></div>
-            <div><dt>Tổng ra</dt><dd>${L.fmtUsd(w.total_out_usd)}</dd></div>
-            <div><dt>Số nguồn vào</dt><dd>${w.fan_in ?? "—"}</dd></div>
-            <div><dt>Số đích ra</dt><dd>${w.fan_out ?? "—"}</dd></div>
+            <div><dt>Total in</dt><dd>${L.fmtUsd(w.total_in_usd)}</dd></div>
+            <div><dt>Total out</dt><dd>${L.fmtUsd(w.total_out_usd)}</dd></div>
+            <div><dt>Fan-in</dt><dd>${w.fan_in ?? "—"}</dd></div>
+            <div><dt>Fan-out</dt><dd>${w.fan_out ?? "—"}</dd></div>
             <div><dt>PageRank</dt><dd>${w.pagerank === null || w.pagerank === undefined ? "—" : Number(w.pagerank).toExponential(2)}</dd></div>
-            <div><dt>Lần đầu thấy</dt><dd>${w.first_seen_ts_us ? esc(L.fmtDateTime(w.first_seen_ts_us)) : "—"}</dd></div>
-            <div><dt>Lần gần nhất</dt><dd>${w.last_seen_ts_us ? esc(L.fmtDateTime(w.last_seen_ts_us)) : "—"}</dd></div>
+            <div><dt>First seen</dt><dd>${w.first_seen_ts_us ? esc(L.fmtDateTime(w.first_seen_ts_us)) : "—"}</dd></div>
+            <div><dt>Last seen</dt><dd>${w.last_seen_ts_us ? esc(L.fmtDateTime(w.last_seen_ts_us)) : "—"}</dd></div>
           </dl>
         </section>
       </div>
-      <p class="footnote">Điểm được tính trong batch (R4), xuất ra MongoDB. Chỉ là tín hiệu để điều tra, không phải kết luận pháp lý về ví.</p>
+      <p class="footnote">Scores are computed in batch (R4) and exported to MongoDB. They are investigation signals only, not a legal finding about the wallet.</p>
     </section>`;
   if (hasPath && w.hops_to_nearest_bad > 0) showFullPath(w);
 
@@ -674,13 +674,13 @@ async function renderWallet(address) {
 
 // ---------- helpers for pages ----------
 
-function backLink(href = "#/feed", text = "← Luồng cảnh báo") {
+function backLink(href = "#/feed", text = "← Alert feed") {
   return `<a class="back" href="${href}">${esc(text)}</a>`;
 }
 
 function errorText(err) {
-  if (err instanceof ApiError) return err.status === 0 ? "Không kết nối được API." : `Lỗi ${err.status}: ${err.message}`;
-  return err?.message ?? "Lỗi không xác định.";
+  if (err instanceof ApiError) return err.status === 0 ? "Cannot connect to the API." : `Error ${err.status}: ${err.message}`;
+  return err?.message ?? "Unknown error.";
 }
 
 // ---------- router ----------
@@ -709,7 +709,7 @@ async function route() {
     a.classList.toggle("is-active", hit?.r.nav === a.dataset.nav);
   });
   if (!hit) {
-    view.innerHTML = `<section class="page">${emptyState("Không có trang này", "Chọn Luồng cảnh báo hoặc Hồ sơ ở thanh trên.")}</section>`;
+    view.innerHTML = `<section class="page">${emptyState("Page not found", "Choose Alert feed or Cases in the top bar.")}</section>`;
     return;
   }
   view.classList.remove("view-enter");

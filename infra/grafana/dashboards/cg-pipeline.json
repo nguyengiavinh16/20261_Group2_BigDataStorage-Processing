@@ -442,7 +442,7 @@
     {
       "type": "stat",
       "title": "Latency p95 (window end \u2192 alert)",
-      "description": "Target from team/03: p95 < 10 s in live mode",
+      "description": "Detector target: p95 < 10 s in live mode",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
