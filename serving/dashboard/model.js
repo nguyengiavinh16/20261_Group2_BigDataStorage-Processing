@@ -102,7 +102,7 @@ export function scorePanels(scores, features, summary) {
 }
 
 export async function renderModel({view, getJSON, emptyState}) {
-  view.innerHTML = '<section class="page ov ml-page"><h1>ML model · MLS-08</h1><p>Reading training results…</p></section>';
+  view.innerHTML = '<section class="page ov ml-page"><h1>ML model</h1><p>Reading training results…</p></section>';
   const root = view.firstElementChild;
   let alive = true;
   let generation = 0;
@@ -111,7 +111,7 @@ export async function renderModel({view, getJSON, emptyState}) {
     summary = await getJSON("/model/summary");
     if (!root.isConnected) return;
     if (summary.status !== "ready") {
-      root.innerHTML = `<h1>ML model · MLS-08</h1>${emptyState("No model results yet", summary.message ?? "Select a replay that has the MLS-08 model loaded. The live stream has no model scores yet.")}`;
+      root.innerHTML = `<h1>ML model</h1>${emptyState("No model results yet", summary.message ?? "Select a replay run that has a trained model loaded. The live stream has no model scores yet.")}`;
       return;
     }
     const demo = summary.evaluation_mode === "single_day_demo";

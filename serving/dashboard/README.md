@@ -1,34 +1,34 @@
-# Dashboard CryptoGuard
+# CryptoGuard dashboard
 
-JavaScript ES modules + SVG, FastAPI phục vụ ở `/ui/`, không cần build.
-Xem [hướng dẫn chạy](../README.md), [API](../API.md), [ADR và wireframe](DECISIONS.md).
+JavaScript ES modules + SVG, served by FastAPI at `/ui/`; no build step.
+See the [run guide](../README.md), the [API (Vietnamese)](../API.md) and the [ADR and wireframes (Vietnamese)](DECISIONS.md).
 
-- `#/feed`: alert feed REST + WebSocket, lọc severity/type/symbol, cursor tải thêm.
-  Sau khi lọc, các cảnh báo pump cùng run và case nằm trên một dòng với số
-  cảnh báo và mẫu có điểm cao nhất. Mở case để xem chi tiết. Mỗi case chỉ
-  bật thông báo pump critical đầu tiên trong 300 case gần nhất của phiên.
-  Pha xả, số liệu tổng hợp và bản ghi lưu trữ vẫn tính riêng từng cảnh báo.
-- `#/overview`: thống kê alert trong 14 ngày; replay lấy mốc từ alert mới nhất của run đang chọn.
-- `#/model`: kết quả MLS-08 từ MLflow đã lưu và điểm replay qua API; biểu đồ score, ngưỡng,
-  giá/volume, heatmap, SHAP, metric và phân chia dữ liệu; lọc mã và thời gian theo dữ liệu.
-- `#/cases`, `#/cases/<id>`: case và biểu đồ giá/volume ±30 phút, reasons/alert liên quan.
-- `#/wallets/<addr>`: risk, taint, nguồn nhãn, nearest bad và graph nếu R4 đã export cạnh.
-- `#/market`: top symbol/sàn theo feature có sẵn và heatmap volume_z giờ UTC.
-- `#/quality`: O7 theo nguồn/ngày. Link Grafana đọc cấu hình API `/settings`.
+- `#/feed`: REST + WebSocket alert feed, filterable by severity/type/symbol, with cursor-based "load more".
+  After filtering, pump alerts from the same run and case are collapsed into one row showing the
+  alert count and the highest-scoring sample. Open the case for details. Each case raises a
+  notification only for its first critical pump alert, among the 300 most recent cases in the session.
+  Dump phases, aggregate figures and stored records are still counted per alert.
+- `#/overview`: alert statistics over 14 days; in replay mode the time anchor is the latest alert of the selected run.
+- `#/model`: MLS-08 results from the stored MLflow model and replay scores via the API; charts for score, threshold,
+  price/volume, heatmap, SHAP, metrics and data split; symbol and time filters derived from the data.
+- `#/cases`, `#/cases/<id>`: cases with ±30-minute price/volume charts and related reasons/alerts.
+- `#/wallets/<addr>`: risk, taint, label source, nearest bad wallet and the graph if R4 has exported edges.
+- `#/market`: top symbols/venues by available features and a volume_z heatmap by UTC hour.
+- `#/quality`: O7 by source/day. The Grafana link comes from the API `/settings` config.
 
-Với dữ liệu đính kèm, chạy `bash serving/run-local.sh` và mở
+With the bundled data, run `bash serving/run-local.sh` and open
 <http://localhost:8000/ui/index.html?mode=replay&replay_run_id=r5-attached-gold-v1#/model>.
-`mode` và `replay_run_id` giữ nguyên trên mọi request/socket khi chuyển trang.
-`?demo=1` là dữ liệu giả dùng kiểm tra UI feed/case/wallet, không phải export Gold.
+`mode` and `replay_run_id` are preserved on every request/socket when navigating between pages.
+`?demo=1` serves synthetic data for testing the feed/case/wallet UI; it is not a Gold export.
 
-API transport có timeout, error status và reconnect WebSocket. Chuỗi dữ liệu đưa vào HTML đều escape.
-UI giữ microseconds khi gọi API và format ở rìa. 404 wallet không được trình bày như ví sạch.
-Ví ở export hiện tại có thể không có cạnh liên quan; trang ví hiển thị việc thiếu dữ liệu graph.
+The API transport handles timeouts, error statuses and WebSocket reconnects. All data strings inserted into HTML are escaped.
+The UI keeps microseconds when calling the API and formats only at the edge. A wallet 404 is never presented as a clean wallet.
+Wallets in the current export may have no related edges; the wallet page shows that graph data is missing.
 
 ```bash
 node --test serving/dashboard/test
 ```
 
-Test gồm helper, contract-shaped demo, transport giữ run, biểu đồ model và filter. Đã kiểm tra Chrome headless;
-SLA UI ≤2 giây/case <2 giây cần kiểm tra trên cluster thật. Fonts ngoài chỉ ảnh hưởng hình thức;
-CSS có font fallback để trang vẫn dùng được khi offline.
+Tests cover helpers, the contract-shaped demo, run-preserving transport, model charts and filters. Verified in headless Chrome;
+the UI SLA (≤2 s per case, <2 s) still needs to be checked on a real cluster. External fonts only affect appearance;
+the CSS has font fallbacks so the page remains usable offline.

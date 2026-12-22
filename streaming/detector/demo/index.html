@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="vi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CryptoGuard · Replay lịch sử</title>
+<title>CryptoGuard · Historical replay</title>
 <style>
   :root{color-scheme:dark;--bg:#0b1118;--card:#121c27;--line:#253546;--fg:#edf5fc;--muted:#a6b9cc;--cyan:#58e2c6;--gold:#ffcb75;--red:#ff9ca3}
   *{box-sizing:border-box}
@@ -80,58 +80,58 @@
 <div class="shell">
   <header>
     <div class="brand"><span class="mark" aria-hidden="true">↗</span>CryptoGuard <span class="muted">/ Replay</span></div>
-    <button class="primary" id="run" hidden>Chạy detector</button>
+    <button class="primary" id="run" hidden>Run detector</button>
   </header>
   <p id="status" class="status" aria-live="polite" hidden></p>
   <main id="main" hidden>
-    <div id="events" class="chooser" role="group" aria-label="Chọn sự kiện"></div>
-    <section class="hero" aria-label="Sự kiện được đối chiếu">
+    <div id="events" class="chooser" role="group" aria-label="Select event"></div>
+    <section class="hero" aria-label="Event under review">
       <div><h1 id="market"></h1><p id="subtitle" class="subtitle muted"></p></div>
-      <div class="event"><strong id="label"></strong><span class="muted">Mốc nhãn nghiên cứu</span></div>
+      <div class="event"><strong id="label"></strong><span class="muted">Research label time</span></div>
     </section>
     <section aria-labelledby="stream-title">
-      <h2 class="stream-title muted" id="stream-title">Luồng streaming</h2>
+      <h2 class="stream-title muted" id="stream-title">Streaming flow</h2>
       <div class="summary" id="summary"></div>
     </section>
     <div class="main-grid">
       <section class="card" aria-labelledby="chart-title">
         <div class="row">
-          <h2 id="chart-title">Giá, khối lượng và z-score</h2>
-          <div class="seg" aria-label="Chọn ngày" role="group">
-            <button type="button" data-day="event" aria-pressed="true">Ngày pump</button>
-            <button type="button" data-day="control" aria-pressed="false">Ngày đối chứng</button>
+          <h2 id="chart-title">Price, volume and z-score</h2>
+          <div class="seg" aria-label="Select day" role="group">
+            <button type="button" data-day="event" aria-pressed="true">Pump day</button>
+            <button type="button" data-day="control" aria-pressed="false">Control day</button>
           </div>
         </div>
-        <canvas class="plot" id="plot" role="img" aria-label="Giá đóng cửa tính bằng BTC và khối lượng USD cùng z-score theo phút UTC"></canvas>
+        <canvas class="plot" id="plot" role="img" aria-label="Close price in BTC, USD volume and z-score per UTC minute"></canvas>
         <div class="legend">
-          <span><i class="dot"></i>Giá đóng cửa (BTC)</span>
-          <span><i class="dot blue"></i>Khối lượng (USD)</span>
+          <span><i class="dot"></i>Close price (BTC)</span>
+          <span><i class="dot blue"></i>Volume (USD)</span>
           <span><i class="dot cyan-line"></i>Volume z-score</span>
-          <span><i class="dot gold"></i>Mốc nhãn / cảnh báo</span>
+          <span><i class="dot gold"></i>Label time / alert</span>
         </div>
         <div class="player">
-          <button type="button" id="play">Phát lại</button>
-          <input type="range" id="cursor" min="0" max="60" value="60" aria-label="Phút trong khung replay">
-          <select id="speed" aria-label="Tốc độ phát biểu đồ"><option value="1">1×</option><option value="2" selected>2×</option><option value="5">5×</option></select>
+          <button type="button" id="play">Play</button>
+          <input type="range" id="cursor" min="0" max="60" value="60" aria-label="Minute in the replay window">
+          <select id="speed" aria-label="Chart playback speed"><option value="1">1×</option><option value="2" selected>2×</option><option value="5">5×</option></select>
         </div>
         <p id="cursor-info" class="cursor mono" aria-live="off"></p>
       </section>
       <section class="card" aria-labelledby="alerts-title">
-        <div class="row"><h2 id="alerts-title">Cảnh báo trên Kafka</h2><select id="venue" aria-label="Nhóm cảnh báo"><option value="binance">Binance</option><option value="ALL">ALL</option></select></div>
+        <div class="row"><h2 id="alerts-title">Alerts on Kafka</h2><select id="venue" aria-label="Alert group"><option value="binance">Binance</option><option value="ALL">ALL</option></select></div>
         <div class="alerts" id="alerts"></div>
         <div id="diagnosis"></div>
       </section>
     </div>
     <div class="lower">
-      <section class="card" aria-labelledby="runs-title"><h2 id="runs-title">Đối chiếu hai lần chạy</h2><div id="runs"></div></section>
-      <section class="card" aria-labelledby="metrics-title"><h2 id="metrics-title">Kết quả theo nhãn</h2><div id="metrics"></div></section>
+      <section class="card" aria-labelledby="runs-title"><h2 id="runs-title">Comparison of two runs</h2><div id="runs"></div></section>
+      <section class="card" aria-labelledby="metrics-title"><h2 id="metrics-title">Results against the label</h2><div id="metrics"></div></section>
     </div>
     <details class="source">
-      <summary id="source-title">Nguồn dữ liệu và offset Kafka</summary>
+      <summary id="source-title">Data sources and Kafka offsets</summary>
       <div id="sources"></div>
     </details>
   </main>
-  <div class="card empty" id="empty" hidden>Chưa có kết quả replay. Chạy detector từ trang demo local hoặc theo lệnh trong README M12.</div>
+  <div class="card empty" id="empty" hidden>No replay results yet. Run the detector from the local demo page or with the commands in README section M12.</div>
 </div>
 <script id="replay-data" type="application/json"><!--REPLAY_DATA-->null</script>
 <script>
@@ -170,56 +170,56 @@ function renderReport() {
   for(const id of ["summary","runs","metrics","sources","alerts","diagnosis"]) byId(id).replaceChildren();
   delete byId("alerts").dataset.items;
   byId("main").hidden = false;
-  byId("stream-title").textContent = local ? "Replay Python · Dữ liệu lịch sử, baseline trong bộ nhớ" : "Replay Kafka · Flink · Redis";
-  byId("alerts-title").textContent = local ? "Cảnh báo mô phỏng" : "Cảnh báo trên Kafka";
-  byId("runs-title").textContent = local ? "Dữ liệu theo ngày UTC" : "Đối chiếu hai lần chạy";
-  byId("source-title").textContent = local ? "Nguồn và kiểm tra SHA-256" : "Nguồn dữ liệu và offset Kafka";
+  byId("stream-title").textContent = local ? "Python replay · historical data, in-memory baseline" : "Replay Kafka · Flink · Redis";
+  byId("alerts-title").textContent = local ? "Simulated alerts" : "Alerts on Kafka";
+  byId("runs-title").textContent = local ? "Data per UTC day" : "Comparison of two runs";
+  byId("source-title").textContent = local ? "Sources and SHA-256 checks" : "Data sources and Kafka offsets";
   byId("market").textContent = report.symbol.replace("-", " / ");
-  byId("subtitle").textContent = "Replay giao dịch lịch sử · Binance Spot · " + report.event_day;
+  byId("subtitle").textContent = "Historical trade replay · Binance Spot · " + report.event_day;
   byId("label").textContent = timeOf(report.label_ts_us) + " UTC";
   const latest = report.runs.at(-1), evaluation = report.evaluation;
   const cases = new Set(report.alerts.map(a=>a.record.case_id)).size;
   const topic = suffix => latest.offsets.find(item=>item.topic.endsWith(suffix))?.topic ?? "";
   for (const [label,value,note] of [
-    [local?"Đầu vào":"Kafka · Đầu vào", fa(latest.trades)+" trade", local?"Ngày đối chứng và ngày pump":topic("canonical.trades.v1")],
-    [local?"Cửa sổ 1 phút":"Flink · Tính feature", fa(latest.features)+" feature", "Binance và ALL"],
-    [local?"Kết quả":"Kafka · Cảnh báo", fa(latest.alerts)+" alert", (local?"Pump và dump":topic("alerts.v1"))+" · "+fa(cases)+" case"],
-    ["Độ trễ theo nhãn", evaluation.median_delay_s === null ? "—" : fa(evaluation.median_delay_s)+" s", "Mốc nhãn → cuối cửa sổ phát hiện"]
+    [local?"Input":"Kafka · Input", fa(latest.trades)+" trades", local?"Control day and pump day":topic("canonical.trades.v1")],
+    [local?"1-minute windows":"Flink · Features", fa(latest.features)+" features", "Binance and ALL"],
+    [local?"Results":"Kafka · Alerts", fa(latest.alerts)+" alerts", (local?"Pump and dump":topic("alerts.v1"))+" · "+fa(cases)+" cases"],
+    ["Delay vs. label", evaluation.median_delay_s === null ? "—" : fa(evaluation.median_delay_s)+" s", "Label time → end of the detecting window"]
   ]) {
     const item = node("div","stat");
     item.append(node("span","",label),node("strong","",value),node("small","",note));
     byId("summary").append(item);
   }
   if(local){
-    byId("runs").append(table(["Ngày","Vai trò","Giao dịch"],[
-      [report.baseline_day,"Tính baseline",fa(report.trade_counts[report.baseline_day])],
-      [report.control_day,"Đối chứng",fa(report.trade_counts[report.control_day])],
-      [report.event_day,"Có nhãn pump",fa(report.trade_counts[report.event_day])]
+    byId("runs").append(table(["Day","Role","Trades"],[
+      [report.baseline_day,"Baseline",fa(report.trade_counts[report.baseline_day])],
+      [report.control_day,"Control",fa(report.trade_counts[report.control_day])],
+      [report.event_day,"Labelled pump",fa(report.trade_counts[report.event_day])]
     ]));
-    byId("runs").append(node("p","result-note muted","Chạy logic Python theo thứ tự thời gian. Chưa kiểm chứng Kafka, watermark hoặc độ trễ live."));
+    byId("runs").append(node("p","result-note muted","Python logic run in event-time order. Kafka, watermarks and live latency are not exercised."));
   } else {
     const rows=report.runs.map(r=>{
       const diff=Object.keys(r.python_parity ?? {}).filter(k=>!r.python_parity[k]);
-      const comparison=!r.python_parity?"Chưa đo":diff.length?"Lệch "+diff.join(", "):"Khớp";
-      return [r.speed ? fa(r.speed)+"×" : "Không chờ", fa(r.send_seconds)+" s",fa(r.flink_seconds)+" s",fa(r.features),fa(r.alerts),comparison];
+      const comparison=!r.python_parity?"Not measured":diff.length?"Differs: "+diff.join(", "):"Match";
+      return [r.speed ? fa(r.speed)+"×" : "No pacing", fa(r.send_seconds)+" s",fa(r.flink_seconds)+" s",fa(r.features),fa(r.alerts),comparison];
     });
-    byId("runs").append(table(["Tốc độ nạp","Nạp","Flink","Feature","Alert","So với Python"],rows));
+    byId("runs").append(table(["Load speed","Load","Flink","Features","Alerts","vs. Python"],rows));
     const same = report.parity.alerts && report.parity.features;
-    byId("runs").append(node("p","result-note "+(same?"accent":"muted"),same ? "Hai lượt Flink khớp nội dung feature và cảnh báo." : "Hai lượt Flink có chênh lệch nội dung."));
-    byId("runs").append(node("p","result-note muted","So toàn bộ cửa sổ với Python, kể cả ngày đối chứng. Tốc độ chỉ áp dụng khi nạp vào Kafka trước khi chạy Flink."));
+    byId("runs").append(node("p","result-note "+(same?"accent":"muted"),same ? "Both Flink runs produced identical features and alerts." : "The two Flink runs differ."));
+    byId("runs").append(node("p","result-note muted","Every window is compared with Python, including the control day. The speed only applies to loading Kafka before Flink runs."));
   }
-  byId("runs").append(node("p","result-note muted","Run đang hiển thị "+latest.run_id));
-  byId("metrics").append(table(["Chỉ số","Binance"],[
+  byId("runs").append(node("p","result-note muted","Showing run "+latest.run_id));
+  byId("metrics").append(table(["Metric","Binance"],[
     ["Recall",pct(evaluation.recall)+" ("+evaluation.detected_events+"/"+evaluation.events+")"],
     ["Precision",evaluation.ranked_alerts ? pct(evaluation.precision) : "—"],
-    ["Precision@5",evaluation.ranked_alerts ? pct(evaluation.precision_at_5)+" · "+evaluation.ranked_alerts+" alert" : "— Chưa có cảnh báo pump"],
-    ["Alert pump ngày đối chứng",fa(evaluation.control_pump_alerts)],
-    ["Alert pump ngoài khung nhãn / ngày",fa(evaluation.false_alerts_per_day)]
+    ["Precision@5",evaluation.ranked_alerts ? pct(evaluation.precision_at_5)+" · "+evaluation.ranked_alerts+" alerts" : "— No pump alert yet"],
+    ["Pump alerts on the control day",fa(evaluation.control_pump_alerts)],
+    ["Pump alerts outside the label window / day",fa(evaluation.false_alerts_per_day)]
   ]));
-  byId("metrics").append(node("p","result-note muted","Kết quả riêng cho ca này, chỉ chấm Binance từ −10 đến +30 phút. Phép thử ±30 phút: "+(report.smoke_pass?"có tín hiệu.":"không có tín hiệu.")));
+  byId("metrics").append(node("p","result-note muted","Results for this event only, Binance scored from −10 to +30 minutes. ±30-minute check: "+(report.smoke_pass?"signal found.":"no signal.")));
   const src = byId("sources"), files = node("ul");
-  src.append(node("p","result-note","Baseline từ "+report.baseline_day+" UTC. Các ngày kiểm tra là "+report.control_day+" và "+report.event_day+". Khối lượng USD dùng BTCUSDT đóng nến phút trước."));
-  src.append(node("p","result-note","Baseline giờ "+timeOf(report.label_ts_us).slice(0,2)+" UTC có "+(report.baseline?.n_windows ?? 0)+" cửa sổ. Rule "+report.rules.pump_rule.version+" / "+report.rules.dump_rule.version+"."));
+  src.append(node("p","result-note","Baseline from "+report.baseline_day+" UTC. Test days: "+report.control_day+" and "+report.event_day+". USD volume uses the previous-minute BTCUSDT close."));
+  src.append(node("p","result-note","The "+timeOf(report.label_ts_us).slice(0,2)+":00 UTC baseline has "+(report.baseline?.n_windows ?? 0)+" windows. Rules "+report.rules.pump_rule.version+" / "+report.rules.dump_rule.version+"."));
   for (const file of report.source_files) {
     const item=node("li"), link=node("a","",file.url.split("/").at(-1));
     link.href=file.url;link.rel="noopener noreferrer";link.target="_blank";
@@ -230,14 +230,14 @@ function renderReport() {
   if(local) return;
   for (const run of report.runs) {
     src.append(node("h3","mono",run.run_id));
-    src.append(table(["Topic","Partition","Offset đầu","Offset cuối (loại trừ)"],
+    src.append(table(["Topic","Partition","First offset","End offset (exclusive)"],
       run.offsets.filter(r=>r.end_exclusive>r.start).map(r=>[r.topic,r.partition,r.start,r.end_exclusive])));
     if (!run.alert_rows) continue;
     if (run.alert_rows.length) {
-      src.append(table(["Case ID","Loại","Alert ID","Partition / offset"],
+      src.append(table(["Case ID","Type","Alert ID","Partition / offset"],
         run.alert_rows.map(({record:a,partition,offset})=>[a.case_id,a.alert_type,a.alert_id,partition+" / "+offset])));
     } else {
-      src.append(node("p","result-note muted","Không có cảnh báo trong lượt này. Đã đọc "+fa(run.features)+" feature từ Kafka."));
+      src.append(node("p","result-note muted","No alerts in this run. Read "+fa(run.features)+" features from Kafka."));
     }
   }
 }
@@ -303,7 +303,7 @@ function draw() {
   if (selectedDay==="event") {
     ctx.strokeStyle="#ffcb75";ctx.setLineDash([4,5]);ctx.beginPath();
     ctx.moveTo(x(center),top);ctx.lineTo(x(center),zBottom);ctx.stroke();ctx.setLineDash([]);
-    ctx.fillStyle="#ffcb75";ctx.fillText("Nhãn "+timeOf(center),Math.min(x(center)+5,right-80),top-5);
+    ctx.fillStyle="#ffcb75";ctx.fillText("Label "+timeOf(center),Math.min(x(center)+5,right-80),top-5);
   }
   for (const alert of alerts.filter(a=>a.record.window_end_ts_us<=cursor+minute)) {
     const f=points.find(p=>p.window_start_ts_us===alert.record.window_start_ts_us);
@@ -313,32 +313,32 @@ function draw() {
   }
   const snapshot=visible.at(-1);
   byId("cursor-info").textContent=timeOf(cursor)+" UTC"+(snapshot
-    ? "  ·  "+snapshot.close.toFixed(8)+" BTC  ·  "+(snapshot.volume_usd==null?"—":fa(snapshot.volume_usd))+" USD  ·  z "+(snapshot.volume_z==null?"—":fa(snapshot.volume_z))+"  ·  "+snapshot.trade_count+" trade"
-    : "  ·  chưa có giao dịch");
+    ? "  ·  "+snapshot.close.toFixed(8)+" BTC  ·  "+(snapshot.volume_usd==null?"—":fa(snapshot.volume_usd))+" USD  ·  z "+(snapshot.volume_z==null?"—":fa(snapshot.volume_z))+"  ·  "+snapshot.trade_count+" trades"
+    : "  ·  no trades yet");
   const detail=byId("diagnosis");
   detail.replaceChildren();
   const focus=visible.find(p=>p.window_start_ts_us===center) ?? snapshot;
   if(focus){
     const rule=report.rules.pump_rule;
-    detail.append(node("h3","result-note","Điều kiện pump lúc "+timeOf(focus.window_start_ts_us)+" UTC"));
+    detail.append(node("h3","result-note","Pump conditions at "+timeOf(focus.window_start_ts_us)+" UTC"));
     const tests=[
       ["Volume z",focus.volume_z,rule.volume_z_min,1,""],
-      ["Giá tăng",focus.price_change_pct,rule.price_change_pct_min,1,"%"],
-      ["Tỷ lệ mua",focus.taker_buy_ratio,rule.taker_buy_ratio_min,100,"%"],
-      ["Số lệnh",focus.trade_count,rule.min_trades,1,""]
+      ["Price change",focus.price_change_pct,rule.price_change_pct_min,1,"%"],
+      ["Taker-buy ratio",focus.taker_buy_ratio,rule.taker_buy_ratio_min,100,"%"],
+      ["Trades",focus.trade_count,rule.min_trades,1,""]
     ];
-    const checks=table(["Chỉ số","Thực tế","Tối thiểu"], tests.map(([name,v,t,m,u])=>[name,v==null?"—":fa(v*m)+u,fa(t*m)+u]));
+    const checks=table(["Metric","Actual","Minimum"], tests.map(([name,v,t,m,u])=>[name,v==null?"—":fa(v*m)+u,fa(t*m)+u]));
     const failed=[];
     tests.forEach(([name,v,t],i)=>{if(v==null || v<t){checks.rows[i+1].className="threshold";failed.push(name.toLowerCase());}});
-    detail.append(checks,node("p","result-note muted",failed.length?"Chưa đạt tại phút này · "+failed.join(", "):"Đủ bốn điều kiện tại phút này."));
+    detail.append(checks,node("p","result-note muted",failed.length?"Not met at this minute · "+failed.join(", "):"All four conditions met at this minute."));
     if(selectedDay==="event" && cursor===end){
       const scored=visible.filter(f=>f.window_start_ts_us>=center-10*minute);
       if(scored.length){
         const peak=Math.max(...scored.map(f=>f.price_change_pct));
         const missing=scored.filter(f=>f.volume_z==null).length;
-        detail.append(node("p","result-note muted","Từ −10 đến +30 phút có "+scored.length+
-          " cửa sổ giao dịch. Mức tăng giá cao nhất trong một phút là "+fa(peak)+"%. "+
-          (missing ? missing+" cửa sổ thiếu z-score." : "")));
+        detail.append(node("p","result-note muted","From −10 to +30 minutes there are "+scored.length+
+          " trading windows. The largest one-minute price rise is "+fa(peak)+"%. "+
+          (missing ? missing+" windows have no z-score." : "")));
       }
     }
   }
@@ -349,7 +349,7 @@ function renderAlerts(alerts) {
   const root=byId("alerts"), signature=alerts.map(a=>a.record.alert_id).join(",");
   if (root.dataset.items===signature) return;
   root.dataset.items=signature;root.replaceChildren();
-  if (!alerts.length) root.append(node("p","muted","Không có cảnh báo ở khung đang xem."));
+  if (!alerts.length) root.append(node("p","muted","No alerts in the current view."));
   for (const [index,evidence] of alerts.entries()) {
     const alert=evidence.record, dump=alert.alert_type==="DUMP_PHASE";
     const item=node("details","alert"), title=node("summary","","");
@@ -357,7 +357,7 @@ function renderAlerts(alerts) {
     title.append(node("span","pill"+(dump?" dump":""),dump?"DUMP":"PUMP"),document.createTextNode(timeOf(alert.window_start_ts_us)+" UTC · "+pct(alert.risk_score)));
     const list=node("ul");
     for (const reason of alert.reasons) list.append(node("li","",reason.code+" · "+reason.value+(reason.threshold===null?"":" / "+reason.threshold)));
-    item.append(title,node("p","meta","Cửa sổ "+timeOf(alert.window_start_ts_us)+"–"+timeOf(alert.window_end_ts_us)+" UTC"),
+    item.append(title,node("p","meta","Window "+timeOf(alert.window_start_ts_us)+"–"+timeOf(alert.window_end_ts_us)+" UTC"),
       node("p","meta mono",alert.case_id),list,
       node("p","meta mono",evidence.topic ? evidence.topic+" / p"+evidence.partition+" / offset "+evidence.offset : "Baseline · "+alert.evidence.baseline_source));
     root.append(item);
@@ -365,12 +365,12 @@ function renderAlerts(alerts) {
 }
 
 function pause() {
-  clearInterval(timer);timer=null;byId("play").textContent="Phát lại";
+  clearInterval(timer);timer=null;byId("play").textContent="Play";
 }
 byId("play").addEventListener("click",()=>{
   if(timer){pause();return;}
   if(Number(byId("cursor").value)>=60) byId("cursor").value=0;
-  byId("play").textContent="Tạm dừng";
+  byId("play").textContent="Pause";
   draw();
   timer=setInterval(()=>{
     byId("cursor").valueAsNumber+=1;draw();
@@ -384,17 +384,17 @@ for (const button of document.querySelectorAll("[data-day]")) button.addEventLis
   selectedDay=button.dataset.day;pause();byId("cursor").value=60;
   for (const option of document.querySelectorAll("[data-day]")) option.setAttribute("aria-pressed",String(option===button));
   const day=selectedDay==="event"?report.event_day:report.control_day;
-  byId("subtitle").textContent="Replay giao dịch lịch sử · Binance Spot · "+day;
+  byId("subtitle").textContent="Historical trade replay · Binance Spot · "+day;
   draw();
 });
 
 if(report){
   if(reports.length>1){
     const root=byId("events");
-    root.append(node("span","","Sự kiện"));
+    root.append(node("span","","Events"));
     for(const item of reports){
       const hits=item.evaluation.detected_events;
-      const button=node("button","",item.symbol+" · "+(hits?"Phát hiện":"Bỏ sót"));
+      const button=node("button","",item.symbol+" · "+(hits?"Detected":"Missed"));
       button.setAttribute("aria-pressed",String(item===report));
       button.addEventListener("click",()=>{
         pause();report=item;selectedDay="event";byId("cursor").value=60;byId("venue").value="binance";
@@ -418,19 +418,19 @@ if(location.protocol==="http:" && location.hostname==="127.0.0.1"){
       const body=await response.json();
       if(body.state==="running"){
         button.disabled=true;status.hidden=false;
-        status.textContent="Đang nạp dữ liệu và chạy replay…";
+        status.textContent="Loading data and running the replay…";
         setTimeout(()=>watch(true),1000);
       }else if(body.state==="done" && waiting) location.reload();
       else {
         button.disabled=false;
-        if (body.state==="error"){status.hidden=false;status.textContent="Replay gặp lỗi. Xem log trong terminal.";}
+        if (body.state==="error"){status.hidden=false;status.textContent="The replay failed. See the terminal log.";}
       }
     }catch{button.hidden=true;}
   };
   button.addEventListener("click",async()=>{
     button.disabled=true;
     try {const response=await fetch("/api/replay",{method:"POST"});if(!response.ok && response.status!==409) throw Error();await watch(true);}
-    catch{button.disabled=false;status.hidden=false;status.textContent="Không thể bắt đầu replay.";}
+    catch{button.disabled=false;status.hidden=false;status.textContent="Could not start the replay.";}
   });
   watch();
 }

@@ -927,7 +927,7 @@ python -m detector.demo --engine flink --event GVT --event GTO --cache-only --se
 
 Open `streaming/detector/demo/replay-local.html` to inspect the latest
 actual result and play the two timelines offline. With `--serve`,
-open `http://127.0.0.1:8746/` and click **Chạy detector**. The server
+open `http://127.0.0.1:8746/` and click **Run detector**. The server
 uses the same runner and loads the new report when all jobs finish.
 The output HTML and archive cache are local artifacts.
 

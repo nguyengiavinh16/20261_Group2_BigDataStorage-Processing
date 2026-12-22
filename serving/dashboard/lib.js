@@ -55,20 +55,20 @@ export const ALERT_TYPE_LABEL = {
   PUMP_SUSPECTED: "Suspected pump",
   DUMP_PHASE: "Dump phase",
   WASH_TRADING_SUSPECTED: "Suspected wash trading",
-  CROSS_VENUE_DIVERGENCE: "Cross-venue divergence",
+  CROSS_VENUE_DIVERGENCE: "Cross-exchange divergence",
   SPOOFING_SUSPECTED: "Suspected spoofing",
-  RISKY_INFLOW_TO_EXCHANGE: "Risky inflow to exchange",
+  RISKY_INFLOW_TO_EXCHANGE: "High-risk inflow to exchange",
 };
 
 export const REASON_LABEL = {
-  VOLUME_Z_HIGH: "Volume above baseline",
+  VOLUME_Z_HIGH: "Abnormal volume vs. baseline",
   PRICE_SPIKE: "Price spike",
-  TAKER_BUY_DOMINANT: "Taker buys dominant",
+  TAKER_BUY_DOMINANT: "Taker-buy dominance",
   INCOMPLETE_WINDOW: "Incomplete window",
   PRICE_DROP_AFTER_PUMP: "Price drop after pump",
-  CROSS_VENUE_DIVERGENCE: "Price divergence across venues",
+  CROSS_VENUE_DIVERGENCE: "Cross-exchange price divergence",
   NO_NEWS: "No news",
-  RISKY_INFLOW_TO_EXCHANGE: "Risky inflow to exchange",
+  RISKY_INFLOW_TO_EXCHANGE: "High-risk inflow to exchange",
   MODEL_SCORE_HIGH: "High model score",
 };
 
@@ -128,10 +128,10 @@ export function fmtAgo(tsUs, nowUs) {
   if (secs < 10) return "just now";
   if (secs < 60) return `${secs}s ago`;
   const mins = Math.floor(secs / 60);
-  if (mins < 60) return `${mins} min ago`;
+  if (mins < 60) return `${mins}m ago`;
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} h ago`;
-  return `${Math.floor(hours / 24)} d ago`;
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
 }
 
 export function fmtUsd(value) {
