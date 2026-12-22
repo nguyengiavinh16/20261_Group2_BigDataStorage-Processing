@@ -8,7 +8,7 @@
 #   buildkit    BuildKit daemon writing images into containerd (k8s.io); socket group cg-build
 #   init        kubeadm init with infra/vps/kubeadm-config.yaml.tmpl + audit log; kubeconfig for root/ADMIN_USER
 #   addons      flannel (CNI) + local-path-provisioner as the default StorageClass
-#   harden      SSH keys only, no root login, AllowGroups cg, tunnel ports limited per user, fail2ban, ufw (22 only)
+#   harden      SSH keys only, no root login, AllowGroups cg, tunnel ports limited per user, fail2ban, ufw (22 + pod network)
 #   all         prereqs containerd kube buildkit init addons   (harden stays a separate, deliberate step)
 #   reset       kubeadm reset (deletes the cluster and its PVC data): needs CONFIRM=yes
 # Versions: infra/versions.env. Downloads are checked against the published sha256 when there is one.
@@ -281,12 +281,15 @@ EOF
   printf '[sshd]\nenabled = true\nmaxretry = 5\nbantime = 1h\n' >/etc/fail2ban/jail.d/cryptoguard.local
   systemctl enable --now fail2ban
   systemctl restart fail2ban
-  log "ufw: only SSH is open"
+  log "ufw: only SSH is open from outside; pods may reach the host"
   # Pod traffic is forwarded by the host; NodePorts are already limited by kube-proxy nodePortAddresses.
   sed -i 's/^DEFAULT_FORWARD_POLICY=.*/DEFAULT_FORWARD_POLICY="ACCEPT"/' /etc/default/ufw
   ufw default deny incoming
   ufw default allow outgoing
   ufw allow OpenSSH
+  # Pods reach host services through INPUT: the API server (kubernetes Service -> node:6443),
+  # kubelet 10250 and node-exporter 9100 for Prometheus. Without this, operators time out.
+  ufw allow from 10.244.0.0/16 comment 'pod network (flannel podSubnet)'
   ufw --force enable
   ufw status verbose
 }

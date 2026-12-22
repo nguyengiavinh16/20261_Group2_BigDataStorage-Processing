@@ -53,10 +53,10 @@ footer{max-width:1240px;margin:40px auto;padding:0 20px;color:var(--mute);font-s
 </head>
 <body>
 <header><div>
-  <span class="status">Áp dụng khi R1 chạy xong docs/vps-setup.md (kubeadm, không Docker)</span>
+  <span class="status">VPS đã dựng (kubeadm, không Docker). R1 tạo tài khoản khi nhận được public key của bạn</span>
   <h1>Mỗi người một tài khoản, chỉ ghi được phần việc của mình</h1>
   <p class="lede">VPS dùng chung cho cả 5 người, nhưng không ai dùng chung mật khẩu hay quyền root. Bạn vào bằng <b>SSH key của riêng bạn</b>, chạy <code>kubectl</code> bằng <b>chứng chỉ của riêng bạn</b>, và chỉ ghi được vào namespace của vai trò mình. Muốn biết hệ thống có khỏe không, mở <b>Grafana</b> trước tiên.</p>
-  <p class="lede"><b>Việc của bạn ngay bây giờ:</b> tạo SSH key, gửi <i>public key</i> cho R1 (mục <a href="#prep">Chuẩn bị</a>). Không cần cài thêm gì khác.</p>
+  <p class="lede"><b>Việc của bạn ngay bây giờ:</b> tạo SSH key và gửi <i>public key</i> cho R1 (mục <a href="#prep">Chuẩn bị</a>, 5 phút). R1 trả lời bằng IP của VPS và tên tài khoản của bạn (r2…r5). Không cần cài thêm phần mềm nào.</p>
 
   <div class="layers" aria-label="Các lớp truy cập, từ ngoài vào trong">
     <div class="layer"><b>1. Contabo panel</b><small>Thuê, cài lại, snapshot, console cứu hộ.</small><div class="who">R1 + 1 người dự phòng</div></div>
@@ -68,17 +68,26 @@ footer{max-width:1240px;margin:40px auto;padding:0 20px;color:var(--mute);font-s
 </div></header>
 
 <nav><div class="scroll">
-  <a href="#prep">Chuẩn bị</a><a href="#matrix">Phân quyền</a><a href="#connect">Kết nối lần đầu</a><a href="#urls">Địa chỉ</a><a href="#watch">Theo dõi</a><a href="#daily">Lệnh hằng ngày</a><a href="#rules">Quy tắc</a><a href="#admin">Việc của R1</a>
+  <a href="#prep">Chuẩn bị</a><a href="#matrix">Phân quyền</a><a href="#connect">Kết nối lần đầu</a><a href="#urls">Địa chỉ</a><a href="#watch">Theo dõi</a><a href="#daily">Lệnh hằng ngày</a><a href="#rules">Quy tắc</a><a href="#trouble">Khi không vào được</a><a href="#admin">Việc của R1</a>
 </div></nav>
 
 <main>
 <section id="prep">
-<h2>Chuẩn bị trên laptop (mỗi người, 10 phút)</h2>
-<p><b>1. Tạo SSH key</b> (Windows PowerShell, macOS và Linux dùng cùng lệnh). Đặt passphrase cho key.</p>
-<div class="wrap"><pre><code>ssh-keygen -t ed25519 -C "r3@cryptoguard"
-cat ~/.ssh/id_ed25519.pub</code></pre></div>
-<p>Gửi <b>dòng in ra của file <code>.pub</code></b> cho R1 qua tin nhắn riêng. Không bao giờ gửi file không có đuôi <code>.pub</code>: đó là khóa bí mật.</p>
-<p><b>2. Cài <code>kubectl</code> trên laptop</b> là tùy chọn. Cách mặc định là SSH vào VPS rồi chạy <code>kubectl</code> ở đó, kubeconfig đã có sẵn trong thư mục home của bạn.</p>
+<h2>Chuẩn bị trên laptop (mỗi người, 5 phút)</h2>
+<p>Windows: mở <b>PowerShell</b> (hoặc Windows Terminal); lệnh <code>ssh</code> có sẵn trên Windows 10/11. macOS, Linux: mở Terminal. Các ví dụ dưới dùng <code>r3</code>, thay bằng tài khoản của bạn.</p>
+<p><b>1. Tạo SSH key tên <code>cryptoguard</code></b> trong thư mục <code>.ssh</code>. Khi được hỏi, đặt một passphrase (mật khẩu của key) và nhớ nó.</p>
+<div class="wrap"><pre><code># Windows PowerShell
+ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\cryptoguard -C "r3@cryptoguard"
+# macOS / Linux
+ssh-keygen -t ed25519 -f ~/.ssh/cryptoguard -C "r3@cryptoguard"</code></pre></div>
+<p>Lệnh tạo hai file: <code>cryptoguard</code> là <b>khóa bí mật</b>, chỉ nằm trên laptop của bạn; <code>cryptoguard.pub</code> là khóa công khai để gửi đi.</p>
+<div class="note"><b>Để key trong thư mục <code>.ssh</code>, không bao giờ trong thư mục repo.</b> Một lệnh <code>git add -A</code> là khóa bí mật lên GitHub. Không gửi file không có đuôi <code>.pub</code> cho bất kỳ ai, kể cả R1.</div>
+<p><b>2. Gửi public key cho R1</b> qua tin nhắn riêng: in nội dung, copy đúng <b>một dòng</b> bắt đầu bằng <code>ssh-ed25519</code>.</p>
+<div class="wrap"><pre><code># Windows PowerShell
+Get-Content $env:USERPROFILE\.ssh\cryptoguard.pub
+# macOS / Linux
+cat ~/.ssh/cryptoguard.pub</code></pre></div>
+<p><b>3. Chờ R1 gửi lại</b> IP của VPS và tên tài khoản (r2…r5). Cài <code>kubectl</code> trên laptop là không cần: bạn chạy <code>kubectl</code> ngay trên VPS.</p>
 </section>
 
 <section id="matrix">
@@ -99,11 +108,11 @@ cat ~/.ssh/id_ed25519.pub</code></pre></div>
 
 <section id="connect">
 <h2>Kết nối lần đầu</h2>
-<p>Thêm đoạn này vào <code>~/.ssh/config</code> trên laptop (Windows: <code>C:\Users\&lt;tên&gt;\.ssh\config</code>). Đổi <code>r3</code> thành tài khoản của bạn, IP do R1 gửi riêng:</p>
+<p><b>1. Tạo file cấu hình SSH</b> để chỉ cần gõ <code>ssh cg-vps</code>. Windows: mở Notepad, dán nội dung dưới, chọn <i>Save as</i>, thư mục <code>C:\Users\&lt;tên-bạn&gt;\.ssh\</code>, tên file <code>config</code>, mục <i>Save as type</i> chọn <b>All files</b> (để không thành <code>config.txt</code>). macOS, Linux: file <code>~/.ssh/config</code>. Đổi IP và <code>r3</code>:</p>
 <div class="wrap"><pre><code>Host cg-vps
   HostName &lt;IP-của-VPS&gt;
   User r3
-  IdentityFile ~/.ssh/id_ed25519
+  IdentityFile ~/.ssh/cryptoguard
   ServerAliveInterval 30
   # mở sẵn tunnel tới các giao diện mỗi lần ssh cg-vps
   LocalForward 30300 127.0.0.1:30300
@@ -111,12 +120,13 @@ cat ~/.ssh/id_ed25519.pub</code></pre></div>
   LocalForward 30500 127.0.0.1:30500
   LocalForward 30901 127.0.0.1:30901
   LocalForward 30800 127.0.0.1:30800</code></pre></div>
-<p>Từ giờ <code>ssh cg-vps</code> vừa mở shell trên VPS, vừa mở tunnel. Giữ cửa sổ đó, rồi mở các địa chỉ <code>http://localhost:…</code> ở mục dưới trên trình duyệt của laptop. Kiểm tra:</p>
+<p><b>2. Đăng nhập lần đầu.</b> Lần đầu SSH hỏi <code>Are you sure you want to continue connecting (yes/no)?</code>: gõ <code>yes</code>. Sau đó nhập <b>passphrase của key</b> (không hiện ký tự khi gõ). Bạn đăng nhập bằng tài khoản của mình; <b>root và mật khẩu không đăng nhập được</b>, và <b>5 lần sai liên tiếp sẽ khóa IP của bạn 1 giờ</b>.</p>
+<p><code>ssh cg-vps</code> vừa mở shell trên VPS, vừa mở tunnel. Giữ cửa sổ đó, rồi mở các địa chỉ <code>http://localhost:…</code> ở mục dưới trên trình duyệt của laptop. Kiểm tra:</p>
 <div class="wrap"><pre><code>ssh cg-vps
 kubectl get pods -n cg-stream              # thấy pod là kết nối ổn
 kubectl auth can-i --list -n cg-stream     # xem mình được làm gì
 kubectl auth can-i create pods -n cg-kafka # phải in "no" (trừ R1)</code></pre></div>
-<p>Lần đầu đăng nhập, clone repo vào <code>~/repo</code> (mỗi người một bản riêng) và bật chế độ VPS cho các lệnh <code>make</code>:</p>
+<p><b>3. Lần đầu trên VPS</b>, clone repo vào <code>~/repo</code> (mỗi người một bản riêng, đừng làm việc trong <code>/opt/cryptoguard</code> của R1) và bật chế độ VPS cho các lệnh <code>make</code>:</p>
 <div class="wrap"><pre><code>git clone https://github.com/nguyengiavinh16/20261_Group2_BigDataStorage-Processing.git ~/repo
 echo 'export CLUSTER_DRIVER=kubeadm' &gt;&gt; ~/.bashrc &amp;&amp; source ~/.bashrc
 cd ~/repo &amp;&amp; make doctor            # kiểm tra quyền build image, kubeconfig, node
@@ -189,6 +199,23 @@ kubectl -n cg-stream logs -l app=cg-detector --tail=100   # hoặc xem log trong
 </ul>
 </section>
 
+<section id="trouble">
+<h2>Khi không vào được</h2>
+<p>Chạy <code>ssh -v cg-vps</code> và đọc dòng lỗi cuối cùng:</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Thấy</th><th>Nghĩa là</th><th>Làm</th></tr></thead>
+<tbody>
+<tr><td><code>Permission denied (publickey)</code></td><td>Sai tài khoản, sai key, hoặc R1 chưa thêm key của bạn</td><td>Kiểm tra <code>User r3</code> và <code>IdentityFile ~/.ssh/cryptoguard</code> trong file config. Không đăng nhập bằng <code>root</code>. Vẫn lỗi: gửi R1 lại dòng <code>.pub</code></td></tr>
+<tr><td><code>Connection timed out</code> hoặc <code>refused</code></td><td>IP của bạn bị khóa 1 giờ sau 5 lần sai</td><td>Chờ 1 giờ, hoặc gửi R1 IP của bạn (<code>Invoke-RestMethod ifconfig.me</code> trong PowerShell) để R1 gỡ khóa</td></tr>
+<tr><td><code>Could not resolve hostname cg-vps</code></td><td>Không đọc được file config</td><td>File phải tên đúng <code>config</code>, không phải <code>config.txt</code>: <code>dir $env:USERPROFILE\.ssh</code></td></tr>
+<tr><td><code>bind … Address already in use</code></td><td>Đã có một cửa sổ <code>ssh cg-vps</code> giữ các tunnel</td><td>Vô hại. Mở thêm cửa sổ không tunnel: <code>ssh -o ClearAllForwardings=yes cg-vps</code></td></tr>
+<tr><td>Trình duyệt không mở được <code>localhost:30300</code></td><td>Cửa sổ <code>ssh cg-vps</code> đã đóng, hoặc dịch vụ chưa chạy</td><td>Mở lại <code>ssh cg-vps</code>; vẫn không được thì hỏi R1</td></tr>
+<tr><td><code>kubectl</code>: <code>Unauthorized</code>, <code>certificate has expired</code></td><td>Chứng chỉ 30 ngày đã hết</td><td>Nhắn R1 chạy <code>users.sh kubeconfig r3</code></td></tr>
+<tr><td><code>git</code>: <code>dubious ownership</code></td><td>Bạn đang ở thư mục của người khác</td><td>Làm việc trong <code>~/repo</code> của bạn</td></tr>
+<tr><td><code>Forbidden</code> khi <code>kubectl apply</code></td><td>Namespace đó không thuộc vai trò của bạn (bảng Phân quyền)</td><td>Nhắn chủ namespace hoặc R1</td></tr>
+</tbody></table></div>
+</section>
+
 <section id="admin">
 <h2>Việc của R1 khi dựng</h2>
 <div class="scroll"><table class="stack">
@@ -203,7 +230,7 @@ kubectl -n cg-stream logs -l app=cg-detector --tail=100   # hoặc xem log trong
 <p>Mỗi chứng chỉ chỉ hiệu lực 30 ngày, đúng thời gian thuê VPS. Hết hạn thì R1 cấp lại. Muốn chặn ai ngay lập tức thì xóa RoleBinding của người đó, không cần chờ chứng chỉ hết hạn.</p>
 </section>
 </main>
-<footer>CryptoGuard nhóm 2, R1 Platform &amp; Infra. Cập nhật 22/12/2026, khớp với ADR-0012, ADR-0013 và docs/vps-setup.md trên branch infra/kubeadm.</footer>
+<footer>CryptoGuard nhóm 2, R1 Platform &amp; Infra. Cập nhật 22/12/2026 sau lần dựng VPS đầu tiên; khớp với ADR-0012, ADR-0013 và docs/vps-setup.md trên branch infra/kubeadm.</footer>
 <script>
 {
   for (const w of document.querySelectorAll('.wrap')) {

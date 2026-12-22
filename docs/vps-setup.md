@@ -38,7 +38,7 @@ No VPN: the team reaches the UIs through SSH tunnels (`docs/vps-access.html`). O
 ```bash
 cd /opt/cryptoguard
 infra/vps/bootstrap-node.sh all      # prereqs, containerd, kubeadm/kubelet/kubectl, BuildKit, init, CNI + storage
-infra/vps/bootstrap-node.sh harden   # SSH keys only, no root login, tunnel limits, fail2ban, ufw 22 only (refuses if r1 lacks a key)
+infra/vps/bootstrap-node.sh harden   # SSH keys only, no root login, tunnel limits, fail2ban, ufw 22 + pod network (refuses if r1 lacks a key)
 ```
 
 `bootstrap-node.sh` stops on a download 404 or a checksum mismatch: bump the version in
