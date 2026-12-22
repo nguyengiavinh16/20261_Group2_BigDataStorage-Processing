@@ -191,7 +191,7 @@ render_config() {
   sed -e "s|\${NODE_IP}|$node_ip|g" -e "s|\${NODE_NAME}|$(hostname)|g" \
       -e "s|\${KUBEADM_K8S_VERSION}|$KUBEADM_K8S_VERSION|g" -e "s|\${CERT_SANS}|$sans|g" \
       -e "s|\${NODEPORT_CIDRS}|$cidrs|g" "$ROOT/infra/vps/kubeadm-config.yaml.tmpl" >/etc/kubernetes/cg-kubeadm.yaml
-  grep -q '\${' /etc/kubernetes/cg-kubeadm.yaml && die "unrendered variable in cg-kubeadm.yaml"
+  grep -v '^[[:space:]]*#' /etc/kubernetes/cg-kubeadm.yaml | grep -q '\${' && die "unrendered variable in cg-kubeadm.yaml"
   # Minimal file for `kubeadm kubeconfig user` (infra/vps/users.sh)
   cat >/etc/kubernetes/cg-cluster.yaml <<EOF
 apiVersion: kubeadm.k8s.io/v1beta4
