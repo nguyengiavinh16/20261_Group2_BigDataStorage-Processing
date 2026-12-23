@@ -71,7 +71,16 @@ def test_trade_and_kline_quality_in_spark(spark):
         ("d", "live", "binance", "X", "10", "l1", 0, 1 * s, None),
         ("d", "live", "binance", "X", "11", "l2", 0, 40 * s, None),
     ]
-    got = {r["source"]: r for r in job.trade_quality(spark.createDataFrame(rows, TRADES), 30)}
+    parsed = spark.sparkContext.accumulator(0)
+
+    def parse(batches):
+        for pdf in batches:
+            parsed.add(len(pdf))
+            yield pdf
+
+    trades = spark.createDataFrame(rows, TRADES).mapInPandas(parse, TRADES)
+    got = {r["source"]: r for r in job.trade_quality(trades, 30)}
+    assert parsed.value == len(rows)  # Bronze is parsed once, not once per aggregate
     bv = job.to_rows([got["binance_vision"]], 1)[0]
     assert (bv["records_in"], bv["records_valid"], bv["duplicates"]) == (6, 4, 1)
     assert (bv["schema_errors"], bv["unknown_symbols"], bv["gaps"]) == (1, 1, 1)

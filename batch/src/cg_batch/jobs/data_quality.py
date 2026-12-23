@@ -51,6 +51,8 @@ def trade_quality(records, allowed_lateness_s: int) -> list[dict]:
     from pyspark.sql import Window
     from pyspark.sql import functions as sf
 
+    # used by three aggregates: parsing a full day of Bronze for each of them OOM-killed a 2 GB executor
+    records = records.persist()
     lag_us = sf.col("ingest_ts_us") - sf.col("event_ts_us")
     valid = records.where(sf.col("reject_reason").isNull())
     live = (
@@ -74,7 +76,9 @@ def trade_quality(records, allowed_lateness_s: int) -> list[dict]:
         .agg(sf.sum(sf.greatest(sf.col("id") - sf.col("prev") - 1, sf.lit(0))).alias("gaps"))
     )
     out = _counts(sf, records, "event_id").join(gaps, ["dt", "source"], "left")
-    return [r.asDict() for r in out.join(live, ["dt", "source"], "left").collect()]
+    rows = [r.asDict() for r in out.join(live, ["dt", "source"], "left").collect()]
+    records.unpersist()
+    return rows
 
 
 def kline_quality(records) -> list[dict]:
