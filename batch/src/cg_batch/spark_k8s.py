@@ -36,6 +36,9 @@ JOB_SECTIONS = frozenset(
         "MLLIB",  # ml_retrain_daily (cg_ml.jobs.train_mllib)
     }
 )
+# Executor memory outside the JVM heap for jobs that parse Bronze in Python workers. The operator default
+# (0.4 x heap) got a 2g executor OOM-killed on a day with binance.vision files + a full live archive.
+BRONZE_OVERHEAD = "2g"
 TERMINAL = {"COMPLETED", "FAILED", "SUBMISSION_FAILED", "UNKNOWN"}
 
 
@@ -81,6 +84,7 @@ def spark_application(
     driver_memory: str = "1g",
     executor_memory: str = "1g",
     executor_instances: int = 1,
+    executor_memory_overhead: str | None = None,
 ) -> dict:
     env_list = [{"name": k, "value": str(v)} for k, v in env.items()]
     env_from = [{"secretRef": {"name": SECRET}}]
@@ -115,7 +119,8 @@ def spark_application(
                 "memory": executor_memory,
                 "env": env_list,
                 "envFrom": env_from,
-            },
+            }
+            | ({"memoryOverhead": executor_memory_overhead} if executor_memory_overhead else {}),
         },
     }
 
