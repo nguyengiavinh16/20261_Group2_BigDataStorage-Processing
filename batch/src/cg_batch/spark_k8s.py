@@ -36,9 +36,9 @@ JOB_SECTIONS = frozenset(
         "MLLIB",  # ml_retrain_daily (cg_ml.jobs.train_mllib)
     }
 )
-# Executor memory outside the JVM heap for jobs that parse Bronze in Python workers. The operator default
-# (0.4 x heap) got a 2g executor OOM-killed on a day with binance.vision files + a full live archive.
-BRONZE_OVERHEAD = "2g"
+# Executor memory outside the JVM heap for jobs that process a full day of trades in Python workers. The operator
+# default (0.4 x heap) got a 2g executor OOM-killed on a day with binance.vision files + a full live archive.
+PYTHON_OVERHEAD = "2g"
 TERMINAL = {"COMPLETED", "FAILED", "SUBMISSION_FAILED", "UNKNOWN"}
 
 
