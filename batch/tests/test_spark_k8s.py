@@ -133,3 +133,8 @@ def test_executor_memory_overhead_is_opt_in():
         name="cg-x", job="data_quality", args=[], env={}, executor_memory_overhead="2g"
     )
     assert app["spec"]["executor"]["memoryOverhead"] == "2g"
+
+
+def test_driver_reserves_less_than_a_cpu_so_that_executors_fit():
+    spec = manifest()["spec"]
+    assert spec["driver"]["coreRequest"] == "250m" and "coreRequest" not in spec["executor"]

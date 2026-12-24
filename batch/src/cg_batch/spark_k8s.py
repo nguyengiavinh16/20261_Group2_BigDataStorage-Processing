@@ -108,6 +108,8 @@ def spark_application(
             "restartPolicy": {"type": "Never"},
             "driver": {
                 "cores": 1,
+                # the driver mostly waits: a full CPU each left no room for executors when two jobs overlap
+                "coreRequest": "250m",
                 "memory": driver_memory,
                 "serviceAccount": "spark-operator-spark",
                 "env": env_list,
