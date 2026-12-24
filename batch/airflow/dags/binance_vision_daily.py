@@ -122,6 +122,7 @@ def binance_vision_daily():
             job=job,
             args=args,
             env=spark_k8s.job_env(os.environ),
+            executor_memory_overhead=spark_k8s.BRONZE_OVERHEAD,
             **spark_k8s.resources(load_config()),
         )
         spark_k8s.submit_and_wait(manifest)

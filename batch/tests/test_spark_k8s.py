@@ -125,3 +125,11 @@ def test_resources_come_from_config():
         name="cg-x", job="labels", args=[], env={}, **spark_k8s.resources(cfg)
     )
     assert app["spec"]["executor"]["memory"] == "2g" and app["spec"]["driver"]["memory"] == "1g"
+
+
+def test_executor_memory_overhead_is_opt_in():
+    assert "memoryOverhead" not in manifest()["spec"]["executor"]
+    app = spark_k8s.spark_application(
+        name="cg-x", job="data_quality", args=[], env={}, executor_memory_overhead="2g"
+    )
+    assert app["spec"]["executor"]["memoryOverhead"] == "2g"
