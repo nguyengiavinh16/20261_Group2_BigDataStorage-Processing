@@ -11,6 +11,7 @@ from cryptoguard_common.log import get_logger
 from cryptoguard_common.timeutil import floor_to_window, now_us
 from detector.metrics import US_PER_MILLISECOND, log_rejection
 from detector.multibranch import V2Settings, minute_inputs
+from detector.replay_window import ReplayMinute, finish_minute, project_trade
 from detector.validation import TradeInputError, ValidatedTrade, input_dlq_record
 from detector.window_data import TradeWindow
 
@@ -69,6 +70,33 @@ class CollectTrades(ProcessWindowFunction):
         context.window_state().get_map_state(COUNTED_EXCHANGES).clear()
 
 
+class FinishReplayMinute(ProcessWindowFunction):
+    def __init__(self, v2):
+        self.v2 = v2
+
+    def process(self, key, context, elements):
+        window = context.window()
+        yield finish_minute(
+            key,
+            window.start * US_PER_MILLISECOND,
+            window.end * US_PER_MILLISECOND,
+            elements,
+            now_us(),
+            self.v2,
+        )
+
+
+def replay_windows(timestamped_trades, v2):
+    # Replay timestamps are the real trade times. Only the terminal watermark
+    # fires, so there are no late revisions or per-window exchange flags.
+    return (
+        timestamped_trades.map(project_trade)
+        .key_by(lambda row: row[0], key_type=Types.TUPLE([Types.STRING(), Types.STRING()]))
+        .window(TumblingEventTimeWindows(WINDOW_SECONDS * 1000, 0))
+        .process(FinishReplayMinute(v2))
+    )
+
+
 class BuildWindowFeatures(FlatMapFunction):
     """Report window counts while processing records emitted by Flink timers."""
 
@@ -79,14 +107,20 @@ class BuildWindowFeatures(FlatMapFunction):
         self.metrics = runtime_context.get_metrics_group()
         self.counters = {}
 
-    def flat_map(self, window: TradeWindow):
-        for exchange in window.new_exchanges:
+    def flat_map(self, window: TradeWindow | ReplayMinute):
+        if isinstance(window, ReplayMinute):
+            rows = window.rows
+            exchanges = (feature["exchange"] for feature, _ in rows)
+        else:
+            rows = minute_inputs(window, now_us(), self.v2)
+            exchanges = window.new_exchanges
+        for exchange in exchanges:
             if exchange not in self.counters:
                 self.counters[exchange] = self.metrics.add_group("exchange", exchange).counter(
                     "cg_detector_windows_total"
                 )
             self.counters[exchange].inc()
-        for feature, minute in minute_inputs(window, now_us(), self.v2):
+        for feature, minute in rows:
             yield feature if minute is None else (feature, minute)
 
 

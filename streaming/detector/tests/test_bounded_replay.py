@@ -64,7 +64,7 @@ def test_bounded_replay_restores_windows_and_seen_ids_after_failure(tmp_path):
 
 def _run_fault(table, failure, checkpoints, sample, later, topic, settings):
     from detector.input_stream import prepare_trades
-    from detector.windows import BuildWindowFeatures, assign_trade_watermarks, window_trades
+    from detector.windows import BuildWindowFeatures, assign_trade_watermarks, replay_windows
 
     def emit(tick):
         seq = tick[0]
@@ -88,14 +88,12 @@ def _run_fault(table, failure, checkpoints, sample, later, topic, settings):
     records = table.to_data_stream(table.from_path("ticks")).flat_map(emit)
     # Simulate playback lasting longer than a live deduplication TTL.
     trades, errors = prepare_trades(records, "replay", ttl_seconds=1)
-    windows, late = window_trades(
+    windows = replay_windows(
         assign_trade_watermarks(trades, settings["watermark_seconds"], 10),
-        settings["allowed_lateness_seconds"],
+        None,
     )
     features = windows.flat_map(BuildWindowFeatures())
-    output = features.map(lambda f: ("feature", f)).union(
-        errors.union(late).map(lambda err: ("error", err))
-    )
+    output = features.map(lambda f: ("feature", f)).union(errors.map(lambda err: ("error", err)))
     accepted, rejected = [], []
     with closing(output.execute_and_collect()) as reader:
         for kind, row in reader:

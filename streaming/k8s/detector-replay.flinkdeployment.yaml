@@ -13,6 +13,8 @@ spec:
   flinkConfiguration:
     python.executable: /opt/cg-detector/bin/python
     taskmanager.numberOfTaskSlots: "1"
+    # Replay retains minute windows and dedup keys until the bounded scan ends.
+    state.backend.type: rocksdb
     execution.checkpointing.interval: 30s
     execution.checkpointing.externalized-checkpoint-retention: RETAIN_ON_CANCELLATION
     state.checkpoints.dir: s3a://cg-lake/flink/detector/replay/checkpoints

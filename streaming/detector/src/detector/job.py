@@ -88,6 +88,21 @@ def _rejected_preview(record: dict) -> str:
 
 
 def _window_preview(window) -> str:
+    from detector.replay_window import ReplayMinute
+
+    if isinstance(window, ReplayMinute):
+        combined = next(f for f, _ in window.rows if f["exchange"] == "ALL")
+        fields = (
+            "symbol",
+            "replay_run_id",
+            "window_start_ts_us",
+            "window_end_ts_us",
+            "trade_count",
+            "is_complete",
+        )
+        return json.dumps(
+            {"status": "window", "late_exchanges": [], **{k: combined[k] for k in fields}}
+        )
     return json.dumps(
         {
             "status": "window",
@@ -184,6 +199,7 @@ def main(argv: list[str] | None = None) -> None:
         WINDOW_SECONDS,
         BuildWindowFeatures,
         assign_trade_watermarks,
+        replay_windows,
         window_trades,
     )
 
@@ -216,8 +232,12 @@ def main(argv: list[str] | None = None) -> None:
         max_future_seconds=watermark_seconds,
     )
     timestamped = assign_trade_watermarks(trades, watermark_seconds, idle_timeout_seconds)
-    windows, late_dlq = window_trades(timestamped, allowed_lateness_seconds)
-    errors = dlq.union(late_dlq)
+    if bounded:
+        windows = replay_windows(timestamped, v2)
+        errors = dlq
+    else:
+        windows, late_dlq = window_trades(timestamped, allowed_lateness_seconds)
+        errors = dlq.union(late_dlq)
     # Keep metric increments in record processing, outside the Python window timer.
     features = (
         windows.flat_map(BuildWindowFeatures(v2)).name("Build window features").disable_chaining()

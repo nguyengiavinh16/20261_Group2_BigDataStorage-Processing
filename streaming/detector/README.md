@@ -229,8 +229,14 @@ pytest -q -m integration streaming/detector/tests/test_validation.py
 After M03, Flink assigns event time from `event_ts_us`. Flink receives whole
 milliseconds and the trades retain their original microseconds. Windows
 are 60-second UTC intervals `[start, end)` keyed by replay run and symbol.
-Each snapshot contains the input trades for M05 to compute venue and ALL
-features. Bounded Kafka replay reads through the end offsets captured at
+Live snapshots carry trades to M05. Bounded replay keeps only the fields
+needed by the feature and signal functions in window state. Each timer
+computes the venue and ALL features for one minute and sends only those
+results and optional V2 inputs downstream. No raw Kafka payloads or full
+trade lists cross that output boundary. Use a fresh replay when switching
+from the old window state format. The live state layout is unchanged.
+
+Bounded Kafka replay reads through the end offsets captured at
 startup. Periodic watermarks are disabled for replay. The terminal watermark
 closes all windows after every partition finishes, so a fast partition cannot
 make earlier trades from another partition late. Expect output at the end
