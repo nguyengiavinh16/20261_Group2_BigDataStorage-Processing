@@ -60,6 +60,27 @@ jobs:
       - name: ShellCheck
         run: shellcheck -x -S warning infra/scripts/*.sh infra/scripts/lib/*.sh infra/vps/*.sh
 
+  # Detector replay on a real Flink MiniCluster (R3): checkpoint recovery of the bounded replay path.
+  # Marked `integration` (skipped by `checks`), but needs only PyFlink + Java, no cluster.
+  detector-flink:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install (apache-flink = the Flink version of the detector image)
+        run: pip install -r streaming/requirements.txt apache-flink==1.20.5 ./libs/common pytest
+      - name: Bounded replay restores windows and seen IDs after a failure
+        env:
+          PYTHONPATH: streaming/detector/src
+        run: pytest -q -p no:cacheprovider -m integration streaming/detector/tests/test_bounded_replay.py
+
   # Spark MLlib retraining job + synthetic labels (R5/R2): needs Java, replaces `make test-mllib` (no Docker on the VPS)
   mllib:
     runs-on: ubuntu-latest
