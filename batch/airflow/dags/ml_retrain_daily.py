@@ -30,7 +30,12 @@ MLFLOW_URI = "http://cg-mlflow.cg-batch:5000"
     tags=["cryptoguard", "ml", "R5"],
     params={
         "as_of": Param(None, type=["null", "string"], description="YYYY-MM-DD, default: run date"),
-        "synthetic": Param([], type="array", description="replay.inject output dirs (s3a://...)"),
+        "synthetic": Param(
+            None,  # an empty form field is sent as null
+            type=["null", "array"],
+            items={"type": "string", "pattern": r"^s3a://\S+$"},
+            description="replay.inject output dirs, one s3a://... per line; leave empty for none",
+        ),
         "dry_run": Param(True, type="boolean", description="never move the champion alias"),
     },
 )
