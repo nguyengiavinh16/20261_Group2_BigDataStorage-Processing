@@ -54,7 +54,7 @@ def data_quality_daily():
             job=job,
             args=[a for d in days for a in ("--date", d)],
             env=spark_k8s.job_env(os.environ),
-            executor_memory_overhead=spark_k8s.BRONZE_OVERHEAD,
+            executor_memory_overhead=spark_k8s.PYTHON_OVERHEAD,
             **spark_k8s.resources(load_config()),
         )
         spark_k8s.submit_and_wait(manifest)
