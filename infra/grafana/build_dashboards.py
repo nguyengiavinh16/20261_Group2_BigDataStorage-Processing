@@ -496,8 +496,8 @@ LINKS = """Grafana shows the state. To **act**, open the tool (through the SSH t
 | compare runs, promote a model | MLflow `http://localhost:30500` |
 | browse Bronze/Silver/Gold files | MinIO console `http://localhost:30901` |
 | alerts and cases (product) | API `http://localhost:30800/ui` |
-| a Flink job graph, backpressure | `kubectl -n cg-stream port-forward svc/cg-detector-rest 8081` |
-| every log line | Explore → Loki, e.g. `{namespace="cg-stream", app="cg-detector"}` |
+| a Flink job graph, backpressure | `kubectl -n cg-stream port-forward svc/cg-detector-rest 1808N:8081` (N = role number) |
+| every log line | dashboard *CryptoGuard · Logs* (one view per flow), or Explore → Loki |
 """
 
 
@@ -607,11 +607,118 @@ def operations() -> dict:
     )
 
 
+# One saved view per flow, the Grafana equivalent of `kubectl logs -f` (Loki keeps 72 h, also for dead pods).
+# Pods are matched by name: Flink, Spark and the operators do not all set the same labels.
+LOG_FILTER = " |~ `(?i)${search:regex}`"
+LOG_FLOWS = [
+    (
+        "Ingest",
+        [
+            ("Collector · Binance", 'namespace="cg-ingest", pod=~"collector-binance-.+"'),
+            ("Collector · OKX", 'namespace="cg-ingest", pod=~"collector-okx-.+"'),
+            ("Collector · Ethereum", 'namespace="cg-ingest", pod=~"collector-eth-.+"'),
+            ("Bronze archiver", 'namespace="cg-ingest", pod=~"bronze-archiver-.+"'),
+        ],
+    ),
+    (
+        "Stream processing (Flink)",
+        [
+            (
+                "Normalizer (JobManager + TaskManager)",
+                'namespace="cg-stream", pod=~"cg-normalizer-.+"',
+            ),
+            (
+                "Detector (JobManager + TaskManager)",
+                'namespace="cg-stream", pod=~"cg-detector-(taskmanager-.+|[0-9a-f]+-[0-9a-z]+)"',
+            ),
+            ("Detector replay", 'namespace="cg-stream", pod=~"cg-detector-replay-.+"'),
+        ],
+    ),
+    (
+        "Lakehouse (Spark, Airflow)",
+        [
+            (
+                "Streaming lakehouse · cg-stream-trades",
+                'namespace="cg-batch", pod=~"cg-stream-trades-.+"',
+            ),
+            (
+                "Batch Spark jobs (DAG runs)",
+                'namespace="cg-batch", pod=~"cg-(bronze|data-quality|gold|labels|maintenance|train|apply).+"',
+            ),
+            ("Airflow scheduler", 'namespace="cg-batch", pod=~"airflow-scheduler-.+"'),
+            ("MLflow", 'namespace="cg-batch", pod=~"cg-mlflow-.+"'),
+        ],
+    ),
+    (
+        "Serving",
+        [
+            ("API", 'namespace="cg-serving", pod=~"cg-api-.+"'),
+            ("Sinks (live + replay)", 'namespace="cg-serving", pod=~"cg-sink-.+"'),
+        ],
+    ),
+]
+
+
+def logs_dashboard() -> dict:
+    panels: list[dict] = [
+        row("Any pod (pick a namespace and a pod above)"),
+        logs("Selected pod", '{namespace="$namespace", pod=~"$pod"}' + LOG_FILTER),
+        row("Errors"),
+        logs(
+            "Errors in every cg-* pod",
+            f'{{{NS}}} |~ "(?i)(error|exception|traceback|oomkilled)"' + LOG_FILTER,
+        ),
+    ]
+    for section, flows in LOG_FLOWS:
+        panels.append(row(section))
+        panels += [logs(title, "{" + selector + "}" + LOG_FILTER) for title, selector in flows]
+    d = dashboard("cg-logs", "CryptoGuard · Logs", panels, ["logs"])
+    d["refresh"] = "10s"
+    d["time"] = {"from": "now-30m", "to": "now"}
+    d["description"] = (
+        "Saved log views per flow (Loki, 72 h). Type in Filter to keep matching lines only."
+    )
+    d["templating"]["list"] = [
+        {
+            "name": "search",
+            "label": "Filter (text, case-insensitive)",
+            "type": "textbox",
+            "query": "",
+            "current": {"text": "", "value": ""},
+            "hide": 0,
+        },
+        {
+            "name": "namespace",
+            "label": "Namespace",
+            "type": "query",
+            "datasource": LOKI,
+            "query": 'label_values({namespace=~"cg-.*"}, namespace)',
+            "refresh": 2,
+            "current": {"text": "cg-stream", "value": "cg-stream"},
+            "hide": 0,
+        },
+        {
+            "name": "pod",
+            "label": "Pod",
+            "type": "query",
+            "datasource": LOKI,
+            "query": 'label_values({namespace="$namespace"}, pod)',
+            "refresh": 2,
+            "includeAll": True,
+            "allValue": ".+",
+            "current": {"text": "All", "value": "$__all"},
+            "hide": 0,
+        },
+    ]
+    return d
+
+
 DASHBOARDS = {
     "cg-platform.json": platform,
     "cg-kafka.json": kafka,
     "cg-pipeline.json": pipeline,
     "cg-ops.json": operations,
+    "cg-logs.json": logs_dashboard,
 }
 
 

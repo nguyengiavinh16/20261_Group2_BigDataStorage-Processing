@@ -580,7 +580,7 @@
       "title": "Tools",
       "options": {
         "mode": "markdown",
-        "content": "Grafana shows the state. To **act**, open the tool (through the SSH tunnel, docs/vps-setup.md):\n\n| Do | Open |\n|---|---|\n| run or clear a DAG | Airflow `http://localhost:30808` |\n| compare runs, promote a model | MLflow `http://localhost:30500` |\n| browse Bronze/Silver/Gold files | MinIO console `http://localhost:30901` |\n| alerts and cases (product) | API `http://localhost:30800/ui` |\n| a Flink job graph, backpressure | `kubectl -n cg-stream port-forward svc/cg-detector-rest 8081` |\n| every log line | Explore \u2192 Loki, e.g. `{namespace=\"cg-stream\", app=\"cg-detector\"}` |\n"
+        "content": "Grafana shows the state. To **act**, open the tool (through the SSH tunnel, docs/vps-setup.md):\n\n| Do | Open |\n|---|---|\n| run or clear a DAG | Airflow `http://localhost:30808` |\n| compare runs, promote a model | MLflow `http://localhost:30500` |\n| browse Bronze/Silver/Gold files | MinIO console `http://localhost:30901` |\n| alerts and cases (product) | API `http://localhost:30800/ui` |\n| a Flink job graph, backpressure | `kubectl -n cg-stream port-forward svc/cg-detector-rest 1808N:8081` (N = role number) |\n| every log line | dashboard *CryptoGuard \u00b7 Logs* (one view per flow), or Explore \u2192 Loki |\n"
       },
       "gridPos": {
         "x": 0,

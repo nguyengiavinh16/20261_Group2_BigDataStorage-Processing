@@ -4,7 +4,8 @@
 #   add <user> <key.pub>   Linux account (groups cg, cg-build; r1 also sudo), SSH key, personal kubeconfig
 #   kubeconfig <user>      (re)issue the personal kubeconfig: client cert CN=<user>, valid CERT_HOURS (720 h)
 #   rbac                   apply infra/k8s/rbac/team.yaml (who may write which namespace)
-#   apps <user>            Grafana, Airflow and MinIO console accounts; passwords -> ~<user>/cryptoguard-credentials.txt
+#   apps <user> [app...]   Grafana, Airflow, MinIO console accounts (all, or only the apps named); passwords
+#                          -> ~<user>/cryptoguard-credentials.txt. Safe to rerun: existing accounts get a new password
 #   revoke <user>          lock the account, drop the SSH key, remove the user from every team binding
 #   list                   accounts, groups, certificate expiry
 # Users are r1..r5 (= project roles 1-5). A certificate cannot be revoked early: RBAC is the switch.
@@ -84,33 +85,46 @@ save_credential() {  # save_credential <user> <app> <url> <password> [login, def
   printf '%s %s user=%s password=%s\n' "$2" "$3" "$login" "$4" >>"$file"
 }
 
-grafana_user() {
-  local u="$1" pass="$2" admin_user admin_pass pf id
+grafana_user() {  # create, or reset the password of an existing user: the file always holds a working password
+  local u="$1" pass="$2" admin_user admin_pass pf id rc=0 api=http://127.0.0.1:13000/api
   admin_user=$(kubectl -n cg-monitoring get secret cg-grafana-admin -o jsonpath='{.data.admin-user}' | base64 -d)
   admin_pass=$(kubectl -n cg-monitoring get secret cg-grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d)
+  kubectl -n cg-monitoring rollout status deploy/kps-grafana --timeout=180s >/dev/null \
+    || { log "grafana: not ready, $u skipped"; return 1; }
   kubectl -n cg-monitoring port-forward svc/kps-grafana 13000:80 >/dev/null 2>&1 &
   pf=$!
   sleep 3
-  id=$(curl -fsS -u "$admin_user:$admin_pass" -H 'Content-Type: application/json' \
-         -d "{\"name\":\"$u\",\"login\":\"$u\",\"email\":\"$u@cryptoguard.local\",\"password\":\"$pass\"}" \
-         http://127.0.0.1:13000/api/admin/users | jq -r .id) || { kill "$pf"; log "grafana: $u exists or Grafana down, skipped"; return 1; }
-  curl -fsS -u "$admin_user:$admin_pass" -H 'Content-Type: application/json' -X PATCH \
-    -d "{\"role\":\"$(grafana_role "$u")\"}" "http://127.0.0.1:13000/api/orgs/1/users/$id" >/dev/null
-  kill "$pf"
+  local gc=(curl -fsS -u "$admin_user:$admin_pass" -H 'Content-Type: application/json')
+  id=$("${gc[@]}" "$api/users/lookup?loginOrEmail=$u" 2>/dev/null | jq -r '.id // empty')
+  if [ -n "$id" ]; then
+    "${gc[@]}" -X PUT -d "{\"password\":\"$pass\"}" "$api/admin/users/$id/password" >/dev/null || rc=1
+  else
+    id=$("${gc[@]}" -d "{\"name\":\"$u\",\"login\":\"$u\",\"email\":\"$u@cryptoguard.local\",\"password\":\"$pass\"}" \
+           "$api/admin/users" | jq -r '.id // empty') || rc=1
+    [ -n "$id" ] || rc=1
+  fi
+  [ "$rc" -eq 0 ] && "${gc[@]}" -X PATCH -d "{\"role\":\"$(grafana_role "$u")\"}" "$api/orgs/1/users/$id" >/dev/null || rc=1
+  kill "$pf" 2>/dev/null || true
+  [ "$rc" -eq 0 ] || { log "grafana: $u FAILED (Grafana API error)"; return 1; }
   log "grafana: $u ($(grafana_role "$u"))"
 }
 
 airflow_user() {  # the password goes through stdin: exec arguments end up in the audit log
-  local u="$1" pass="$2"
-  printf '%s\n' "$pass" | kubectl -n cg-batch exec -i deploy/airflow-webserver -c webserver -- sh -c \
-    "read -r P && airflow users create --username $u --role $(airflow_role "$u") --password \"\$P\" \
-       --firstname $u --lastname cryptoguard --email $u@cryptoguard.local" >/dev/null \
-    || { log "airflow: $u exists or Airflow down, skipped"; return 1; }
+  local u="$1" pass="$2" out
+  kubectl -n cg-batch rollout status deploy/airflow-webserver --timeout=300s >/dev/null \
+    || { log "airflow: webserver not ready, $u skipped"; return 1; }
+  # `users create` prints "already exist" and exits 0 for an existing user, which would leave a wrong password in
+  # the file: delete first (ignore "not found"), then create with the new password.
+  out=$(printf '%s\n' "$pass" | kubectl -n cg-batch exec -i deploy/airflow-webserver -c webserver -- sh -c \
+    "read -r P && { airflow users delete --username $u >/dev/null 2>&1 || true; } && \
+     airflow users create --username $u --role $(airflow_role "$u") --password \"\$P\" \
+       --firstname $u --lastname cryptoguard --email $u@cryptoguard.local" 2>&1) \
+    || { log "airflow: $u FAILED: $(tail -n 3 <<<"$out" | tr '\n' ' ')"; return 1; }
   log "airflow: $u ($(airflow_role "$u"))"
 }
 
-minio_user() {
-  local u="$1" pass="$2" pod="cg-user-$1-$RANDOM" overrides
+minio_user() {  # `mc admin user add` on an existing user sets the new secret: rerunning is safe
+  local u="$1" pass="$2" pod="cg-user-$1-$RANDOM" overrides out
   # --overrides is a JSON merge patch: the container list is replaced, so env lives here too
   overrides=$(jq -nc --arg n "$pod" --arg img "$MC_IMAGE" --arg u "$(minio_login "$u")" --arg p "$(minio_policy "$u")" '{spec: {containers: [{
     name: $n, image: $img, stdin: true, stdinOnce: true,
@@ -118,20 +132,34 @@ minio_user() {
     command: ["sh", "-c", "read -r P && mc alias set cg http://cg-minio.cg-storage:9000 \"$MINIO_ROOT_USER\" \"$MINIO_ROOT_PASSWORD\" >/dev/null && mc admin user add cg \"$U\" \"$P\" && { mc admin policy attach cg \"$POLICY\" --user \"$U\" || true; }"],
     envFrom: [{secretRef: {name: "cg-minio"}}],
     resources: {requests: {cpu: "50m", memory: "64Mi"}, limits: {memory: "128Mi"}}}]}}')
-  printf '%s\n' "$pass" | kubectl -n cg-storage run "$pod" --rm -i --restart=Never --quiet \
-    --image "$MC_IMAGE" --labels app.kubernetes.io/part-of=cryptoguard --overrides "$overrides" >/dev/null \
-    || { log "minio: $(minio_login "$u") failed, skipped"; return 1; }
+  out=$(printf '%s\n' "$pass" | kubectl -n cg-storage run "$pod" --rm -i --restart=Never --quiet \
+    --pod-running-timeout=3m --image "$MC_IMAGE" --labels app.kubernetes.io/part-of=cryptoguard \
+    --overrides "$overrides" 2>&1) \
+    || { log "minio: $(minio_login "$u") FAILED: $(tail -n 3 <<<"$out" | tr '\n' ' ')"; return 1; }
   log "minio: $(minio_login "$u") ($(minio_policy "$u"))"
 }
 
-cmd_apps() {
-  local u="$1" pass
+cmd_apps() {  # apps <user> [grafana|airflow|minio ...]: default all three; rerun any time, passwords are rotated
+  local u="$1" pass app failed=()
+  shift
   valid_user "$u"
   [ -n "$(home_of "$u")" ] || die "no Linux user $u: run add first"
-  pass=$(new_password); grafana_user "$u" "$pass" && save_credential "$u" grafana "http://localhost:30300" "$pass" || true
-  pass=$(new_password); airflow_user "$u" "$pass" && save_credential "$u" airflow "http://localhost:30808" "$pass" || true
-  pass=$(new_password); minio_user "$u" "$pass" && save_credential "$u" minio "http://localhost:30901" "$pass" "$(minio_login "$u")" || true
+  local apps=("$@")
+  [ "${#apps[@]}" -gt 0 ] || apps=(grafana airflow minio)
+  for app in "${apps[@]}"; do
+    pass=$(new_password)
+    case "$app" in
+      grafana) grafana_user "$u" "$pass" && save_credential "$u" grafana "http://localhost:30300" "$pass" || failed+=(grafana) ;;
+      airflow) airflow_user "$u" "$pass" && save_credential "$u" airflow "http://localhost:30808" "$pass" || failed+=(airflow) ;;
+      minio) minio_user "$u" "$pass" && save_credential "$u" minio "http://localhost:30901" "$pass" "$(minio_login "$u")" || failed+=(minio) ;;
+      *) die "unknown app '$app' (grafana|airflow|minio)" ;;
+    esac
+  done
   log "$u: passwords in $(home_of "$u")/cryptoguard-credentials.txt (readable by $u only)"
+  if [ "${#failed[@]}" -gt 0 ]; then
+    printf '\033[1;31m[users]\033[0m %s: FAILED %s, rerun: sudo %s apps %s %s\n' "$u" "${failed[*]}" "$0" "$u" "${failed[*]}" >&2
+    return 1
+  fi
 }
 
 cmd_revoke() {
@@ -186,7 +214,7 @@ case "$CMD" in
   add) cmd_add "${2:?user}" "${3:?key.pub}" ;;
   kubeconfig) cmd_kubeconfig "${2:?user}" ;;
   rbac) cmd_rbac ;;
-  apps) cmd_apps "${2:?user}" ;;
+  apps) cmd_apps "${2:?user}" "${@:3}" ;;
   revoke) cmd_revoke "${2:?user}" ;;
   list) cmd_list ;;
   *) die "unknown command: $CMD" ;;

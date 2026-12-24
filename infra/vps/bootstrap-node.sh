@@ -257,11 +257,20 @@ step_harden() {
   [ -s "$home/.ssh/authorized_keys" ] || die "$ADMIN_USER has no SSH key: you would lock yourself out"
   id -nG "$ADMIN_USER" | grep -qw sudo || die "$ADMIN_USER is not in group sudo"
   id -nG "$ADMIN_USER" | grep -qw cg || die "$ADMIN_USER is not in group cg"
-  log "sshd: keys only, no root login, AllowGroups cg; r2-r5 may tunnel to the UI ports only"
+  log "sshd: keys only, no root login, AllowGroups cg; r2-r5 may tunnel to the UI ports + their Flink port 1808N"
   # The team reaches the UIs through SSH tunnels (docs/vps-setup.md). PermitOpen keeps r2-r5 off the
   # data stores from their laptops (Kafka 32100/32000, Postgres 30432, Mongo 30017, Redis 30379).
-  local ui="30300 30500 30800 30808 30901 6443 8081" permit="" port   # 8081: kubectl port-forward of a Flink UI
+  # Each member also gets a personal port 1808N (N = role number) for `kubectl port-forward` of a Flink UI, so two
+  # people can open one at the same time (a port on the VPS is shared by every account).
+  local ui="30300 30500 30800 30808 30901 6443" permit="" port u blocks=""
   for port in $ui; do permit="$permit 127.0.0.1:$port localhost:$port"; done
+  for u in 2 3 4 5; do
+    blocks="${blocks}Match User r$u
+    PermitOpen$permit 127.0.0.1:1808$u localhost:1808$u
+    AllowStreamLocalForwarding no
+    GatewayPorts no
+"
+  done
   cat >/etc/ssh/sshd_config.d/10-cryptoguard.conf <<EOF
 PasswordAuthentication no
 KbdInteractiveAuthentication no
@@ -269,11 +278,7 @@ PermitRootLogin no
 AllowGroups cg
 ClientAliveInterval 60
 
-Match User r2,r3,r4,r5
-    PermitOpen$permit
-    AllowStreamLocalForwarding no
-    GatewayPorts no
-Match all
+${blocks}Match all
 EOF
   sshd -t || die "sshd config invalid, not reloading"
   systemctl try-reload-or-restart ssh   # Ubuntu 24.04 socket-activates sshd; open sessions stay

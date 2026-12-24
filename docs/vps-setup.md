@@ -116,9 +116,18 @@ Host cg-vps
   LocalForward 30500 127.0.0.1:30500   # MLflow
   LocalForward 30901 127.0.0.1:30901   # MinIO console (login cg-r1..cg-r5)
   LocalForward 30800 127.0.0.1:30800   # API + dashboard (/ui)
+  LocalForward 18083 127.0.0.1:18083   # Flink UI: personal port 1808N (r2 18082 ... r5 18085)
 ```
 
 Passwords for Grafana, Airflow and MinIO are in `~/cryptoguard-credentials.txt` on the VPS.
+
+Flink UI: each member has a personal port 1808N (N = role number; sshd only lets r2-r5 tunnel to their own),
+so two people can open one at the same time. Example for r3:
+
+```bash
+kubectl -n cg-stream port-forward svc/cg-detector-rest 18083:8081       # on the VPS, keep it running
+# the LocalForward 1808N line in ~/.ssh/config opens the tunnel; then http://localhost:18083 on the laptop
+```
 
 ## 7. Check every hop
 

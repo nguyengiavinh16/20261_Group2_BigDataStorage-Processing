@@ -26,6 +26,11 @@ spec:
     spark.metrics.namespace: cg_stream_trades       # fixed metric names instead of the per-run app id
     spark.metrics.conf.*.sink.prometheusServlet.class: org.apache.spark.metrics.sink.PrometheusServlet
     spark.metrics.conf.*.sink.prometheusServlet.path: /metrics/prometheus
+    # Off-heap room for RocksDB state stores (3 flows), the PySpark workers and Kafka buffers: the container was
+    # OOM-killed by the kernel with the default overhead. RocksDB memory is capped so it cannot grow past it.
+    spark.executor.memoryOverhead: 2g
+    spark.sql.streaming.stateStore.rocksdb.boundedMemoryUsage: "true"
+    spark.sql.streaming.stateStore.rocksdb.maxMemoryUsageMB: "512"
   restartPolicy:                       # a failed query ends the app; it resumes from its checkpoint
     type: OnFailure
     onFailureRetries: 20
@@ -34,7 +39,7 @@ spec:
     onSubmissionFailureRetryInterval: 30
   driver:
     cores: 1
-    memory: 1g
+    memory: 2g
     serviceAccount: spark-operator-spark
     env: &cg-env
       - {name: CG_PROFILE, value: local}
@@ -44,9 +49,9 @@ spec:
       - {name: CG_KAFKA__BOOTSTRAP_SERVERS, value: "cg-kafka-kafka-bootstrap.cg-kafka:9092"}
     envFrom: &cg-secret
       - secretRef: {name: cg-batch-env}
-  executor:
+  executor:                            # 3 flows in one app: executors died at 1g and lost their shuffle output
     instances: 1
     cores: 1
-    memory: 1g
+    memory: 3g
     env: *cg-env
     envFrom: *cg-secret

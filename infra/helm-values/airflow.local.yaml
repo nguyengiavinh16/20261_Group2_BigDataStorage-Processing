@@ -24,9 +24,12 @@ webserver:
     type: NodePort
     ports:
       - {name: airflow-ui, port: 8080, nodePort: 30808}
-  resources:
-    requests: {cpu: 100m, memory: 512Mi}
-    limits: {memory: 1Gi}
+  resources:                   # each gunicorn worker holds ~500 MB: 4 default workers were OOMKilled at 1Gi
+    requests: {cpu: 100m, memory: 768Mi}
+    limits: {memory: 2Gi}
+config:
+  webserver:
+    workers: 2                 # enough for five people; the default 4 doubles the memory
 scheduler:
   resources:
     requests: {cpu: 200m, memory: 512Mi}
