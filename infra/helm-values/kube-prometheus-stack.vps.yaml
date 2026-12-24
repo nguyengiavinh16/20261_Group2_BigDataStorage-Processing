@@ -3,3 +3,11 @@
 prometheus-node-exporter:
   hostRootFsMount:
     enabled: true
+# Grafana keeps users (users.sh apps), dashboards made in the UI and contact points in its SQLite database.
+# Without a volume that database lives in an emptyDir and is lost whenever the pod is recreated.
+grafana:
+  persistence:
+    enabled: true
+    size: 1Gi                  # default StorageClass (local-path on the VPS)
+  deploymentStrategy:
+    type: Recreate             # one pod at a time on the RWO volume (SQLite must not be opened twice)
