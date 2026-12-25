@@ -7,6 +7,7 @@ data:
   CG_MONGO__URI: mongodb://cg-mongo.cg-serving.svc.cluster.local:27017
   CG_KAFKA__BOOTSTRAP_SERVERS: cg-kafka-kafka-bootstrap.cg-kafka.svc.cluster.local:9092
   CG_SERVING__GRAFANA_URL: http://localhost:30300
+  CG_MLFLOW__TRACKING_URI: http://cg-mlflow.cg-batch:5000   # GET /models/pump reads the registry (in-cluster)
 ---
 apiVersion: apps/v1
 kind: Deployment
