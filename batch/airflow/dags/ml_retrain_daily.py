@@ -21,7 +21,8 @@ from airflow.models.param import Param
 IMAGE = "cg-mltrain:dev"
 MAIN = "local:///app/ml/src/cg_ml/jobs/train_mllib.py"
 MLFLOW_URI = "http://cg-mlflow.cg-batch:5000"
-PUMP_HISTORY = "s3a://cg-lake/tmp/ml/pump-history/2026-12-25"
+# Ends in "/": compare_models takes the newest <YYYY-MM-DD>/ snapshot below it (a new folder = new labels).
+PUMP_HISTORY = "s3a://cg-lake/tmp/ml/pump-history/"
 # mlflow.spark copies the saved model through the DEFAULT file system; with file:/// it fails with "Wrong FS: s3a://".
 SPARK_CONF = {"spark.hadoop.fs.defaultFS": "s3a://cg-lake"}
 
@@ -47,7 +48,8 @@ SPARK_CONF = {"spark.hadoop.fs.defaultFS": "s3a://cg-lake"}
         "pump_history": Param(
             PUMP_HISTORY,
             type=["null", "string"],
-            description="folder with features.parquet and ground_truth.csv; empty = skip compare_models",
+            description="folder with features.parquet and ground_truth.csv (ending in / = newest dated subfolder); "
+            "empty = skip compare_models",
         ),
     },
 )

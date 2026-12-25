@@ -78,22 +78,66 @@ class SparkGBT:
         return np.c_[1 - p, p]
 
 
+def _s3(cfg: dict):
+    import boto3
+    from botocore.config import Config
+
+    st = cfg["storage"]
+    return boto3.client(
+        "s3",
+        endpoint_url=st["endpoint"],
+        region_name=st.get("region"),
+        aws_access_key_id=st["access_key"],
+        aws_secret_access_key=st["secret_key"],
+        config=Config(s3={"addressing_style": "path"}),
+    )
+
+
+def newest_snapshot(folders: dict[str, set[str]], as_of: date) -> str:
+    """Newest folder named YYYY-MM-DD, not after as_of, that holds every file in FILES."""
+    ready = []
+    for name, files in folders.items():
+        try:
+            day = date.fromisoformat(name)
+        except ValueError:
+            continue
+        if day <= as_of and set(FILES) <= files:
+            ready.append(name)
+    if not ready:
+        raise FileNotFoundError(f"no snapshot folder YYYY-MM-DD <= {as_of} with {', '.join(FILES)}")
+    return max(ready)
+
+
+def resolve_snapshot(data: str, as_of: date, cfg: dict) -> str:
+    """`data` ending in "/" is the parent of dated snapshots: use the newest one. Anything else is used as is.
+
+    New labelled pumps arrive as a new folder <parent>/<YYYY-MM-DD>/ (cg_batch.tools.pump_history); the daily
+    run then trains on it without a code or DAG change.
+    """
+    if not data.endswith("/"):
+        return data
+    url = urlsplit(data)
+    folders: dict[str, set[str]] = {}
+    if url.scheme in ("s3", "s3a"):
+        prefix = url.path.lstrip("/")
+        pages = _s3(cfg).get_paginator("list_objects_v2").paginate(Bucket=url.netloc, Prefix=prefix)
+        for page in pages:
+            for obj in page.get("Contents", []):
+                parts = obj["Key"][len(prefix) :].split("/")
+                if len(parts) == 2:
+                    folders.setdefault(parts[0], set()).add(parts[1])
+    else:
+        for folder in Path(data).iterdir():
+            if folder.is_dir():
+                folders[folder.name] = {f.name for f in folder.iterdir()}
+    return f"{data}{newest_snapshot(folders, as_of)}"
+
+
 def fetch(data: str, target: Path, cfg: dict) -> dict[str, str]:
     """Copy FILES from s3a://bucket/prefix or a local folder; returns their SHA-256."""
     url, bodies = urlsplit(data), {}
     if url.scheme in ("s3", "s3a"):
-        import boto3
-        from botocore.config import Config
-
-        st = cfg["storage"]
-        client = boto3.client(
-            "s3",
-            endpoint_url=st["endpoint"],
-            region_name=st.get("region"),
-            aws_access_key_id=st["access_key"],
-            aws_secret_access_key=st["secret_key"],
-            config=Config(s3={"addressing_style": "path"}),
-        )
+        client = _s3(cfg)
         for name in FILES:
             key = f"{url.path.strip('/')}/{name}"
             bodies[name] = client.get_object(Bucket=url.netloc, Key=key)["Body"].read()
@@ -256,7 +300,11 @@ def main(argv: list[str] | None = None) -> int:
     from cryptoguard_common.config import load_config
 
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--data", required=True, help="s3a://bucket/prefix or a local folder")
+    p.add_argument(
+        "--data",
+        required=True,
+        help="s3a://bucket/prefix or a local folder; ending in / = its newest YYYY-MM-DD subfolder",
+    )
     p.add_argument("--as-of", type=date.fromisoformat, help="last live day, default today (UTC)")
     p.add_argument("--dry-run", action="store_true", help="never move the champion alias")
     p.add_argument("--local", action="store_true", help="no Spark GBT, no live check, no MLflow")
@@ -269,6 +317,7 @@ def main(argv: list[str] | None = None) -> int:
     cfg = load_config()
     plan = spec.Plan.from_config(cfg)
     as_of = a.as_of or datetime.now(timezone.utc).date()
+    a.data = resolve_snapshot(a.data, as_of, cfg)
 
     with tempfile.TemporaryDirectory() as tmp:
         sha = fetch(a.data, Path(tmp), cfg)

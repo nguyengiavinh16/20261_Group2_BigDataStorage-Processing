@@ -175,7 +175,8 @@ tool, nothing is written to the lakehouse). Upload its output with `ground_truth
 `tmp/ml/`, the ML area the `cg-batch` user may write.
 
 `ml_retrain_daily` → task `compare_models` (`jobs/compare_pump_models.py`) reads that folder (DAG param
-`pump_history`) and trains logistic regression, isolation forest, random forest, XGBoost and the Spark GBT of the
+`pump_history`; the default `s3a://cg-lake/tmp/ml/pump-history/` ends in `/`, so the newest `YYYY-MM-DD/` subfolder
+that holds both files and is not after `as_of` is used: new labels = a new dated folder, no DAG change) and trains logistic regression, isolation forest, random forest, XGBoost and the Spark GBT of the
 `train` task; `*_context` models also use the 11 look-back features of `pump_model.py`. All see the same rows, labels
 and folds. The best **out-of-fold** event F1 wins; the test period is only reported. Models with too many alerts on
 the newest live days are passed over (minutes without a volume baseline are not counted). MLflow experiment and model
@@ -183,7 +184,10 @@ the newest live days are passed over (minutes without a volume baseline are not 
 `dry_run=false` and a passed gate. The history does not change by itself: a new model appears when the folder or the
 code changes, otherwise the run points at the version that is already registered.
 
-The detector does not read this model. `tools/score_pump_model.py` scores Gold rows with a `xgboost_context` winner
+The live detector follows `cg-pump-model-gold@champion` (DET-11, `streaming/detector/README.md`): it keeps 6 h of
+minutes per symbol and computes the same look-back online (`cg_ml.scoring.context_vector`, proved equal to
+`pump_model.context_features` by `tests/test_context_parity.py`; a change of the features must change both). It
+reads the threshold, feature list and cooldown from `decision.json`. `tools/score_pump_model.py` scores Gold rows with a `xgboost_context` winner
 (model file + `decision.json`): whole UTC days, starting one day before the first day to score. Not done yet: a
 `gold.model_scores` table and a scheduled scoring job.
 
