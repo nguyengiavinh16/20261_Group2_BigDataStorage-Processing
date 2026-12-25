@@ -199,7 +199,13 @@ def test_check_and_train_use_btc_package_with_gold_features(tmp_path, monkeypatc
     assert report["dataset_package"]["events"] == 7
     assert len(report["events_via_usd_conversion"]) == 7
     assert report["events_rejected"] == [[events[-1]["event_id"], "no_feature_rows"]]
-    assert set(report["results"]) == {"xgboost", "isolation_forest", "pump-v1"}
+    assert set(report["results"]) == {
+        "xgboost",
+        "random_forest",
+        "logistic_regression",
+        "isolation_forest",
+        "pump-v1",
+    }
     splits = report["splits"]
     assert splits["train"]["events"] == [r["event_id"] for r in events[:3]]
     assert splits["val"]["events"] == [events[3]["event_id"]]

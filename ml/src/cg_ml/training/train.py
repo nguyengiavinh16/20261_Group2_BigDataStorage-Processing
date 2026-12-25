@@ -137,6 +137,14 @@ def run(
         },
         rule["version"]: m.event_metrics(m.rule_alerts(test.rows, rule), test),
     }
+    for name, model in m.fit_comparison_models(train, n_jobs=n_jobs).items():
+        threshold = m.pick_threshold(val, m.score_xgboost(model, val.rows))
+        scores = m.score_xgboost(model, test.rows)
+        results[name] = {
+            **m.event_metrics(m.to_alerts(test.rows, scores, threshold), test),
+            "threshold": threshold,
+            "pr_auc": m.pr_auc(test, scores),
+        }
     used = {e.event_id for e in events}
     report = {
         "evaluation_mode": "event_time_holdout",

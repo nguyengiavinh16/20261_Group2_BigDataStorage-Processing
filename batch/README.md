@@ -169,6 +169,24 @@ quiet minutes counted as 0 USD and minutes with unknown USD left out; `volume_z`
 gold tables are MERGEd. `--export-as-of` writes `baseline:<symbol>:<exchange>:<hour>` to Redis (TTL 3 days):
 D+1 on a scheduled run (what the live detector needs tomorrow), the pump day for a single-pump replay.
 
+### Pump models on Gold (MLS-08/MLS-09)
+`tools/pump_history.py` turns the binance.vision files of the labelled pumps into Gold-shaped training rows (local
+tool, nothing is written to the lakehouse). Upload its output with `ground_truth.csv` to one MinIO folder below
+`tmp/ml/`, the ML area the `cg-batch` user may write.
+
+`ml_retrain_daily` → task `compare_models` (`jobs/compare_pump_models.py`) reads that folder (DAG param
+`pump_history`) and trains logistic regression, isolation forest, random forest, XGBoost and the Spark GBT of the
+`train` task; `*_context` models also use the 11 look-back features of `pump_model.py`. All see the same rows, labels
+and folds. The best **out-of-fold** event F1 wins; the test period is only reported. Models with too many alerts on
+the newest live days are passed over (minutes without a volume baseline are not counted). MLflow experiment and model
+`cg-pump-model-gold`: one nested run per candidate, alias `challenger` on the best, `champion` only with
+`dry_run=false` and a passed gate. The history does not change by itself: a new model appears when the folder or the
+code changes, otherwise the run points at the version that is already registered.
+
+The detector does not read this model. `tools/score_pump_model.py` scores Gold rows with a `xgboost_context` winner
+(model file + `decision.json`): whole UTC days, starting one day before the first day to score. Not done yet: a
+`gold.model_scores` table and a scheduled scoring job.
+
 ### Labels (BAT-06)
 
 DAG `labels_refresh` archives `SDN.XML` and the darklist once per day and the pump dataset once per git commit,
