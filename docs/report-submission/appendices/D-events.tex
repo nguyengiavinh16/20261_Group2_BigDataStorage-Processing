@@ -3,22 +3,24 @@
 \begin{table}[!htbp]\centering
 \caption{Weighted E-10 on the ten held-out events}\label{tab:events}
 \begin{tabularx}{\linewidth}{@{}Xlrrrrr@{}}\toprule
-\headrow\textbf{Pair}&\textbf{UTC date}&\textbf{Trades}&\textbf{Rows}&\textbf{Pumps}&\textbf{Matched}&\textbf{Delay}\\\midrule
-ICN-BTC&2018-09-19&5,769&1,580&0&0&---\\
-ICN-BTC&2018-09-11&4,225&1,490&0&0&---\\
-ICN-BTC&2018-08-08&12,886&2,992&0&0&---\\\midrule
-BNT-BTC&2020-04-24&6,042&1,312&0&0&---\\
-BNT-BTC&2020-03-17&6,002&1,828&0&0&---\\
-BNT-BTC&2019-09-09&6,830&1,110&1&1&60 s\\\midrule
-EDO-BTC&2020-03-26&33,599&2,154&1&1&60 s\\
-EDO-BTC&2020-01-08&6,987&1,478&1&1&0 s\\
-EDO-BTC&2019-12-16&17,454&1,786&3&2&0 s\\
-EDO-BTC&2019-12-08&19,026&1,312&2&2&60 s\\\midrule
+\headrow\textbf{Pair}&\textbf{Label (UTC)}&\textbf{Trades}&\textbf{Rows}&\textbf{Pumps}&\textbf{Matched}&\textbf{Delay}\\\midrule
+ICN-BTC&2018-09-19 18:22&5,769&1,580&0&0&---\\
+ICN-BTC&2018-09-11 15:30&4,225&1,490&0&0&---\\
+ICN-BTC&2018-08-08 16:00&12,886&2,992&0&0&---\\\midrule
+BNT-BTC&2020-04-24 15:59&6,042&1,312&0&0&---\\
+BNT-BTC&2020-03-17 15:55&6,002&1,828&0&0&---\\
+BNT-BTC&2019-09-09 20:00&6,830&1,110&1&1&60 s\\\midrule
+EDO-BTC&2020-03-26 15:59&33,599&2,154&1&1&60 s\\
+EDO-BTC&2020-01-08 17:05&6,987&1,478&1&1&0 s\\
+EDO-BTC&2019-12-16 16:00&17,454&1,786&3&2&0 s\\
+EDO-BTC&2019-12-08 21:01&19,026&1,312&2&2&60 s\\\midrule
 Total&&118,820&17,042&8&7&\\\bottomrule
 \end{tabularx}
 \end{table}
 
-Rows count feature records. Pumps count eligible Binance alerts. A dash indicates no matching alert. Zero seconds means that the matched minute ended at the announcement timestamp. The delay column uses one observation per detected event. The unmatched pump occurred in the EDO trial on 16 December 2019.
+Each row covers the event and control days. The unmatched pump belongs to the 16 December EDO run. Its exact date is unknown. A dash means no match. Zero means the first matched window ended at or before the announcement.
+
+\lead{Calibration only.} Binance GVT-BTC, 17 September 2020 at 17:59 UTC. We use the first of two adjacent announcement times. Four label entries share that reference time.
 
 \begin{table}[!htbp]\centering
 \caption{Window-end to alert delay in four simulated groups}\label{tab:times}
@@ -31,4 +33,4 @@ Second, added 100 ms & 8 & 10.349 & 10.356 & 10.356\\\bottomrule
 \end{tabularx}
 \end{table}
 
-Sort each group separately by delay. With one-based nearest rank $\lceil np\rceil$ and $n=8$, the fourth observation supplies p50 and the eighth supplies both upper percentiles. Pooling the four groups would mix two lookup conditions.
+{\small\noindent For eight delays per group, nearest rank $\lceil 8p\rceil$ selects the fourth value for p50 and the eighth for both p95 and p99. We keep the lookup conditions separate.\par}

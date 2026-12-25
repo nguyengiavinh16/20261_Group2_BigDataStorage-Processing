@@ -11,7 +11,23 @@ GTO-BTC & 662 / 662 & 594 / 662 & 68\\\midrule
 Both & 2,624 / 2,624 & 2,556 / 2,624 & 68\\\bottomrule
 \end{tabularx}\end{table}
 
-The two engines agreed on all unscored rows. In 34 GTO minutes the stream supplied an EMA where the batch calculation retained a null baseline. Each minute had a Binance row and an aggregate row, accounting for all 68 discrepancies. A count of mismatched fields would double-count the discrepancy again because the selected baseline and the resulting score both changed.
+All raw rows agreed. For 34 GTO minutes, the stream used an EMA and batch retained a null baseline. Each minute had a Binance and an aggregate row, giving 68 discrepancies. Counting both changed fields would count each row twice.
+
+\subsection{What changes when a replay has three partitions?}
+In a separate bounded replay, the team held the same 13,120 SNM and SNGLS trades fixed. With three partitions the input counts were 7,157, 5,963 and zero. One partition advanced event time before the other active partition delivered its records. The detector rejected all 7,157 SNM trades as late.
+
+\begin{table}[!htbp]\centering
+\caption{Effect of partition skew on a bounded replay of 13,120 trades}\label{tab:skew}
+\begin{tabularx}{\linewidth}{@{}Xrrr@{}}\toprule
+\headrow\textbf{Replay configuration}&\textbf{Late rejects}&\textbf{Feature rows}&\textbf{All alerts}\\\midrule
+One partition, reference & 0 & 3,932 & 12\\
+Three partitions, before correction & 7,157 & 1,478 & 4\\
+Three partitions, after correction & 0 & 3,932 & 12\\\bottomrule
+\end{tabularx}
+\par\smallskip\raggedright The final column includes every alert type and venue view. The precision calculation in Section~\ref{sec:protocol} uses Binance pumps only.
+\end{table}
+
+The corrected job reads each partition to its recorded end offset before advancing the terminal watermark. Table~\ref{tab:skew} shows that all three counts returned to the single-partition values. Proving that the same records survived would also require comparing event identities and window contents. Waiting for the last partition extends the lifetime of buffered state. A continuous source has no equivalent stopping point.
 
 \subsection{Daily throughput and recovery}
 The daily pipeline processed the 7 December 2026 Binance archives on the following day. Silver retained 5,505,288 BTC-USDT and 2,084,622 ETH-USDT trades. Gold contained $2\times1{,}440\times2=5{,}760$ rows for two pairs and two views. The short historical depth still left the full baseline unavailable.

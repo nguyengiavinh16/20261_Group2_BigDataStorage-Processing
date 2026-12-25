@@ -27,6 +27,6 @@ Inflow trial & Source risk and minimum inflow & 0.60 and 20,000 USD\\\bottomrule
 \end{tabularx}
 \end{table}
 
-The table includes mutually exclusive settings. A bounded replay closes at the terminal watermark. A live job keeps periodic progress. The standard detector does not enable the BTC conversion or wallet simulation by default. The independent Weighted comparison used Peak, disabled Sequence and required 180 baseline windows.
+The table includes mutually exclusive settings. A bounded replay closes at the terminal watermark. A live job keeps periodic progress. The standard detector does not enable the BTC conversion or wallet simulation by default. The Weighted comparison enabled Peak and disabled Sequence. Its 180-window minimum applies to an hourly Redis snapshot. When the snapshot is unavailable or ineligible, a causal EMA can supply a baseline after five valid observations if its mean is positive.
 
 The earlier model demonstration used a score threshold of 0.5. That experimental threshold should not be substituted for the weighted rule's threshold. One number applies to a model output and the other to a bounded combination of market measurements.

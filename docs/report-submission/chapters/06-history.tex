@@ -15,7 +15,9 @@ Gold & Which minutes produced this baseline? & Symbol, venue, hour, prior date a
 Lookup & What could the live detector read? & Exported version, timestamp and key lifetime.\\\bottomrule
 \end{tabularx}\end{table}
 
-A daily merge can fill an existing null USD amount when the missing price becomes available. Repeating the import can therefore improve a row without changing the table's row count. For such a repair the useful checks are the number of missing amounts, the sum over known amounts and the set of identities affected.
+Silver merges executions by \term{event\_id}. In the one-minute Gold table a row is identified by symbol, exchange and window start. The venue and \term{ALL} views therefore have different keys. Iceberg partitions both tables by day and exchange, using event time in Silver and window start in Gold. A day-and-venue filter can skip unrelated partitions. Two deliveries of one execution can still land in the same partition, so the merge must check identity.
+
+When a later import fills a missing dollar amount, the row count can stay constant. We check which identities changed and reconcile the new USD total.
 
 \section{Streaming updates and batch reconciliation}
 The trade query in Spark Structured Streaming reads canonical events in 60-second micro-batches. It quarantines malformed input with its Kafka position, merges valid rows and recomputes affected Gold minutes. The quality query has its own checkpoint and a 30-second watermark. These are Spark settings. Flink's alert timer follows the event-time policy described in Chapter~\ref{ch:detect}.

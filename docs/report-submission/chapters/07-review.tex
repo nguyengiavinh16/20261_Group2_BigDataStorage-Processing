@@ -4,7 +4,7 @@
 An empirical model would be useful if it identified additional events at a review workload the analyst could sustain. We compare it with the transparent V1 decision, using one Binance minute as the observation. A candidate that labels every minute gives a reviewer no meaningful priority. A silent candidate cannot be judged on quiet days alone.
 
 \subsection{Training examples and information available}
-The Spark MLlib preparation labels the interval from two minutes before a known announcement through ten minutes after it as positive. It omits ambiguous training minutes in the wider matching band. Unreviewed live minutes remain separate from assumed historical controls. This separation matters because the label collection cannot certify every live minute as quiet.
+Relative to an announcement, Spark MLlib labels minutes in $[-2,+10]$ as positive for training. It drops the remaining ambiguous minutes in $[-10,+30]$ from training. Evaluation uses that wider interval to ask whether the detector reached the event. A minute at $+15$ can therefore match an event without having supplied a positive training example. Unreviewed live minutes remain separate from historical controls.
 
 The input vector contains price change, volume $z$, taker-buy share, logarithmic trade count, logarithmic volume ratio, the high--low range relative to open and the deviation of close from VWAP. Column order, units and missing values must agree at training and inference. If a later exchange rate enters only the training set, the two systems can use the same column names and still make different decisions.
 

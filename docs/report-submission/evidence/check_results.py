@@ -1,5 +1,6 @@
 """Recalculate the small checks from the supplied extracts with Python 3.11."""
 from pathlib import Path
+from datetime import datetime
 import csv
 import io
 import json
@@ -59,6 +60,43 @@ def main():
     first = sorted(int(r["first_delay_s"]) for r in events if r["first_delay_s"] != "")
     assert (len(events), count, matches, first) == (10, 8, 7, [0, 0, 60, 60, 60])
     print("Weighted recall, precision, median delay in seconds", len(first)/len(events), matches/count, first[2])
+
+    labels = rows("announcements.csv")
+    calibration, = [r for r in labels if r["role"] == "calibration"]
+    assert (calibration["pair"], calibration["announcement_utc"], calibration["source_rows"]) == (
+        "GVT-BTC", "2020-09-17T17:59:00.000000Z", "4"
+    )
+    assert len(labels) == 11
+    assert all(r["exchange"] == "binance" and r["announcement_utc"].endswith("Z") for r in labels)
+    ids = {(r["pair"], datetime.fromisoformat(r["announcement_utc"]).date().isoformat())
+           for r in labels if r["role"] == "evaluation"}
+    assert len(ids) == 10 and ids == {(r["pair"], r["date_utc"]) for r in events}
+    assert all(0 <= int(r["matched_pumps"]) <= int(r["pumps"]) and
+               (int(r["matched_pumps"]) > 0) == bool(r["first_delay_s"]) for r in events)
+    print("Calibration and evaluation labels", len(labels) - len(ids), len(ids))
+
+    # Illustrative one-minute windows relative to a label at time zero.
+    # The historical alert stream is not part of these examples.
+    def score_windows(starts):
+        matched = [t for t in starts if -600 <= t <= 1800]
+        delay = max(0, min(matched) + 60) if matched else None
+        return len(matched), len(starts), delay
+
+    assert score_windows([-300]) == score_windows([-60]) == (1, 1, 0)
+    assert score_windows([0, 2700]) == (1, 2, 60)
+    assert score_windows([1800]) == (1, 1, 1860)
+    assert score_windows([1860]) == (0, 1, None)
+    print("Illustrative window matching and delay checks passed")
+
+    trial = rows("partition-replay.csv")
+    assert len(trial) == len({r["run_id"] for r in trial}) == 3
+    stats = {r["condition"]: tuple(int(r[k]) for k in
+             ("partitions", "input_trades", "late_rejects", "features", "all_alerts")) for r in trial}
+    assert stats == {"reference": (1, 13120, 0, 3932, 12),
+                     "before": (3, 13120, 7157, 1478, 4),
+                     "after": (3, 13120, 0, 3932, 12)}
+    assert 7157 + 5963 + 0 == stats["after"][1]
+    print("Three-partition replay reconciled to reference counts", stats["after"][2:])
 
     rest = [r for r in events if r["pair"] != "EDO-BTC"]
     assert (sum(bool(r["first_delay_s"]) for r in rest), len(rest)) == (1, 6)

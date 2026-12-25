@@ -26,7 +26,7 @@ Investigation & Case ID & Separate a reversal from its earlier rise.\\
 Historical trial & Replay run ID in addition to business keys & Mix two settings on the same date.\\\bottomrule
 \end{tabularx}\end{table}
 
-Kafka uses keys to route records to partitions \cite{L8}. A normalized symbol can route two venues to the same partition. Alerts instead use the case key. Neither key alone identifies one record. The delivery identity of an alert is particularly important because a checkpoint can restore a job to a time before its last external write.
+Kafka uses keys to route records to partitions \cite{L8}. Trades from different venues share a partition when keyed by the same symbol. An offset measures progress through the partition. It cannot tell us whether both venues have advanced to the same minute. Alerts use the case key for routing and a distinct alert ID to recognize a retry after recovery.
 
 \clearpage
 \section{Reference configuration and experiments}

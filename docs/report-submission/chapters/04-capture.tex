@@ -32,7 +32,7 @@ For an increasing numeric ID $i_t$ in one venue and instrument, let $h$ be the l
 \[
  g_t=\max(0,i_t-h-\max(1,c_t)).
 \]
-The first ID establishes $h$. A repeated or older ID must not move it backwards. The normalizer separately retains recently seen trade identities for ten minutes. That finite horizon bounds state but leaves older duplicate deliveries for durable storage to reconcile. Section~\ref{sec:okx} checks the gap equation on real messages.
+The first ID establishes $h$. A repeated or older ID must not move it backwards. The normalizer separately retains recently seen trade identities for ten minutes. That finite horizon bounds state but leaves older duplicate deliveries for durable storage to reconcile. In the 105 OKX items in Section~\ref{sec:okx}, fill counts explain all observed jumps. This test cannot detect a loss before the first item for either instrument.
 
 \section{A transfer can change status}
 The Ethereum collector listens for ERC-20 transfer logs and for new block headers. The status of one observation can move from pending to confirmed. A chain reorganization can later remove it. Dropping every later message with the same transaction identity would hide the confirmation or prevent the withdrawal of an earlier contribution.

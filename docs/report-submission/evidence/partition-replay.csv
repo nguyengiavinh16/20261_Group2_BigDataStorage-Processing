@@ -1,0 +1,4 @@
+condition,partitions,input_trades,late_rejects,features,all_alerts,run_id
+reference,1,13120,0,3932,12,r-20261221T063656Z-d1dbd5
+before,3,13120,7157,1478,4,r-20261221T064747Z-916ce3
+after,3,13120,0,3932,12,r-20261221T071754Z-563272

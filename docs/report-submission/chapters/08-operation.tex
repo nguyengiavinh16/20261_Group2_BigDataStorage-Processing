@@ -11,16 +11,16 @@ A separate shared installation uses kubeadm on one VPS. Strimzi manages Kafka an
 A scheduler decides whether there is room for a workload using its requests. Once it runs, a CPU limit can throttle computation and a memory limit can terminate the process. These situations call for different observations. Table~\ref{tab:limits} lists selected settings rather than measured consumption.
 
 \begin{table}[!htbp]\centering
-\caption{Selected deployment settings and the pressure they address}\label{tab:limits}
+\caption{Resource settings by deployment context}\label{tab:limits}
 \begin{tabularx}{\linewidth}{@{}lXX@{}}\toprule
 \headrow\textbf{Workload}&\textbf{Setting}&\textbf{Reason to monitor it}\\\midrule
-PyFlink normalizer & 1.5 CPUs per TaskManager & The JVM and Python worker share the allowance.\\
-Bounded detector & 4096m TaskManager memory and RocksDB state & Windows wait for the final watermark.\\
-Spark trade stream & 2g driver, 3g executor and 2g overhead & Heap, Python and native buffers draw on the container budget.\\
-Grafana & 1 Gi persistent volume & Local dashboard changes need to survive pod replacement.\\\bottomrule
+Normalizer (VPS) & 1.5 CPUs per TaskManager & The JVM and Python worker share the allowance.\\
+Replay (VPS) & 4096m TaskManager memory and RocksDB state & Windows wait for the final watermark.\\
+Spark template & 2g driver, 3g executor and 2g executor overhead & Heap, Python and native buffers draw on the container budget.\\
+Grafana (VPS) & 1 Gi persistent volume & Dashboard changes need to survive pod replacement.\\\bottomrule
 \end{tabularx}\end{table}
 
-A one-hour replay of roughly 637,000 BTC and ETH trades peaked at 2.5 GiB under an earlier memory setting. After raising the replay allowance to 4096m, a verification run completed with a reported peak of 1.46 GiB. The second run establishes that the job completed within the revised allocation. The difference between the peaks cannot be attributed to the higher limit without controlling the inputs and runtime state.
+The Spark row describes the deployment template. The earlier kind trial in Section~\ref{sec:parity} used a single 1 GB executor. On the VPS, a one-hour replay of roughly 637,000 BTC and ETH trades peaked at 2.5 GiB under an earlier memory setting. After raising the replay allowance to 4096m, a verification run completed with a reported peak of 1.46 GiB. The second run establishes that the job completed within the revised allocation. The difference between the peaks cannot be attributed to the higher limit without controlling the inputs and runtime state.
 
 \section{Finding the operator that is holding up a case}
 Start by asking which timestamp stopped moving. If exchange events are current but consumer lag grows, compare each Kafka consumer group's offsets with the topic end offsets. If the detector consumes records but windows fail to close, compare event-time progress across active inputs. A silent source can hold back progress while CPU use remains low.

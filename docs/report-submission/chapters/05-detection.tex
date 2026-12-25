@@ -10,7 +10,7 @@ For an event timestamp $t$ in microseconds, let $D=60\,000\,000$. The trade belo
 
 The live configuration tolerates five seconds of out-of-order progress and permits updates for another 30 seconds after a window closes. A trade within the correction horizon can produce a revised feature. An expired record goes to a separate rejection path. Revising a candle can therefore change what is known about an earlier period. The timing experiment in Section~\ref{sec:water} explains the effect of a slow venue.
 
-A bounded replay can take a different approach. Its Kafka source fixes the terminal offsets and the job waits until all partitions finish. A terminal watermark then closes the remaining windows. The operator keeps a compact representation of each validated trade keyed by run and symbol. It retains time, trade ID, venue, event ID, price, quantity, quote amount, USD amount and initiating side. This preserves the information needed to resolve ties and inspect the first high. It also leaves state proportional to the retained input until the job drains.
+A bounded replay can take a different approach. Its Kafka source fixes the terminal offsets and the job waits until all partitions finish. A terminal watermark then closes the remaining windows. The operator keeps a compact representation of each validated trade keyed by run and symbol. It retains time, trade ID, venue, event ID, price, quantity, quote amount, USD amount and initiating side. This preserves the information needed to resolve ties and inspect the first high. It also leaves state proportional to the retained input until the job drains. Table~\ref{tab:skew} tests how the closing policy affects the number of trades retained.
 
 \section{A volume score depends on its history}
 The detector first totals the dollar amounts of trades. One missing contribution leaves the minute's dollar volume $V$ unknown. For an available historical mean $\mu>0$ and standard deviation $\sigma$, the default score is
@@ -49,11 +49,11 @@ For eligible prior returns within one hour, let $m$ be the median and let $d$ be
 Returns are percentages. The current observation cannot set its own threshold. Insufficient history or zero dispersion retains the starting gate of the selected preset. The standard preset starts at the reference threshold, while E-10 starts at the five-percent floor. A five-minute summary supplies diagnostic context. Adding the overlapping minute volume again as an independent input would count some executions twice.
 
 \subsection{Peak, sequence and weighted confirmation}
-A short-lived peak may have reversed before the close. The Peak check uses the rise from the open to the first high and limits the count and buy-share calculation to trades up to that high. It still uses the full minute's volume score. Consequently a peak computed this way cannot be described as an alert delivered at the instant of the high.
+A short-lived peak may have reversed before the close. The Peak check uses the rise from the open to the first high and limits the count and buy-share calculation to trades up to that high. In this configuration Peak requires a rise of at least 15\% from the open even when the primary E-10 gate is 5\%. It uses the full minute's volume score. Consequently a peak computed this way cannot be described as an alert delivered at the instant of the high.
 
-Sequence considers consecutive minutes with compatible baselines. It can use a previous volume shock and the rise from the earlier open to the current close. This tests a move whose volume and price evidence fall on different sides of a minute boundary.
+Sequence requires two adjacent minutes with the same baseline source, sufficient trades and buyer pressure in both. The first minute supplies the volume shock. In the second, volume must reach the baseline mean, the close must exceed the open and the rise from the previous open must clear the adaptive gate.
 
-The Weighted setting requires a complete window, usable dollar volume and baseline, sufficient trades, positive buyer imbalance $b>0.5$, and the active price and volume gates $r_*$ and $z_*$. For candidates that pass, define
+The Weighted setting requires a complete window, usable dollar volume and baseline, at least 20 trades, positive buyer imbalance $b>0.5$, and the active price and volume gates $r_*$ and $z_*$. For candidates that pass, define
 \[
  P=\min\left(1,\frac{r}{1.5r_*}\right),\quad
  V'=\min\left(1,\frac{z}{3z_*}\right),\quad

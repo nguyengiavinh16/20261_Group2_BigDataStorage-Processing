@@ -1,18 +1,22 @@
 % !TeX root = ../main.tex
 \chapter{Experimental results and interpretation}\label{ch:results}
-\section{How to read the experiments}
+\section{How to read the experiments}\label{sec:protocol}
 We distinguish the team's recorded runs from the computations repeated during preparation of this report. We repeated selected offline tests, recounted the OKX messages and recalculated the plotted values and historical ratios from the supporting observations. The shared cluster, historical Kafka trials and model training were not rerun for this edition.
 
 \fig[Reconciliation before historical label matching]{replay.pdf}{A replay becomes eligible for label matching only after its input, policy and output counts agree. The BTC route also needs the previous closed minute.}{replay}
 
-Figure~\ref{fig:replay} shows why the source manifest and the output must refer to the same run. For the BTC study we select Binance pump alerts in the interval from ten minutes before through thirty minutes after each announcement. We exclude dumps and aggregate copies. Time to detection is the first matched window end minus the announcement time.
+For each BTC replay in Figure~\ref{fig:replay}, we first reconcile the manifest and feature rows for the same run. We count every Binance \term{PUMP\_SUSPECTED} alert on the event and control days. We exclude dumps and the aggregate \term{ALL} view. This gives the denominator for precision before we look for any matches.
 
-Let $E$ be the set of eligible events and $A$ the set of eligible pump alerts. The study uses two distinct ratios,
+An alert matches a label for the same instrument when the window \emph{starts} between ten minutes before and thirty minutes after the announcement, inclusive. A matched event counts once toward recall. Each matched alert counts once toward precision.
+
+For eligible events $E$ and pump alerts $A$, we compute
 \[
  R_E=\frac{|\{e\in E:e\text{ has a match}\}|}{|E|},
  \qquad P_A=\frac{|\{a\in A:a\text{ has a match}\}|}{|A|}.
 \]
-A ratio with a zero denominator is undefined. An unmatched alert requires review because the labels have incomplete coverage. We do not automatically count it as a verified false positive.
+A zero denominator leaves the corresponding ratio undefined. Incomplete labels mean an unmatched alert still requires review.
+
+For each detected event, let $t$ be its announcement time and $e$ the earliest \emph{end} of a matching window. We report $\max(0,e-t)$ in seconds. A minute starting five minutes early and one ending exactly at $t$ both yield zero. A missed event contributes no delay. Section~\ref{sec:time} measures processing latency on a separate clock.
 
 \input{results/quality}
 \input{results/detector}

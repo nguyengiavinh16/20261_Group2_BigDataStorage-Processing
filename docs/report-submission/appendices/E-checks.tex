@@ -23,6 +23,6 @@ Total & 143 & 1\\\bottomrule
 The missing PySpark comparison would exercise equality between Spark and a reference graph. Local graph tests alone cannot establish that result for this run. Query tests also stop short of checking browser rendering.
 
 \section*{Calculations from the source package}
-Run \term{python evidence/check\_results.py} from the full source package. The script counts observed messages, checks ID increments, recomputes the two GVT returns and evaluates the percentile and event tables. It also checks the baseline sensitivity, feature agreement, replay identity, deposit history and the test totals.
+Run \term{python evidence/check\_results.py} from the full source package. The script counts observed messages, checks ID increments, recomputes the two GVT returns and evaluates the percentile and event tables. It also checks baseline sensitivity, feature agreement, replay identity, deposit history, partition counts and test totals.
 
-The per-event extract records the team's reported outcomes. Arithmetic on that extract can verify the ratios and the per-symbol comparison. Auditing original timestamp matches would additionally require the full alert and label streams. The offline script does not launch any service or fit a new model.
+The source package includes eleven announcement timestamps, one for calibration and ten for evaluation. The per-event results allow a check of ratios and instrument coverage. The original start and end times of the eight alerts were unavailable for this check, so we cannot reconstruct each match or tell which zero delays were early. The offline script uses stored observations and starts no services.

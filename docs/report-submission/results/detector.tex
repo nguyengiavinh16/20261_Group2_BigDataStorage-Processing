@@ -1,8 +1,10 @@
 % !TeX root = ../main.tex
 \section{How many events did the detector find?}\label{sec:weighted}
-An early two-event diagnostic run exposed different causes of missed detections. GTO closed 5.41\% higher. OAX had a high volume score of 28.04 but closed 1.20\% lower. Lowering a shared price gate would not make the OAX closing return positive. These observations motivated separate tests for intraminute peaks and sequences.
+The first two development cases exposed different failure modes. In the initial run, GTO rose 5.41\% but its volume score was 4.80, below the gate of 5. The much higher score in Table~\ref{tab:gates} used a different history. OAX had a score of 28.04 but closed 1.20\% lower. A closing-price test can miss a rise that reverses inside a minute.
 
-The later comparison used seven development events and a separate ten-event set. The two sets must remain separate because the team used the development cases when choosing the rules. The original and Context comparisons were offline. The Weighted setting was also checked through Kafka and Flink.
+Adding a historical baseline recovered one of the two events. Enabling Peak and Sequence recovered both. On the next five development events, the original and Context rules each reached three. We used those seven events to refine the rules and reserved ten others for evaluation. Original and Context were scored offline. Weighted was also checked through Kafka and Flink.
+
+The ten held-out runs cover three ICN, three BNT and four EDO announcements. Each pairs an event day with a control day for the same instrument. The BTC evaluator excludes dates within two days of a known event for that instrument and requires verified dollar coverage in the matching interval. We count ten event--control pairs. The records do not establish random sampling or when the settings were frozen.
 
 \begin{table}[!htbp]\centering
 \caption{E-10 experiments by stage of evaluation}\label{tab:variants}
