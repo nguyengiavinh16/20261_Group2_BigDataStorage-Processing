@@ -12,6 +12,7 @@ from redis.retry import Retry
 
 from cryptoguard_common.log import get_logger, log_kv
 from cryptoguard_common.timeutil import US_PER_SECOND, floor_to_window, now_us
+from detector import model_context
 from detector.alert_identity import retain_alert
 from detector.baseline import ScoredFeature
 from detector.cases import CaseProgress, build_alert
@@ -72,6 +73,12 @@ class DetectCases(KeyedProcessFunction):
         self.metrics = runtime_context.get_metrics_group()
         self.outcomes = DecisionMetrics(self.metrics)
         self.scorer = load_scorer() if self.v2 and self.v2.model else None
+        if self.scorer is not None:
+            # 6 h of minutes per key for look-back models; same TTL as the case state.
+            lookback = ValueStateDescriptor(f"{prefix}-model-context", Types.PICKLED_BYTE_ARRAY())
+            if not self.bounded:
+                lookback.enable_time_to_live(ttl)
+            self.lookback = runtime_context.get_state(lookback)
         if self.v2:
             history = ValueStateDescriptor(f"{prefix}-v2-history", Types.PICKLED_BYTE_ARRAY())
             if not self.bounded:
@@ -107,6 +114,11 @@ class DetectCases(KeyedProcessFunction):
         previous, previous_timer = self.progress.value() or (None, None)
         history = self.history.value() if self.v2 else None
         detected_at = self.clock()
+        prediction, lookback = None, None
+        if self.scorer is not None:
+            prediction, lookback = model_context.predict(
+                self.scorer, self.lookback.value(), scored.feature, self.v2.model_alerts
+            )
         result = decide(
             previous,
             scored,
@@ -116,7 +128,7 @@ class DetectCases(KeyedProcessFunction):
             detected_at_ts_us=detected_at,
             v2=self.v2,
             history=history,
-            model=self.scorer.score(scored.feature) if self.scorer else None,
+            model=prediction,
         )
         current, hit = result.progress, result.hit
         if result.history is not None:
@@ -147,6 +159,8 @@ class DetectCases(KeyedProcessFunction):
                     timers.delete_event_time_timer(previous_timer)
                 timers.register_event_time_timer(cleanup)
             self.progress.update((current, cleanup))
+        if lookback is not None:
+            self.lookback.update(model_context.after_decision(lookback, hit, scored.feature))
         if hit is not None:
             alert = build_alert(
                 hit,

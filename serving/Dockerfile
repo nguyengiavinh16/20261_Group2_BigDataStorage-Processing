@@ -9,6 +9,8 @@ COPY config /app/config
 COPY contracts /app/contracts
 COPY serving/src /app/serving/src
 COPY serving/dashboard /app/serving/dashboard
+COPY serving/terminal /app/serving/terminal
+RUN python /app/serving/terminal/build.py
 COPY serving/config /app/serving/config
 ENV CG_ROOT=/app PYTHONPATH=/app/serving/src PYTHONUNBUFFERED=1
 EXPOSE 8000

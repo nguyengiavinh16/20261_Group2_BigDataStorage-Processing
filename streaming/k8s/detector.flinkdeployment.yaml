@@ -13,9 +13,11 @@ spec:
   flinkConfiguration:
     python.executable: /opt/cg-detector/bin/python
     taskmanager.numberOfTaskSlots: "1"
+    # Direct buffer OOM on the VPS with the model branch (2026-12-25): off-heap for the Python worker's buffers.
+    taskmanager.memory.task.off-heap.size: 384m
     execution.checkpointing.interval: 30s
     execution.checkpointing.externalized-checkpoint-retention: RETAIN_ON_CANCELLATION
-    state.checkpoints.dir: s3a://cg-lake/flink/detector/live/checkpoints
+    state.checkpoints.dir: s3a://cg-lake/flink/detector/live/v2/checkpoints
     state.savepoints.dir: s3a://cg-lake/flink/detector/live/savepoints
     high-availability.type: kubernetes
     high-availability.storageDir: s3a://cg-lake/flink/detector/live/ha
@@ -42,13 +44,35 @@ spec:
             - {name: CG_KAFKA__BOOTSTRAP_SERVERS, value: "cg-kafka-kafka-bootstrap.cg-kafka:9092"}
             - {name: CG_REDIS__URL, value: "redis://cg-redis.cg-serving:6379/0"}
             - {name: AWS_REGION, value: us-east-1}
+            # V2 pipeline as run on the VPS (R3)
+            - {name: CG_DETECTOR__PIPELINE, value: v2}
+            - {name: CG_DETECTOR__V2__PRESET, value: e10}
+            - {name: CG_DETECTOR__V2__WEIGHTED, value: "true"}
+            - {name: CG_DETECTOR__V2__PEAK, value: "true"}
+            - {name: CG_DETECTOR__V2__SEQUENCE, value: "false"}
+            - {name: CG_DETECTOR__V2__CROSS, value: "true"}
+            - {name: CG_DETECTOR__V2__WASH, value: "true"}
+            - {name: CG_DETECTOR__WATERMARK_IDLE_TIMEOUT_SECONDS, value: "180"}
+            # DET-11: R4's look-back model, followed through its champion alias (ml_retrain_daily promotes it);
+            # the model may open a pump alone, then stays silent for the cooldown in its decision.json.
+            # Needs the detector-r5 image target (streaming/detector/README.md).
+            - {name: CG_DETECTOR__V2__MODEL, value: "true"}
+            - {name: CG_DETECTOR__V2__MODEL_ALERTS, value: "true"}
+            - {name: CG_DETECTOR__MODEL_VERSION, value: "cg-pump-model-gold@champion"}
+            - {name: CG_DETECTOR__MODEL_EXCHANGE, value: binance}
+            - {name: CG_MLFLOW__TRACKING_URI, value: "http://cg-mlflow.cg-batch:5000"}
+            - {name: OMP_NUM_THREADS, value: "1"}
+            - {name: OPENBLAS_NUM_THREADS, value: "1"}
+            - {name: MLFLOW_HTTP_REQUEST_TIMEOUT, value: "8"}
+            - {name: MLFLOW_HTTP_REQUEST_MAX_RETRIES, value: "1"}
+            - {name: MLFLOW_ENABLE_ARTIFACTS_PROGRESS_BAR, value: "false"}
           ports:
             - {name: metrics, containerPort: 9249}
   jobManager:
     resource: {memory: "1024m", cpu: 0.5}
   taskManager:
     # JVM + the Python worker (model, feature windows): OOMKilled at 1536m on the VPS
-    resource: {memory: "3072m", cpu: 1}
+    resource: {memory: "4096m", cpu: 1}
   job:
     jarURI: local:///opt/flink/opt/flink-python-1.20.5.jar
     entryClass: org.apache.flink.client.python.PythonDriver

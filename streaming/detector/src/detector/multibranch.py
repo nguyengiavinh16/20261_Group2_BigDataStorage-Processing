@@ -15,8 +15,9 @@ from detector.features import features_for_window
 from detector.model_scoring import Prediction
 from detector.onchain import InflowSettings, enrich_pump
 from detector.rolling import adaptive_rule, roll, side_volumes
-from detector.rules import RuleHit, evaluate_scored_feature
+from detector.rules import RuleHit, _reason, evaluate_scored_feature
 from detector.signals import (
+    DecisionKey,
     OptionalRules,
     Signal,
     cross_venue,
@@ -49,6 +50,7 @@ class V2Settings:
     wallet: bool
     inflow: InflowSettings
     model: bool
+    model_alerts: bool
     rules: OptionalRules
 
 
@@ -86,9 +88,12 @@ def v2_settings(detector: dict) -> V2Settings | None:
         or not -100 < settings.e10_dump_pct < 0
     ):
         raise ValueError("invalid E-10 gates")
-    for switch in ("adaptive", "cross", "wash", "wallet", "model", "peak", "sequence", "weighted"):
+    switches = ("adaptive", "cross", "wash", "wallet", "model", "model_alerts", "peak", "sequence")
+    for switch in (*switches, "weighted"):
         if type(getattr(settings, switch)) is not bool:
             raise ValueError(f"detector.v2.{switch} must be boolean")
+    if settings.model_alerts and not settings.model:
+        raise ValueError("detector.v2.model_alerts requires detector.v2.model")
     if (settings.peak or settings.sequence or settings.weighted) and settings.preset != "e10":
         raise ValueError("peak, sequence and weighted require the e10 preset")
     if settings.weighted and (
@@ -110,6 +115,29 @@ def v2_settings(detector: dict) -> V2Settings | None:
     ):
         raise ValueError("adaptive floor exceeds the configured pump threshold")
     return settings
+
+
+MODEL_RULE_VERSION = "pump-model-v1"
+
+
+def model_pump(model: Prediction | None, feature: dict) -> RuleHit | None:
+    """A pump opened by the model alone (detector.v2.model_alerts). Risk 0.5 at the threshold, 1 at p = 1."""
+    if (
+        not isinstance(model, Prediction)
+        or not model.opens_alert
+        or model.probability < model.threshold
+        or model.key != DecisionKey.from_feature(feature)
+    ):
+        return None
+    span = 1 - model.threshold
+    risk = 1.0 if span <= 0 else 0.5 + 0.5 * (model.probability - model.threshold) / span
+    reason = _reason(
+        "MODEL_SCORE_HIGH",
+        model.probability,
+        model.threshold,
+        f"{model.model_version} probability above its threshold; no rule fired",
+    )
+    return RuleHit("PUMP_SUSPECTED", round(min(1.0, risk), 4), MODEL_RULE_VERSION, [reason])
 
 
 @dataclass(frozen=True)
@@ -239,12 +267,15 @@ def decide(
                 peak_gate=ceiling,
                 history=history if v2.sequence else None,
             )
+        alone = None
+        if primary is None and v2.model_alerts:
+            primary = alone = model_pump(model if isinstance(model, Prediction) else None, feature)
         if primary is None:
             return None
         signal = Signal.from_hit(feature, primary)
         combined = fuse(signal, signals)
         signals.insert(0, signal)
-        model_version = combined.model_version
+        model_version = model.model_version if alone else combined.model_version
         return replace(
             primary,
             rule_version=combined.version,

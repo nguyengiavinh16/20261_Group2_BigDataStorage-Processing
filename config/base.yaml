@@ -41,6 +41,7 @@ redis:
 mlflow:
   tracking_uri: http://localhost:30500
   experiment: cryptoguard-pump
+  pump_model: cg-pump-model-gold          # R4's compare_models winner; GET /models/pump and the detector read it
 
 exchanges:
   enabled: [binance, okx]                 # MVP: Binance + 1 more. P4 adds coinbase, kraken
@@ -68,6 +69,7 @@ detector:
   allowed_lateness_seconds: 30
   baseline_days: 7
   case_merge_minutes: 30
+  model_reload_seconds: 300               # model_version <name>@<alias>: registry check interval (DET-11)
   pump_rule:                              # starting points only, tuned on replay (MLS-06)
     version: pump-v1
     volume_z_min: 5.0
