@@ -33,6 +33,8 @@ inflow:
   max_age_days: 2
   rule_version: inflow-v2
 model: false
+# DET-11: the model may open a pump alone (cooldown from its decision.json). Requires model.
+model_alerts: false
 rules:
   cross_min_trades: 3
   cross_min_volume_usd: 100.0

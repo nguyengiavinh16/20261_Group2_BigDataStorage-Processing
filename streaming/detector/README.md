@@ -117,7 +117,20 @@ CG_DETECTOR_TEST_MODEL_KAFKA=1 pytest -o pythonpath= -m integration -qs streamin
 ```
 
 Use an integer pin such as `cg-pump-model-demo/1` only if that version exists in
-the selected registry. Reload by restarting the job. The demo is restricted to
+the selected registry. Reload by restarting the job.
+
+`cg-pump-model-gold` (R4's `ml_retrain_daily` → `compare_models`) is a look-back
+model: 7 single-minute features plus 11 from the 6 hours before. Pin it as
+`cg-pump-model-gold/<n>` or follow an alias with `cg-pump-model-gold@champion`;
+an alias is checked every `detector.model_reload_seconds` (300) and a failed
+check keeps the loaded model. `DetectCases` keeps the last 6 h of complete
+minutes per key in state `detector-model-context` (`model_context.py`); the
+first 6 h after a fresh start score with unknown (NaN) look-back. Threshold,
+features and cooldown come from the run's `decision.json`. With
+`detector.v2.model_alerts: true` the model opens a `PUMP_SUSPECTED` alone
+(`rule_version` `pump-model-v1`, risk 0.5 at the threshold to 1.0) and the key
+stays silent for the cooldown; with it false the model only adds
+`MODEL_SCORE_HIGH` to a rule pump, as before. Offline replay runs the same steps. The demo is restricted to
 replay. Scoring skips ALL, incomplete minutes and missing inputs. A missing
 model or failed inference leaves the rules in effect. Only a qualifying pump
 can receive `MODEL_SCORE_HIGH` and `model_version`.

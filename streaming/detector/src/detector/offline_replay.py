@@ -7,6 +7,7 @@ from dataclasses import replace
 from cryptoguard_common.config import load_config
 from cryptoguard_common.contracts import validate
 from cryptoguard_common.timeutil import US_PER_SECOND, floor_to_window, now_us
+from detector import model_context
 from detector.baseline import BaselineSettings, RedisBaselineReader, ScoredFeature, score_feature
 from detector.cases import build_alert
 from detector.features import feature_key
@@ -54,12 +55,17 @@ def replay_features(data: dict, detector: dict, run_id: str) -> list[ScoredFeatu
 
 def replay_alerts(features: list[ScoredFeature], detector: dict, *, observe=None) -> list[dict]:
     """Start fresh cases for every trial, even when the scored windows are reused."""
-    cases, histories, alerts = {}, {}, []
+    cases, histories, lookbacks, alerts = {}, {}, {}, []
     v2 = v2_settings(detector)
     scorer = load_scorer(load_config() | {"detector": detector}) if v2 and v2.model else None
     for scored in features:
         key = feature_key(scored.feature)
         detected_at = now_us()
+        prediction = None
+        if scorer:
+            prediction, lookbacks[key] = model_context.predict(
+                scorer, lookbacks.get(key), scored.feature, v2.model_alerts
+            )
         result = decide(
             cases.get(key),
             scored,
@@ -69,8 +75,12 @@ def replay_alerts(features: list[ScoredFeature], detector: dict, *, observe=None
             detected_at_ts_us=detected_at,
             history=histories.get(key),
             v2=v2,
-            model=scorer.score(scored.feature) if scorer else None,
+            model=prediction,
         )
+        if scorer:
+            lookbacks[key] = model_context.after_decision(
+                lookbacks[key], result.hit, scored.feature
+            )
         cases[key] = result.progress
         histories[key] = result.history
         if observe is not None:

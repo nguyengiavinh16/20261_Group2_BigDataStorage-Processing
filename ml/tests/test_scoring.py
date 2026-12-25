@@ -234,3 +234,65 @@ def test_reviewed_champion_pin_wins_over_newer_candidates_and_rollback(monkeypat
     aliases.clear()
     versions[:] = [versions[-1]]
     assert source.latest_version() is None
+
+
+# ---------- look-back models (cg-pump-model-gold, R4 compare_models) ----------
+GOLD = (*scoring.FEATURE_COLUMNS, *scoring.CONTEXT_FEATURES)
+
+
+def gold_booster(recs: list[dict]):
+    rng = np.random.default_rng(0)
+    x = pd.DataFrame(rng.normal(size=(len(recs), len(GOLD))), columns=list(GOLD))
+    y = [int(r["pump"]) for r in recs]
+    return xgboost.XGBClassifier(n_estimators=10, max_depth=2, random_state=0, n_jobs=1).fit(x, y)
+
+
+def test_look_back_model_needs_and_uses_the_context():
+    recs = records(120)
+    scorer = scoring.PumpScorer(
+        gold_booster(recs).get_booster(), "cg-pump-model-gold/1", 0.9, GOLD, 60
+    )
+    assert scorer.needs_context and scorer.cooldown_minutes == 60
+    with pytest.raises(scoring.ModelContractError):
+        scorer.score(recs[0])
+    calm, odd = [0.0] * 11, [50.0] * 11
+    assert scorer.score(recs[0], calm).probability != scorer.score(recs[0], odd).probability
+
+
+def test_look_back_list_must_match_the_booster():
+    booster = gold_booster(records(120)).get_booster()
+    with pytest.raises(scoring.ModelContractError):
+        scoring.PumpScorer(booster, "cg-pump-model-gold/1", 0.9)  # 7 features declared, 18 trained
+    with pytest.raises(scoring.ModelContractError):
+        scoring.PumpScorer(booster, "cg-pump-model-gold/1", 0.9, reversed(GOLD))
+
+
+def test_registry_decision_json_and_alias(tmp_path, monkeypatch, isolated_mlflow):
+    """What R4's compare_models logs: the booster, decision.json on the run, aliases on the version."""
+    import mlflow
+    import mlflow.xgboost
+    from mlflow import MlflowClient
+
+    monkeypatch.chdir(tmp_path)
+    uri = f"sqlite:///{tmp_path}/mlflow.db"
+    mlflow.set_tracking_uri(uri)
+    mlflow.set_experiment("cg-pump-model-gold")
+    clf = gold_booster(records(120))
+    with mlflow.start_run() as run:
+        decision = {
+            "config": "xgboost_context",
+            "features": list(GOLD),
+            "threshold": 0.94,
+            "cooldown_minutes": 60,
+        }
+        mlflow.log_dict(decision, "decision.json")
+        info = mlflow.xgboost.log_model(clf.get_booster(), name="model", model_format="json")
+    version = mlflow.register_model(info.model_uri, "cg-pump-model-gold").version
+    MlflowClient(uri).set_registered_model_alias("cg-pump-model-gold", "champion", version)
+
+    source = scoring.MlflowSource(uri, name="cg-pump-model-gold")
+    assert source.resolve("champion") == str(version) and source.resolve("1") == "1"
+    scorer = source.load(str(version))
+    assert scorer.model_version == f"cg-pump-model-gold/{version}"
+    assert scorer.threshold == pytest.approx(0.94) and scorer.cooldown_minutes == 60
+    assert scorer.features == GOLD and run.info.run_id

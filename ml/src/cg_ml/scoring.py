@@ -16,13 +16,22 @@ Contract between R5 (model) and R3 (detector):
 feature_vector() is pure Python (no pandas) so it can run inside the detector image. It must give
 the same numbers as cg_ml.training.dataset.build_features: tests/test_scoring.py proves it row by
 row, and proves online probabilities equal offline predict_proba.
+
+Look-back models (`cg-pump-model-gold`, R4's ml_retrain_daily compare_models): the booster takes
+FEATURE_COLUMNS + CONTEXT_FEATURES. The caller keeps the symbol's last 6 hours of complete minutes
+and passes context_vector() of them; it mirrors cg_batch.pump_model.context_features (proved by
+batch/tests/test_context_parity.py). Their threshold, feature list and cooldown come from the
+run's decision.json, not from the `xgb_threshold` param.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import math
+import tempfile
 import time
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -41,6 +50,22 @@ FEATURE_COLUMNS = (
     "range_pct",
     "close_vs_vwap_pct",
 )
+# Same names and order as cg_batch.pump_model.CONTEXT_FEATURES (batch/tests/test_context_parity.py).
+CONTEXT_FEATURES = (
+    "ret_5",
+    "ret_15",
+    "ret_60",
+    "log_vol_vs_60m",
+    "log_cnt_vs_60m",
+    "log_vol5_vs_base",
+    "close_vs_high60",
+    "active_60",
+    "max_z_prev_60",
+    "max_z_prev_360",
+    "log_trade_size_vs_60m",
+)
+CONTEXT_MINUTES = 360  # the longest look-back of CONTEXT_FEATURES
+MINUTE_US = 60_000_000
 NAN = float("nan")
 
 
@@ -90,6 +115,101 @@ def feature_vector(record: Mapping[str, Any]) -> list[float]:
     ]
 
 
+# ---------- look-back features (pure Python mirror of cg_batch.pump_model.context_features) ----------
+ContextRow = tuple[
+    int, float, float, float, float, float
+]  # ts, volume_usd, trade_count, close, high, volume_z
+
+
+def context_row(record: Mapping[str, Any]) -> ContextRow:
+    """What context_vector keeps of one SymbolFeatures1m record; missing inputs are NaN."""
+    get = lambda name: _num(record.get(name))  # noqa: E731
+    return (
+        int(record["window_start_ts_us"]),
+        get("volume_usd"),
+        get("trade_count"),
+        get("close"),
+        get("high"),
+        get("volume_z"),
+    )
+
+
+def _sub_log1p(a: float, b: float) -> float:
+    return _log1p(a) - _log1p(b)
+
+
+def _ratio(a: float, b: float) -> float:
+    """numpy a / b: x/0 is ±inf, 0/0 and NaN are NaN."""
+    if math.isnan(a) or math.isnan(b):
+        return NAN
+    if b == 0:
+        return NAN if a == 0 else math.copysign(math.inf, a)
+    return a / b
+
+
+def context_vector(
+    rows: list[ContextRow], loaded_from_us: int, baseline_volume_usd: Any
+) -> list[float]:
+    """CONTEXT_FEATURES of the LAST row of `rows`.
+
+    rows: one symbol's complete minutes, sorted by ts, no duplicates, the current minute last. A minute without
+    a row had no trade (zero volume), exactly like the batch code. loaded_from_us: the first minute the caller
+    has seen in this run; a look-back that reaches before it is unknown (NaN), never zero.
+    """
+    n = len(rows)
+    here = n - 1
+    ts = [r[0] for r in rows]
+    t, volume, trades, close = ts[here], rows[here][1], rows[here][2], rows[here][3]
+    run_first = bisect_left(ts, loaded_from_us)
+
+    def loaded(minutes: int) -> bool:
+        return t - minutes * MINUTE_US >= loaded_from_us
+
+    def first(minutes: int) -> int:
+        return max(bisect_left(ts, t - minutes * MINUTE_US), run_first)
+
+    def previous_max(column: int, minutes: int) -> float:
+        if not loaded(minutes):
+            return NAN
+        values = [
+            rows[i][column]
+            for i in range(bisect_left(ts, t - minutes * MINUTE_US), here)
+            if not math.isnan(rows[i][column])
+        ]
+        return max(values) if values else NAN
+
+    out: dict[str, float] = {}
+    for minutes in (5, 15, 60):
+        then = bisect_right(ts, t - minutes * MINUTE_US) - 1
+        ok = loaded(minutes) and then >= run_first
+        out[f"ret_{minutes}"] = (_div(close, rows[then][3]) - 1) * 100 if ok else NAN
+
+    hour, five = first(60), first(4)
+    before = rows[hour:here]  # the 60 minutes before, not this one
+    known = loaded(60) and not any(math.isnan(r[1]) for r in before)
+    mean_volume = math.fsum(0.0 if math.isnan(r[1]) else r[1] for r in before) / 60
+    mean_trades = math.fsum(r[2] for r in before) / 60  # NaN stays NaN, like cumsum
+    baseline = _num(baseline_volume_usd)
+    last5 = rows[five : here + 1]
+    out["log_vol_vs_60m"] = _sub_log1p(volume, mean_volume) if known else NAN
+    out["log_cnt_vs_60m"] = _sub_log1p(trades, mean_trades) if loaded(60) else NAN
+    out["log_vol5_vs_base"] = (
+        _log1p(math.fsum(r[1] for r in last5) / (5 * baseline))
+        if loaded(4) and not any(math.isnan(r[1]) for r in last5) and baseline > 0
+        else NAN
+    )
+    out["log_trade_size_vs_60m"] = (
+        _sub_log1p(_ratio(volume, trades), _ratio(mean_volume, mean_trades))
+        if known and mean_trades > 0
+        else NAN
+    )
+    out["close_vs_high60"] = (_div(close, previous_max(4, 60)) - 1) * 100
+    out["active_60"] = (here - hour) / 60 if loaded(60) else NAN
+    out["max_z_prev_60"] = previous_max(5, 60)
+    out["max_z_prev_360"] = previous_max(5, 360)
+    return [out[name] for name in CONTEXT_FEATURES]
+
+
 # ---------- scoring ----------
 @dataclass(frozen=True)
 class ModelScore:
@@ -107,33 +227,60 @@ class ModelScore:
 
 
 class PumpScorer:
-    """An XGBoost booster plus the version and alert threshold it was registered with."""
+    """An XGBoost booster plus the version, alert threshold and cooldown it was registered with."""
 
-    def __init__(self, booster, model_version: str, threshold: float | None):
-        names = list(booster.feature_names or [])
-        if names != list(FEATURE_COLUMNS):
+    def __init__(
+        self,
+        booster,
+        model_version: str,
+        threshold: float | None,
+        features: Iterable[str] = FEATURE_COLUMNS,
+        cooldown_minutes: int | None = None,
+    ):
+        names, features = list(booster.feature_names or []), tuple(features)
+        if features not in (FEATURE_COLUMNS, FEATURE_COLUMNS + CONTEXT_FEATURES) or names != list(
+            features
+        ):
             raise ModelContractError(
-                f"{model_version} expects features {names}, detector sends {list(FEATURE_COLUMNS)}"
+                f"{model_version} expects features {names}, detector sends {list(features)}"
             )
         self._booster = booster
         self.model_version = model_version
         self.threshold = threshold
+        self.features = features
+        self.cooldown_minutes = cooldown_minutes
 
-    def score_many(self, records: Iterable[Mapping[str, Any]]) -> list[ModelScore]:
+    @property
+    def needs_context(self) -> bool:
+        """True when score() needs context_vector() of the minutes before."""
+        return len(self.features) > len(FEATURE_COLUMNS)
+
+    def score_many(
+        self,
+        records: Iterable[Mapping[str, Any]],
+        contexts: Iterable[list[float]] | None = None,
+    ) -> list[ModelScore]:
         import numpy as np
         import xgboost as xgb
 
         rows = [feature_vector(r) for r in records]
+        if self.needs_context:
+            contexts = list(contexts) if contexts is not None else []
+            if len(contexts) != len(rows):
+                raise ModelContractError(
+                    f"{self.model_version} needs the look-back of every record"
+                )
+            rows = [row + list(context) for row, context in zip(rows, contexts, strict=True)]
         if not rows:
             return []
         matrix = xgb.DMatrix(
-            np.asarray(rows, dtype="float32"), feature_names=list(FEATURE_COLUMNS)
+            np.asarray(rows, dtype="float32"), feature_names=list(self.features)
         )  # float32 + NaN as missing, exactly like training
         probs = self._booster.predict(matrix)
         return [ModelScore(float(p), self.threshold, self.model_version) for p in probs]
 
-    def score(self, record: Mapping[str, Any]) -> ModelScore:
-        return self.score_many([record])[0]
+    def score(self, record: Mapping[str, Any], context: list[float] | None = None) -> ModelScore:
+        return self.score_many([record], None if context is None else [context])[0]
 
 
 # ---------- registry ----------
@@ -159,6 +306,21 @@ class MlflowSource:
         versions = [v for v in versions if v.tags.get("validation_status") != "awaiting_review"]
         return str(max(int(v.version) for v in versions)) if versions else None
 
+    def resolve(self, ref: str) -> str:
+        """A version number stays as it is; an alias such as `champion` becomes the version it names."""
+        if ref.isdigit():
+            return ref
+        return str(self._client().get_model_version_by_alias(self.name, ref).version)
+
+    def _decision(self, client, run_id: str) -> dict | None:
+        """decision.json of the run (R4's compare_models), None when the run has none."""
+        if not any(a.path == "decision.json" for a in client.list_artifacts(run_id)):
+            return None
+        with tempfile.TemporaryDirectory() as tmp:
+            path = client.download_artifacts(run_id, "decision.json", tmp)
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+
     def load(self, version: str) -> PumpScorer:
         import mlflow
         import mlflow.xgboost
@@ -167,8 +329,18 @@ class MlflowSource:
         # pin the registry separately: that would hijack every other MLflow use in this process.
         mlflow.set_tracking_uri(self.tracking_uri)
         booster = mlflow.xgboost.load_model(f"models:/{self.name}/{version}")
-        run_id = self._client().get_model_version(self.name, version).run_id
-        params = self._client().get_run(run_id).data.params if run_id else {}
+        client = self._client()
+        run_id = client.get_model_version(self.name, version).run_id
+        decision = self._decision(client, run_id) if run_id else None
+        if decision is not None:
+            return PumpScorer(
+                booster,
+                f"{self.name}/{version}",
+                float(decision["threshold"]),
+                decision["features"],
+                int(decision["cooldown_minutes"]),
+            )
+        params = client.get_run(run_id).data.params if run_id else {}
         raw = params.get("xgb_threshold")  # logged by cg_ml.training.train.log_to_mlflow
         threshold = float(raw) if raw not in (None, "") else None
         return PumpScorer(booster, f"{self.name}/{version}", threshold)
