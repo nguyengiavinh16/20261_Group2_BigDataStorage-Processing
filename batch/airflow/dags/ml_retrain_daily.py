@@ -22,6 +22,8 @@ IMAGE = "cg-mltrain:dev"
 MAIN = "local:///app/ml/src/cg_ml/jobs/train_mllib.py"
 MLFLOW_URI = "http://cg-mlflow.cg-batch:5000"
 PUMP_HISTORY = "s3a://cg-lake/tmp/ml/pump-history/2026-12-25"
+# mlflow.spark copies the saved model through the DEFAULT file system; with file:/// it fails with "Wrong FS: s3a://".
+SPARK_CONF = {"spark.hadoop.fs.defaultFS": "s3a://cg-lake"}
 
 
 @dag(
@@ -71,6 +73,7 @@ def ml_retrain_daily():
             **spark_k8s.resources(load_config()),
         )
         manifest["spec"]["mainApplicationFile"] = MAIN  # the job lives in ml/src, not batch/src
+        manifest["spec"]["sparkConf"] = SPARK_CONF
         spark_k8s.submit_and_wait(manifest, timeout_s=2 * 3600)
 
     @task
@@ -98,6 +101,7 @@ def ml_retrain_daily():
             image=IMAGE,
             **spark_k8s.resources(load_config()),
         )
+        manifest["spec"]["sparkConf"] = SPARK_CONF
         # scikit-learn and XGBoost train in the driver's Python, outside the JVM heap; the heap carries the
         # 700k training rows to the Spark GBT.
         manifest["spec"]["driver"] |= {

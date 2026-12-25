@@ -16,6 +16,7 @@ only without --dry-run and when cg_ml.mllib.spec.decide() passes. The detector d
 """
 
 import argparse
+import csv
 import hashlib
 import json
 import tempfile
@@ -249,9 +250,9 @@ def to_mlflow(out: dict, model, candidate, dfs_tmpdir: str, dry_run: bool) -> di
 
 
 def main(argv: list[str] | None = None) -> int:
+    from cg_ml.evaluation.events import select_events
     from cg_ml.mllib import spec
     from cg_ml.training.dataset import prepare, usd_symbols
-    from cg_ml.training.train import load_event_set
     from cryptoguard_common.config import load_config
 
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -273,7 +274,9 @@ def main(argv: list[str] | None = None) -> int:
         sha = fetch(a.data, Path(tmp), cfg)
         gold = pd.read_parquet(Path(tmp) / FILES[0])
         coins = usd_symbols(prepare(gold, "binance"))
-        events = load_event_set(Path(tmp) / FILES[1], usd_symbols=coins).events
+        # not cg_ml.training.train.load_event_set: it imports R3's detector, which this image does not have
+        with (Path(tmp) / FILES[1]).open(newline="", encoding="utf-8-sig") as f:
+            events = select_events(list(csv.DictReader(f)), coins).events
     benchmark = pc.Benchmark.build(gold, events)
     pool = pc.candidates(a.n_jobs)
     spark = None
