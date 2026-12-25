@@ -380,6 +380,28 @@ def pipeline() -> dict:
             ),
             row("Flink jobs"),
             ts(
+                "Running jobs (1 = running, 0 = stopped or failed)",
+                [
+                    (
+                        'max by (cg_component) (flink_jobmanager_numRunningJobs{cg_namespace="cg-stream"})',
+                        "{{cg_component}}",
+                    )
+                ],
+                desc="Alert cg-flink-job-down fires when the detector or normalizer stays at 0 for 2 minutes.",
+            ),
+            ts(
+                "TaskManager direct memory used",
+                [
+                    (
+                        'max by (cg_component) (flink_taskmanager_Status_JVM_Memory_Direct_MemoryUsed{cg_namespace="cg-stream"})',
+                        "{{cg_component}}",
+                    )
+                ],
+                unit="bytes",
+                desc="Off-heap buffers (network, Python worker exchange). A steady climb ends in "
+                "'OutOfMemoryError: Direct buffer memory'; raise taskmanager.memory.task.off-heap.size.",
+            ),
+            ts(
                 "Records in/s by job",
                 [
                     (

@@ -111,6 +111,57 @@ grafana:
                 - refId: B
                   datasourceUid: __expr__
                   model: {refId: B, type: threshold, expression: A, conditions: [{evaluator: {type: gt, params: [0]}}]}
+            # Long-running Flink jobs. When restarts run out (restart-strategy attempts) the job stays FAILED while
+            # its JobManager pod keeps running, so pod alerts stay quiet: watch the job count instead. The two
+            # `vector(0) unless` arms return 0 when a JobManager is not scraped at all (pod gone).
+            - uid: cg-flink-job-down
+              title: Flink job not running
+              condition: B
+              for: 2m
+              noDataState: Alerting
+              execErrState: Error
+              labels: {severity: critical}
+              annotations: {summary: "The detector or normalizer Flink job is not running (label cg_component). Restarts may be exhausted: kubectl get flinkdeployment -n cg-stream, then restore from the latest checkpoint. Do not reset offsets."}
+              data:
+                - refId: A
+                  relativeTimeRange: {from: 300, to: 0}
+                  datasourceUid: prometheus
+                  model: {refId: A, instant: true, expr: 'max by (cg_component) (flink_jobmanager_numRunningJobs{cg_namespace="cg-stream", cg_component=~"cg-detector|cg-normalizer"}) or label_replace(vector(0) unless on () flink_jobmanager_numRunningJobs{cg_namespace="cg-stream", cg_component="cg-detector"}, "cg_component", "cg-detector", "", "") or label_replace(vector(0) unless on () flink_jobmanager_numRunningJobs{cg_namespace="cg-stream", cg_component="cg-normalizer"}, "cg_component", "cg-normalizer", "", "")'}
+                - refId: B
+                  datasourceUid: __expr__
+                  model: {refId: B, type: threshold, expression: A, conditions: [{evaluator: {type: lt, params: [1]}}]}
+            - uid: cg-flink-job-restarting
+              title: Flink job restarting
+              condition: B
+              for: 0s
+              noDataState: OK
+              execErrState: Error
+              labels: {severity: warning}
+              annotations: {summary: "A long-running Flink job restarted in the last 15 minutes (label job_name). Early warning: after a few restarts the job stops for good. Check the TaskManager log in Loki for OutOfMemoryError."}
+              data:
+                - refId: A
+                  relativeTimeRange: {from: 900, to: 0}
+                  datasourceUid: prometheus
+                  model: {refId: A, instant: true, expr: 'sum by (job_name) (increase(flink_jobmanager_job_numRestarts{cg_namespace="cg-stream", job_name!~".*replay.*"}[15m]))'}
+                - refId: B
+                  datasourceUid: __expr__
+                  model: {refId: B, type: threshold, expression: A, conditions: [{evaluator: {type: gt, params: [0]}}]}
+            - uid: cg-flink-job-stalled
+              title: Flink job running but idle
+              condition: B
+              for: 10m
+              noDataState: OK
+              execErrState: Error
+              labels: {severity: warning}
+              annotations: {summary: "The detector or normalizer job is running but has read no records for 10 minutes (label job_name). Check the collectors and the input topic."}
+              data:
+                - refId: A
+                  relativeTimeRange: {from: 600, to: 0}
+                  datasourceUid: prometheus
+                  model: {refId: A, instant: true, expr: 'sum by (job_name) (flink_taskmanager_job_task_numRecordsInPerSecond{cg_namespace="cg-stream", job_name=~"cg-detector-live|cryptoguard-normalizer"})'}
+                - refId: B
+                  datasourceUid: __expr__
+                  model: {refId: B, type: threshold, expression: A, conditions: [{evaluator: {type: lt, params: [0.1]}}]}
             - uid: cg-kafka-lag
               title: Kafka consumer lag high
               condition: B

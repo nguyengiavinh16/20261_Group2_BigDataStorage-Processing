@@ -737,6 +737,108 @@
     },
     {
       "type": "timeseries",
+      "title": "Running jobs (1 = running, 0 = stopped or failed)",
+      "description": "Alert cg-flink-job-down fires when the detector or normalizer stays at 0 for 2 minutes.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (cg_component) (flink_jobmanager_numRunningJobs{cg_namespace=\"cg-stream\"})",
+          "legendFormat": "{{cg_component}}",
+          "refId": "A",
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 12,
+        "h": 8
+      },
+      "id": 16
+    },
+    {
+      "type": "timeseries",
+      "title": "TaskManager direct memory used",
+      "description": "Off-heap buffers (network, Python worker exchange). A steady climb ends in 'OutOfMemoryError: Direct buffer memory'; raise taskmanager.memory.task.off-heap.size.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (cg_component) (flink_taskmanager_Status_JVM_Memory_Direct_MemoryUsed{cg_namespace=\"cg-stream\"})",
+          "legendFormat": "{{cg_component}}",
+          "refId": "A",
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 27,
+        "w": 12,
+        "h": 8
+      },
+      "id": 17
+    },
+    {
+      "type": "timeseries",
       "title": "Records in/s by job",
       "description": "",
       "datasource": {
@@ -780,11 +882,11 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 27,
+        "y": 35,
         "w": 12,
         "h": 8
       },
-      "id": 16
+      "id": 18
     },
     {
       "type": "timeseries",
@@ -831,11 +933,11 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 27,
+        "y": 35,
         "w": 12,
         "h": 8
       },
-      "id": 17
+      "id": 19
     },
     {
       "type": "timeseries",
@@ -882,11 +984,11 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 43,
         "w": 12,
         "h": 8
       },
-      "id": 18
+      "id": 20
     },
     {
       "type": "timeseries",
@@ -943,11 +1045,11 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 35,
+        "y": 43,
         "w": 12,
         "h": 8
       },
-      "id": 19
+      "id": 21
     },
     {
       "type": "row",
@@ -956,11 +1058,11 @@
       "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 43,
+        "y": 51,
         "w": 24,
         "h": 1
       },
-      "id": 20
+      "id": 22
     },
     {
       "type": "timeseries",
@@ -1007,11 +1109,11 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 44,
+        "y": 52,
         "w": 12,
         "h": 8
       },
-      "id": 21
+      "id": 23
     },
     {
       "type": "timeseries",
@@ -1058,11 +1160,11 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 44,
+        "y": 52,
         "w": 12,
         "h": 8
       },
-      "id": 22
+      "id": 24
     }
   ]
 }
