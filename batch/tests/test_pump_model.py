@@ -1,4 +1,7 @@
 import json
+import os
+import subprocess
+import sys
 
 import numpy as np
 import pandas as pd
@@ -194,6 +197,29 @@ def test_live_check_skips_minutes_without_baseline():
     empty = {"m": {"threshold": 0.5}}
     assert live_check({"m": Always()}, pool, empty, pd.DataFrame())["live_days"] == 0
     assert "live_per_day" not in empty["m"]
+
+
+def test_the_job_runs_without_the_detector_package(tmp_path):
+    """The training image has batch/src, ml/src and libs/common only."""
+    pytest.importorskip("sklearn")
+    pytest.importorskip("xgboost")
+    code = (
+        "import sys; sys.modules['detector'] = None\n"
+        "from cg_batch.jobs.compare_pump_models import main\n"
+        "main(['--data', sys.argv[1], '--local', '--n-jobs', '1'])"
+    )
+    gold = gold_rows(days=3)
+    gold.to_parquet(tmp_path / "features.parquet")
+    start = DAY0 + pc.DAY_US
+    (tmp_path / "ground_truth.csv").write_text(
+        "event_id,symbol,exchange,quote,start_ts_us,has_trade_data\n"
+        f"e1,GTO-BTC,binance,BTC,{start},true\n"
+    )
+    env = os.environ | {"PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
+    run = subprocess.run(
+        [sys.executable, "-c", code, str(tmp_path)], env=env, capture_output=True, text=True
+    )
+    assert "need at least 10 event days to compare models, got 1" in run.stderr, run.stderr
 
 
 def test_spark_gbt_fits_the_classifier_interface(spark):
