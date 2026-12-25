@@ -24,6 +24,7 @@ from cg_serving import obs
 from cg_serving.analytics import market_summary
 from cg_serving.graph import upstream_graph
 from cg_serving.metrics import collect_metrics
+from cg_serving.model_registry import CachedPumpModel, pump_model
 from cg_serving.queries import (
     QueryError,
     alert_filter,
@@ -49,6 +50,8 @@ log = get_logger("cg.api")
 FEED_POLL_SECONDS = 1.0
 FEED_BATCH = 200
 DASHBOARD_DIR = Path(__file__).resolve().parents[2] / "dashboard"
+# serving/terminal/build.py output (the serving image builds it): market terminal with the pump model.
+TERMINAL_DIR = Path(__file__).resolve().parents[2] / "terminal" / "dist"
 
 
 @functools.lru_cache(maxsize=1)
@@ -163,6 +166,33 @@ def model_summary(repo: Annotated[Repo, Depends(get_repo)]) -> dict:
             "message": "No model is available for the selected mode and replay run.",
         }
     return to_api(doc)
+
+
+@functools.lru_cache(maxsize=1)
+def _pump_models() -> CachedPumpModel:
+    from cryptoguard_common.config import load_config
+
+    uri = load_config()["mlflow"]["tracking_uri"]
+    return CachedPumpModel(lambda name, alias: pump_model(uri, name, alias))
+
+
+@functools.lru_cache(maxsize=1)
+def _pump_model_name() -> str:
+    from cryptoguard_common.config import load_config
+
+    return load_config()["mlflow"].get("pump_model", "cg-pump-model-gold")
+
+
+@app.get("/models/pump")
+def pump_model_info(
+    alias: str = Query("champion", pattern=r"^[a-z][a-z0-9_-]{0,31}$"),
+) -> dict:
+    """The registered pump model behind an alias: version, aliases, decision.json and comparison.json.
+
+    `champion` is what the live detector loads (detector.model_version = <name>@champion). Read from MLflow,
+    cached 60 s; {"status": "unavailable"} when the registry cannot be read.
+    """
+    return _pump_models().get(_pump_model_name(), alias)
 
 
 @app.get("/retraining/runs")
@@ -362,6 +392,8 @@ def root() -> RedirectResponse:
 
 if DASHBOARD_DIR.is_dir():
     app.mount("/ui", StaticFiles(directory=DASHBOARD_DIR, html=True), name="ui")
+if TERMINAL_DIR.is_dir():
+    app.mount("/terminal", StaticFiles(directory=TERMINAL_DIR, html=True), name="terminal")
 
 
 # ---------- wallets (MLS-07) ----------
