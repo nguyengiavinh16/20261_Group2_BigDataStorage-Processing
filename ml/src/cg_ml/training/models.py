@@ -72,6 +72,40 @@ def score_xgboost(model, rows: pd.DataFrame) -> np.ndarray:
     return model.predict_proba(build_features(rows))[:, 1]
 
 
+def fit_comparison_models(train: Split, *, n_jobs: int = -1) -> dict:
+    """Supervised baselines on the same rows and labels as XGBoost. score_xgboost scores them too."""
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.impute import SimpleImputer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    rows = train.rows[~ambiguous_rows(train.rows, train.events)]
+    x, y = build_features(rows), label_rows(rows, train.events)
+
+    def impute():
+        return SimpleImputer(strategy="median", keep_empty_features=True)
+
+    models = {
+        "random_forest": make_pipeline(
+            impute(),
+            RandomForestClassifier(
+                n_estimators=300,
+                min_samples_leaf=5,
+                class_weight="balanced_subsample",
+                random_state=SEED,
+                n_jobs=n_jobs,
+            ),
+        ),
+        "logistic_regression": make_pipeline(
+            impute(),
+            StandardScaler(),
+            LogisticRegression(class_weight="balanced", max_iter=1000),
+        ),
+    }
+    return {name: model.fit(x, y) for name, model in models.items()}
+
+
 def to_alerts(rows: pd.DataFrame, scores, threshold: float) -> list[dict]:
     """Windows with score >= threshold, shaped like the fields metrics.evaluate reads."""
     picked = rows.assign(risk_score=np.asarray(scores, dtype=float))
