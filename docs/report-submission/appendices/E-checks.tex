@@ -1,0 +1,28 @@
+% !TeX root = ../main.tex
+\chapter{What can be verified offline}\label{app:checks}
+\section*{Selected tests}
+The offline invocation used Windows, Python 3.11 and UTF-8. The test runner collected 151 cases from nine modules. Seven integration cases were deselected by the test configuration. Table~\ref{tab:offline} accounts for the other 144 cases.
+
+\begin{table}[!htbp]\centering
+\caption{Results of the selected offline checks for this edition}\label{tab:offline}
+\begin{tabularx}{\linewidth}{@{}Xrr@{}}\toprule
+\headrow\textbf{Test group}&\textbf{Passed}&\textbf{Skipped}\\\midrule
+BTC replay producer & 7 & 0\\
+Normalization and message interpretation & 11 & 0\\
+E-10 experiments & 29 & 0\\
+Case state & 8 & 0\\
+Reference market rules & 28 & 0\\
+On-chain signal handling & 23 & 0\\
+Graph construction and scoring & 7 & 1\\
+Serving queries & 26 & 0\\
+BTC replay evaluator & 4 & 0\\\midrule
+Total & 143 & 1\\\bottomrule
+\end{tabularx}
+\end{table}
+
+The missing PySpark comparison would exercise equality between Spark and a reference graph. Local graph tests alone cannot establish that result for this run. Query tests also stop short of checking browser rendering.
+
+\section*{Calculations from the source package}
+Run \term{python evidence/check\_results.py} from the full source package. The script counts observed messages, checks ID increments, recomputes the two GVT returns and evaluates the percentile and event tables. It also checks the baseline sensitivity, feature agreement, replay identity, deposit history and the test totals.
+
+The per-event extract records the team's reported outcomes. Arithmetic on that extract can verify the ratios and the per-symbol comparison. Auditing original timestamp matches would additionally require the full alert and label streams. The offline script does not launch any service or fit a new model.

@@ -1,0 +1,11 @@
+% !TeX root = ../main.tex
+\frontchapter{Abstract}
+An investigator reviewing a rapid price reversal has two immediate questions. What did the market look like when the alert fired, and would the same data lead to the same decision after a restart? CryptoGuard addresses both by retaining trade identities, grouping alerts into cases and replaying historical observations through a minute-based detector. A separate transfer graph estimates wallet exposure to labelled addresses. Exchange deposits provide context for an investigation but cannot identify who placed an order.
+
+We evaluated the system at the boundaries between collection, computation and review. Across two historical pairs, local Flink and Spark calculations agreed on the unscored values of 2,624 feature rows. Their treatment of missing historical baselines then differed on 68 rows. In a separate fault experiment, reusing an alert identifier allowed a downstream reducer to recover four decisions from five writes.
+
+In ten held-out BTC-quoted events, an experimental rule produced eight eligible pump alerts. Seven matched an announcement, yet they covered only five events. All four EDO events were detected and all three ICN events were missed. The median delay among the five detections was one minute. A separate model holdout lacked positive events with usable features, so it could measure review workload but could not establish event recall.
+
+The results identify where reproducibility breaks down. A common schema leaves room for different exchange rates, clocks and historical reference sets. A reliable case therefore needs the inputs and decision policy that were available when it opened. We identify which of these facts the system already retains and which still need to be recorded.
+
+\medskip\noindent\textbf{Keywords}\quad Event time, market manipulation, replay, streaming systems, transaction graphs, data quality.

@@ -1,0 +1,31 @@
+% !TeX root = ../main.tex
+\chapter{From observations to evidence}\label{ch:background}
+\section{What the trade tape measures}
+For a pair such as GVT-BTC, the exchange quotes a price $p_i$ in BTC per GVT. An execution of $q_i$ GVT transfers $a_i=p_iq_i$ BTC. Its direction is the side of the order that took liquidity. Every execution has both a buyer and a seller. A high buyer-initiated share means that more of the observed quantity came from orders that crossed to buy.
+
+For an ordered set of trades within one minute, let $O$ and $C$ be the first and last price. Let $K$ contain trades with a known initiating side, and let $B\subseteq K$ contain buyer-initiated trades. The detector uses
+\[
+ r=100(C/O-1),\qquad
+ b=\frac{\sum_{i\in B}q_i}{\sum_{i\in K}q_i},\qquad
+ \mathrm{VWAP}=\frac{\sum_i a_i}{\sum_i q_i}.
+\]
+The return $r$ is measured in percentage points. The share $b$ is a fraction. If the denominator of $b$ vanishes, a rule requiring buyer pressure has no evidence for that check. Substituting zero would imply positive evidence for selling.
+
+The high captures an excursion that may disappear by the close. In the GVT reversal the price reached 18,000 satoshis before closing at 14,320. A rule that looks back from the high answers a different question from one that compares the first and last trades. Section~\ref{sec:v2} describes how the two tests coexist.
+
+\section{When a minute is ready}
+An exchange timestamps an execution before a collector receives it. Network delays and the ordering of messages across feeds can reverse their arrival order. The Dataflow model makes the choice of timing explicit. We choose an interval in event time, decide when to emit its result and define the corrections that can still change it \cite{dataflow}.
+
+\fig[One minute boundary in two orders]{order.pdf}{Three illustrative trades. C belongs to the earlier minute but arrives after B, the first trade of the new minute.}{order}
+
+A watermark is an estimate of progress in event time. In Figure~\ref{fig:order}, closing the earlier minute immediately on receiving B would omit C. Waiting indefinitely would leave an investigator without an answer. The placement of a watermark therefore affects both the accuracy of a candle and when anyone can inspect it. Even a completely ordered Kafka partition can contain this sequence if the producer received the trades in that order.
+
+\section{Prior studies and units of comparison}
+La Morgia and colleagues linked coordinated pump announcements to exchange activity and studied rapid detection \cite{labels,doge}. The external announcement provides a clock independent of our rule. It may precede or follow the first coordinated trades. We therefore report the delay from the announcement and specify how we select the matching minute. A negative delay would require inspecting the matching interval before claiming early detection.
+
+Mirtaheri and colleagues investigated signals from social media \cite{social}. CryptoGuard takes a narrower input at detection time. It can run while an announcement channel is unavailable because it sees the exchange tape. In return, it loses the ability to check whether a price movement coincided with a coordinated instruction. Announcements enter the historical evaluation as labels.
+
+For graph analysis, Weber and colleagues studied Bitcoin transaction classification on Elliptic \cite{weber}. A node there represents a transaction. In our Ethereum graph it represents an address. A comparison of forward and reverse traversal on Elliptic can test how graph reach changes. It cannot assign an Ethereum address the probability of being illicit.
+
+\section{The costs of independent reconstruction}
+The Lambda and Kappa designs in the architecture lecture give two approaches to recomputation \cite{L9}. Replaying history through one detector limits differences in rule implementation. An independent batch computation can expose a mistake hidden by using the same stream twice. CryptoGuard combines the two. A useful comparison must align the instrument, time interval, ordered executions and exchange rates before testing the choice of baseline.

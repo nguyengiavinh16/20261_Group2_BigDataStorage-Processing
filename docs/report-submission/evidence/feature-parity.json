@@ -1,0 +1,51 @@
+[
+  {
+    "windows": 1962,
+    "revisions": 0,
+    "missing_in_flink": [],
+    "extra_in_flink": [],
+    "duplicate_gold_keys": [],
+    "field_errors": {},
+    "max_abs_error": {
+      "volume_base": 0.0,
+      "volume_usd": 0.0,
+      "open": 0.0,
+      "high": 0.0,
+      "low": 0.0,
+      "close": 0.0,
+      "vwap": 0.0,
+      "price_change_pct": 0.0,
+      "taker_buy_ratio": 0.0,
+      "baseline_volume_usd": 0.0,
+      "volume_z": 0.0
+    },
+    "raw_match": true,
+    "full_match": true
+  },
+  {
+    "windows": 662,
+    "revisions": 0,
+    "missing_in_flink": [],
+    "extra_in_flink": [],
+    "duplicate_gold_keys": [],
+    "field_errors": {
+      "baseline_volume_usd": 68,
+      "volume_z": 68
+    },
+    "max_abs_error": {
+      "volume_base": 0.0,
+      "volume_usd": 0.0,
+      "open": 0.0,
+      "high": 0.0,
+      "low": 0.0,
+      "close": 0.0,
+      "vwap": 0.0,
+      "price_change_pct": 0.0,
+      "taker_buy_ratio": 0.0,
+      "baseline_volume_usd": 0.0,
+      "volume_z": 0.0
+    },
+    "raw_match": true,
+    "full_match": false
+  }
+]

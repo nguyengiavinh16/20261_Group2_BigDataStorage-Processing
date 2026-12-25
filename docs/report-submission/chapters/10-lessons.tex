@@ -1,0 +1,31 @@
+% !TeX root = ../main.tex
+\chapter{Lessons learned}\label{ch:lessons}
+Two incidents initially looked like missing data. In one, every GTO trade arrived, but none of the minutes could be scored. In the other, the service returned 46 GVT candles, but the user saw a blank chart. Both incidents escaped a check immediately upstream of the failure. We examine the five areas of work through the question each check left unanswered.
+
+\input{lessons/r1}
+\input{lessons/r2}
+\input{lessons/r3}
+\input{lessons/r4}
+\input{lessons/r5}
+
+\clearpage
+\section{A joint acceptance test for the next iteration}
+We propose a two-part exercise that a teammate working on a different component could repeat. First, replay the same GTO trades with rates withheld and then supplied. The two runs should agree on execution IDs and native amounts. The first should explain why no score is available. For the second, compare the converted volume and the baseline source before inspecting any alerts. Supplying a rate alone does not guarantee that a pump will be detected.
+
+Next, interrupt the GVT case after its reversal has been written. Restore the job, replay the last input and query the case from a browser. Check the number of distinct alerts, both phases, the requested time interval and the candle values against the same run. A second trial after cache expiry would expose the limit of identity reuse.
+
+This proposal combines checks that the team previously ran separately. R1 would observe the interruption and restoration. R2 and R4 would reconcile identities and minute values. R3 would explain the decision and R5 would verify what reached the analyst. One disagreement would identify which boundary to inspect next.
+
+\begin{table}[!htbp]\centering
+\caption{How to interpret a failure in the proposed exercise}\label{tab:joint}
+\begin{tabularx}{\linewidth}{@{}XX@{}}\toprule
+\headrow\textbf{Observation after a repeat}&\textbf{First comparison to make}\\\midrule
+The same trade IDs give a different native volume. & Compare quantities and duplication by venue before converting to USD.\\
+Native totals agree, but dollar amounts differ. & Inspect the previous close and its UTC minute, including the change of day.\\
+Dollar amounts agree, but the decision changes. & Check the baseline source, rule version and state restored for that symbol.\\
+The same decision appears twice. & Compare the two alert IDs and the lifetime of the cached first response.\\
+Case counts agree, but the chart is empty. & Check the requested bounds and returned timestamps against the chart interval.\\\bottomrule
+\end{tabularx}
+\end{table}
+
+Table~\ref{tab:joint} orders these comparisons by dependency. If native volume already differs, changing the alert threshold cannot diagnose the discrepancy. The same principle applies at the other end of the system. Once the two alerts and the expected candles have reached the browser, replaying the trade feed is an expensive way to look for a missing time bound.

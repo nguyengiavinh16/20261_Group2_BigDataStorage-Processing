@@ -1,0 +1,19 @@
+% !TeX root = ../main.tex
+\section{What can the model holdout tell us?}\label{sec:learnresults}
+The 22 December retraining study ran locally using Python 3.11, Spark 3.5.3 and JDK 17. Supervised training used 212 minutes, including twelve positive observations and 200 historical controls. The holdout contained 2,941 minutes and zero covered real events. Here, coverage requires both a known event and the features needed to evaluate it.
+
+\begin{table}[!htbp]\centering
+\caption{Review workload on the model holdout}\label{tab:models}
+\begin{tabularx}{\linewidth}{@{}Xrrr@{}}\toprule
+\headrow\textbf{Method}&\textbf{Alerts}&\textbf{Controls/day}&\textbf{Live unmatched/day}\\\midrule
+Spark GBT & 2,941 & 2,880 & 61\\
+KMeans & 2,939 & 2,879 & 60\\
+XGBoost & 2,941 & 2,880 & 61\\
+Isolation Forest & 0 & 0 & 0\\
+V1 rule & 0 & 0 & 0\\\bottomrule
+\end{tabularx}
+\end{table}
+
+The two supervised methods flagged every available minute. Neither came close to the workload target. An unmatched live observation may have a legitimate explanation or an unlabelled event. The study keeps these observations apart from assumed negative controls.
+
+The promotion policy needs at least two covered real events, recall of at least 0.50, at most five control alerts per day and a valid precision--recall comparison. It also checks live unmatched workload when live days exist and requires improvement over an existing champion. No candidate could establish positive-event recall on this holdout. The appropriate outcome was to keep the registered candidate out of live use.

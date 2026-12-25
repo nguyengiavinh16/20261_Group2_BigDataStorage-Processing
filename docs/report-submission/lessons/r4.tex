@@ -1,0 +1,20 @@
+% !TeX root = ../main.tex
+\section{R4. Choosing what a computation can divide}
+\subsection{The largest group determined whether Gold could finish}
+The first daily Gold computation stopped with exit code 137. Its grouped \term{applyInPandas} step brought all 5,505,288 BTC-USDT trades for the day into one Python group. Reducing the group to an hour still exhausted memory.
+
+The Spark lecture connects partitioning to task boundaries and shuffle cost \cite{L10}. In this implementation a second constraint came from the function applied after the shuffle. Every row of one logical group had to fit in the Python process. More executors could handle more groups at once, but the largest group would still have to fit somewhere. Increasing only the JVM heap would also leave Python memory outside that allocation.
+
+The minute definition suggested the fix. A close needs the last execution in its minute. It has no need for an execution eleven minutes later. Grouping by symbol, day and blocks of ten adjacent minute windows kept the trades of each minute together. The successful daily run produced 5,760 rows in 127 seconds. A failed job supplies no valid completion time for a speedup calculation.
+
+The new limit bounds the time span of a group. A burst can still pack many trades into one minute. We would log the largest row count and peak Python memory per group. If even one minute became too large, the next design would need mergeable partial summaries. Sums and extrema combine directly. Open and close also need the ordering keys, otherwise reducing the same partial results in another order could change the prices.
+
+\subsection{A corrected table can obscure an earlier decision}
+The local parity experiment identified a different boundary. Spark and Flink agreed on every raw aggregate. Only the stream had enough state to supply a fallback for the 34 GTO minutes without a snapshot. Persisting the most recent candle alone would make the original alert difficult to reproduce if the fallback was later replaced.
+
+The distinction between changing result tables and historical snapshots in Lectures 11 and 4 suggests a concrete retention policy \cite{L11,L4}. We would store the selected baseline source, its numerical value and the relevant snapshot reference with each decision. The retention period for that snapshot should cover the time during which an analyst can reopen the case. Otherwise an identifier can survive after the data it refers to have expired.
+
+\subsection{Better graph coverage can answer the wrong question}
+In Table~\ref{tab:graph}, permitting reverse edges at three hops increased coverage from 0.109 to 0.682. Consider a wallet that pays a labelled address but receives nothing back. A reverse search will find that wallet. A claim that it received value originating at the labelled address would reverse the observed payment.
+
+We would offer neighbourhood exploration separately from forward exposure and display the arrow direction at every step. Increasing search breadth is appropriate for finding leads. The risk explanation should retain the narrower claim supported by the transfer direction.

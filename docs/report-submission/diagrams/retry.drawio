@@ -1,0 +1,62 @@
+<?xml version='1.0' encoding='utf8'?>
+<mxfile host="app.diagrams.net">
+  <diagram id="cg-retry" name="CryptoGuard">
+    <mxGraphModel page="1" grid="1" gridSize="10" pageWidth="1160" pageHeight="436" background="#FFFFFF">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="trace" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=none;fillColor=none;align=left;spacingLeft=5;" value="&lt;span style=&quot;font-size:23px;color:#334D67&quot;&gt;&lt;b&gt;FAULT TEST     /     A DUMP WAS WRITTEN BEFORE THE NEXT CHECKPOINT&lt;/b&gt;&lt;/span&gt;">
+          <mxGeometry x="7" y="4" width="1146" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="path0-title" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=none;fillColor=none;align=left;spacingLeft=4;" value="&lt;span style=&quot;font-size:22px;color:#AE274B&quot;&gt;&lt;b&gt;A     /     NEW ID ON RETRY&lt;/b&gt;&lt;/span&gt;">
+          <mxGeometry x="10" y="58" width="1120" height="37" as="geometry" />
+        </mxCell>
+        <mxCell id="path00" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=#AE274B;fillColor=#FFFFFF;align=center;" value="&lt;span style=&quot;font-size:26px;color:#142E49&quot;&gt;&lt;b&gt;Restore pump&lt;/b&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:23px;color:#334D67&quot;&gt;Open in state&lt;/span&gt;">
+          <mxGeometry x="12" y="108" width="253" height="111" as="geometry" />
+        </mxCell>
+        <mxCell id="path01" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=#AE274B;fillColor=#FFFFFF;align=center;" value="&lt;span style=&quot;font-size:26px;color:#142E49&quot;&gt;&lt;b&gt;Write again&lt;/b&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:23px;color:#334D67&quot;&gt;New dump ID&lt;/span&gt;">
+          <mxGeometry x="306" y="108" width="253" height="111" as="geometry" />
+        </mxCell>
+        <mxCell id="path00-to-path01" edge="1" source="path00" target="path01" parent="1" style="html=1;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=2.7;endArrow=open;endSize=9;strokeColor=#AE274B;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="path02" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=#AE274B;fillColor=#FFFFFF;align=center;" value="&lt;span style=&quot;font-size:26px;color:#142E49&quot;&gt;&lt;b&gt;5 unique IDs&lt;/b&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:23px;color:#334D67&quot;&gt;5 writes&lt;/span&gt;">
+          <mxGeometry x="600" y="108" width="253" height="111" as="geometry" />
+        </mxCell>
+        <mxCell id="path01-to-path02" edge="1" source="path01" target="path02" parent="1" style="html=1;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=2.7;endArrow=open;endSize=9;strokeColor=#AE274B;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="path03" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=#AE274B;fillColor=#FFF1F3;align=center;" value="&lt;span style=&quot;font-size:26px;color:#AE274B&quot;&gt;&lt;b&gt;Counts  3 + 2&lt;/b&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:23px;color:#334D67&quot;&gt;Extra alert&lt;/span&gt;">
+          <mxGeometry x="894" y="108" width="253" height="111" as="geometry" />
+        </mxCell>
+        <mxCell id="path02-to-path03" edge="1" source="path02" target="path03" parent="1" style="html=1;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=2.7;endArrow=open;endSize=9;strokeColor=#AE274B;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="path1-title" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=none;fillColor=none;align=left;spacingLeft=4;" value="&lt;span style=&quot;font-size:22px;color:#006B5C&quot;&gt;&lt;b&gt;B     /     REUSE THE FIRST ALERT WITHIN THE CACHE LIFETIME&lt;/b&gt;&lt;/span&gt;">
+          <mxGeometry x="10" y="246" width="1120" height="37" as="geometry" />
+        </mxCell>
+        <mxCell id="path10" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=#006B5C;fillColor=#FFFFFF;align=center;" value="&lt;span style=&quot;font-size:26px;color:#142E49&quot;&gt;&lt;b&gt;Restore pump&lt;/b&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:23px;color:#334D67&quot;&gt;Open in state&lt;/span&gt;">
+          <mxGeometry x="12" y="296" width="253" height="111" as="geometry" />
+        </mxCell>
+        <mxCell id="path11" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=#006B5C;fillColor=#FFFFFF;align=center;" value="&lt;span style=&quot;font-size:26px;color:#142E49&quot;&gt;&lt;b&gt;Write again&lt;/b&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:23px;color:#334D67&quot;&gt;Same dump ID&lt;/span&gt;">
+          <mxGeometry x="306" y="296" width="253" height="111" as="geometry" />
+        </mxCell>
+        <mxCell id="path10-to-path11" edge="1" source="path10" target="path11" parent="1" style="html=1;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=2.7;endArrow=open;endSize=9;strokeColor=#006B5C;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="path12" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=#006B5C;fillColor=#FFFFFF;align=center;" value="&lt;span style=&quot;font-size:26px;color:#142E49&quot;&gt;&lt;b&gt;4 unique IDs&lt;/b&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:23px;color:#334D67&quot;&gt;5 writes&lt;/span&gt;">
+          <mxGeometry x="600" y="296" width="253" height="111" as="geometry" />
+        </mxCell>
+        <mxCell id="path11-to-path12" edge="1" source="path11" target="path12" parent="1" style="html=1;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=2.7;endArrow=open;endSize=9;strokeColor=#006B5C;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="path13" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=#006B5C;fillColor=#ECF9F5;align=center;" value="&lt;span style=&quot;font-size:26px;color:#006B5C&quot;&gt;&lt;b&gt;Counts  2 + 2&lt;/b&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:23px;color:#334D67&quot;&gt;Cases agree&lt;/span&gt;">
+          <mxGeometry x="894" y="296" width="253" height="111" as="geometry" />
+        </mxCell>
+        <mxCell id="path12-to-path13" edge="1" source="path12" target="path13" parent="1" style="html=1;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=2.7;endArrow=open;endSize=9;strokeColor=#006B5C;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

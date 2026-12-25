@@ -1,0 +1,31 @@
+% !TeX root = ../main.tex
+\chapter{Message routes and investigation queries}\label{app:topics}
+\begin{table}[!htbp]\centering
+\caption{The fifteen Kafka routes grouped by function}\label{tab:topics}
+\begin{tabularx}{\linewidth}{@{}lXl@{}}\toprule
+\headrow\textbf{Topic}&\textbf{Writer}&\textbf{Key}\\\midrule
+\term{raw.trades.binance.v1} & Collector & Native symbol\\
+\term{raw.trades.okx.v1} & Collector & Native symbol\\
+\term{raw.trades.coinbase.v1} & Collector & Native symbol\\
+\term{raw.trades.kraken.v1} & Collector & Native symbol\\
+\term{raw.depth.binance.v1} & Collector & Native symbol\\
+\term{raw.eth.transfers.v1} & ETH collector & Token address\\\midrule
+\term{canonical.trades.v1} & Normalizer & Symbol\\
+\term{canonical.onchain\_transfers.v1} & Normalizer & Token address\\
+\term{features.symbol\_1m.v1} & Detector & Symbol\\
+\term{alerts.v1} & Detector & Case ID\\
+\term{dlq.normalizer.v1} & Normalizer & Source topic\\
+\term{dlq.detector.v1} & Detector & Source topic\\\midrule
+\term{replay.canonical.trades.v1} & Replay producer & Symbol\\
+\term{replay.features.symbol\_1m.v1} & Replay detector & Symbol\\
+\term{replay.alerts.v1} & Replay detector & Case ID\\\bottomrule
+\end{tabularx}
+\end{table}
+
+The depth route supplies a separate order-book workload. An entry in the topic list does not establish that a feed was enabled in a particular run. To investigate a rejection, retain the original partition and offset as well as the source topic.
+
+\section*{Following one case}
+Select \term{mode=replay} and supply \term{replay\_run\_id} for historical requests. Begin with \term{GET /alerts} and follow the cursor. Request \term{GET /cases/\{case\_id\}} for the chosen alert. Compare the returned candle times with \term{GET /symbols/\{symbol\}/features} using the same exchange. The feature route defaults to the aggregate view.
+
+\section*{Independent checks}
+The wallet routes end in \term{/risk} and \term{/graph} under \term{/wallets/\{address\}}. A missing score is unknown risk. A missing graph may reflect missing edges. Use \term{/data-quality} to inspect coverage and \term{/model/summary} for recorded model context. Check the truncation flag before treating a \term{/market/summary} result as complete.

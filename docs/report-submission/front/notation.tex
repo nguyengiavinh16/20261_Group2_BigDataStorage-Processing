@@ -1,0 +1,27 @@
+% !TeX root = ../main.tex
+\frontchapter{Reading Guide and Terminology}
+\lead{Three units of observation.} A \emph{trade item} is one entry delivered by an exchange. A \emph{fill} is an execution that can be grouped with other executions inside an item. A \emph{feature row} describes a symbol, venue and time window. The same trades can contribute to a venue row and an aggregate row, labelled \term{ALL}.
+
+\lead{Three units of investigation.} An \emph{event} in the historical study is a labelled announcement. An \emph{alert} is one detector decision. A \emph{case} groups related decisions about one symbol and venue. An event can match more than one alert.
+
+\lead{Evidence.} The evaluation distinguishes previously recorded team runs, checks repeated for this report and constructed examples. Times are UTC. Amounts in USDT follow the project's one-to-one USD convention.
+
+\medskip
+{\small\setstretch{1.13}\renewcommand{\arraystretch}{1.2}
+\noindent\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule\headrow\textbf{Term}&\textbf{Meaning in this report}\\\midrule
+API & Application programming interface\\
+BTC, ETH & Bitcoin and ether, respectively\\
+DLQ & Dead-letter queue containing rejected records and reasons\\
+EMA, MAD & Exponential moving average and median absolute deviation\\
+GBT & Gradient-boosted trees\\
+HA & High availability, also the name of a local test layout\\
+OHLC & Open, high, low and close prices\\
+p95 & Observation at the 95th percentile\\
+PR AUC & Area under the precision--recall curve\\
+TTL & Time to live for a stored entry\\
+UTC & Coordinated Universal Time\\
+VPS & Virtual private server\\
+VWAP & Volume-weighted average price\\
+WSL2 & Windows Subsystem for Linux 2\\\bottomrule
+\end{tabularx}\par}

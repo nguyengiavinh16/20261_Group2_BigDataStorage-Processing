@@ -1,0 +1,26 @@
+[
+  {
+    "guarded": false,
+    "writes": 5,
+    "unique_ids": 5,
+    "decisions": 4,
+    "missing": 0,
+    "duplicate_deliveries": 1,
+    "r5_case_counts": [
+      3,
+      2
+    ]
+  },
+  {
+    "guarded": true,
+    "writes": 5,
+    "unique_ids": 4,
+    "decisions": 4,
+    "missing": 0,
+    "duplicate_deliveries": 1,
+    "r5_case_counts": [
+      2,
+      2
+    ]
+  }
+]

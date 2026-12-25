@@ -1,0 +1,17 @@
+% !TeX root = ../main.tex
+\chapter{Protocol for a repeat experiment}\label{app:runbook}
+The following procedure is intended for future repetitions in the project environment. The source package for the report contains the smaller observations described in Appendix~\ref{app:checks}.
+
+\section*{Before the run}
+\begin{enumerate}
+\item Select the environment and record the host, CPU and memory budgets, worker count, software versions and time zone. For the local layout, run \term{make doctor} and \term{make validate}. Use \term{make e2e-offline} for a separate captured-input check.
+\item With \term{CG\_PROFILE=local}, bring up the core services with \term{make up}. Add the required workload profiles and check readiness with \term{make smoke PROFILE=core} and the checks for each active profile.
+\item Freeze the event roster and control days before inspecting scores. Record the native pairs, UTC intervals, checksums, baseline date, conversion policy and active rule flags. The optional BTC trial needs one-minute price candles for each date and the preceding UTC day.
+\item Assign a fresh run ID. Verify the effective Redis destination, checkpoint path, source partitions and result collections. Record the initial offsets and counter values.
+\end{enumerate}
+
+\section*{After production finishes}
+Allow the source to reach its recorded terminal offsets and the detector to close its windows. Wait for downstream writes. Reconcile the number of input trades, venue-level minute rows and USD totals before matching alerts. Retain rejection reasons and counts of unused rows when a run fails eligibility.
+
+\section*{After a controlled restart}
+Record the last completed checkpoint, open case and distinct decision IDs. Repeat the interrupted write, then check whether the case gained an unexpected decision. Inspect the chart period through the same replay ID. Compare counter differences over the trial interval with the starting values. Keep the original observations with the final summary so that another reviewer can reproduce the arithmetic.

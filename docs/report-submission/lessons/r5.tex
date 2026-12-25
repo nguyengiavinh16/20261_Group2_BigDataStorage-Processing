@@ -1,0 +1,17 @@
+% !TeX root = ../main.tex
+\section{R5. Testing what a reviewer can infer}
+\subsection{Two evaluation designs with opposite blind spots}
+The demonstration model scored a GTO minute at nearly one. Its agreement with the serving implementation helped verify feature ordering. But GTO was a familiar training event, so this example could not answer whether the detector recognized a new campaign.
+
+The chronological holdout avoided that particular overlap and exposed another limitation. No covered real event remained. The supervised methods alerted on all 2,941 minutes and Isolation Forest stayed silent. Both behaviours left event recall undefined. Promoting the quietest method on those results would assume it could find positives that were never tested.
+
+The leakage guidance in Lecture 13 changes the order in which we would prepare the next evaluation \cite{L13}. Reserve complete events and instruments first. Verify minute and currency coverage using input metadata alone. Fit preprocessing and tune thresholds inside the development split. Freeze those choices before producing the held-out alerts. If coverage fails, report that failure before examining detector scores. This also avoids selecting examples precisely because a model found them.
+
+\subsection{The service returned candles that the browser could not draw}
+In a recorded GVT replay the case request succeeded, the response contained two alerts and 46 candles, and the chart remained empty. The query had derived a window around the case. The response returned the case, alerts and features. The chart also read the start bound from \term{context.from\_ts\_us}. The response lacked that object.
+
+The demonstration fixture supplied the missing context. This explains how testing with the demonstration could pass while a real replay failed. A document-oriented service can return all the market records under the right key and still omit the information the client needs to interpret them. The interface must specify units, bounds and empty intervals as well as record fields.
+
+\fig[An earlier GVT replay with a missing chart]{case-replay.png}{Recorded failure in the earlier GVT-BTC interface. The two alerts were available, yet the reviewer could not compare the rise and reversal with Figure~\ref{fig:gvt}.}{case}
+
+The reviewed client and response still differ on this field. Figure~\ref{fig:case} documents the earlier run. A current browser run is needed to establish whether the same symptom still occurs. A regression check should use a real case response and verify the plotted time range. A second case with genuinely empty history should present an explicit empty state. A blank panel should never be the only evidence for an inactive market.

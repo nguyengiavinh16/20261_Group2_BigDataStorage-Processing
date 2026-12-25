@@ -1,0 +1,57 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram id="gap-recount" name="OKX fill count">
+    <mxGraphModel page="1" grid="1" gridSize="10" pageWidth="1000" pageHeight="254" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="source" value="&lt;b&gt;OBSERVED  /  BTC-USDT&lt;/b&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#475569;fillColor=none;strokeWidth=1.8;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="6" y="0" width="314" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="method" value="&lt;b&gt;EXPECTED STEP&lt;/b&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#475569;fillColor=none;strokeWidth=1.8;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="397" y="0" width="252" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="result" value="&lt;b&gt;MISSING IDs&lt;/b&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#475569;fillColor=none;strokeWidth=1.8;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="710" y="0" width="284" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="delta" value="&lt;b&gt;Trade ID rises by 14&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px&quot; color=&quot;#334155&quot;&gt;1108372444 → 1108372458&lt;/font&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=23;fontColor=#2154AB;fillColor=#EFF6FF;strokeWidth=1.8;strokeColor=#2154AB;" vertex="1" parent="1">
+          <mxGeometry x="6" y="95" width="314" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="naive" value="&lt;b&gt;Unit step&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px&quot; color=&quot;#334155&quot;&gt;Assume one fill&lt;/font&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=23;fontColor=#B42845;fillColor=#FFFFFF;strokeWidth=1.8;strokeColor=#B42845;" vertex="1" parent="1">
+          <mxGeometry x="397" y="45" width="252" height="92" as="geometry" />
+        </mxCell>
+        <mxCell id="naive-result" value="&lt;b&gt;13 apparent gaps&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px&quot; color=&quot;#334155&quot;&gt;14 − 1 = 13&lt;/font&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=23;fontColor=#B42845;fillColor=#FFF1F2;strokeWidth=1.8;strokeColor=#B42845;" vertex="1" parent="1">
+          <mxGeometry x="710" y="45" width="284" height="92" as="geometry" />
+        </mxCell>
+        <mxCell id="delta-naive" edge="1" parent="1" source="delta" target="naive" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.25;entryX=0;entryY=0.5;endArrow=block;endFill=1;strokeWidth=2.5;strokeColor=#B42845;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="356" y="120" />
+              <mxPoint x="356" y="91" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="naive-naive-result" edge="1" parent="1" source="naive" target="naive-result" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;endArrow=block;endFill=1;strokeWidth=2.5;strokeColor=#B42845;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="adjusted" value="&lt;b&gt;Reported count&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px&quot; color=&quot;#334155&quot;&gt;Read all 14 fills&lt;/font&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=23;fontColor=#067457;fillColor=#FFFFFF;strokeWidth=1.8;strokeColor=#067457;" vertex="1" parent="1">
+          <mxGeometry x="397" y="153" width="252" height="92" as="geometry" />
+        </mxCell>
+        <mxCell id="adjusted-result" value="&lt;b&gt;0 unexplained gaps&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px&quot; color=&quot;#334155&quot;&gt;14 − 14 = 0&lt;/font&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=23;fontColor=#067457;fillColor=#ECFDF5;strokeWidth=1.8;strokeColor=#067457;" vertex="1" parent="1">
+          <mxGeometry x="710" y="153" width="284" height="92" as="geometry" />
+        </mxCell>
+        <mxCell id="delta-adjusted" edge="1" parent="1" source="delta" target="adjusted" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.75;entryX=0;entryY=0.5;endArrow=block;endFill=1;strokeWidth=2.5;strokeColor=#067457;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="356" y="170" />
+              <mxPoint x="356" y="199" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="adjusted-adjusted-result" edge="1" parent="1" source="adjusted" target="adjusted-result" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;endArrow=block;endFill=1;strokeWidth=2.5;strokeColor=#067457;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

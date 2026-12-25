@@ -1,0 +1,55 @@
+\usepackage[margin=25mm,headheight=17pt,headsep=8mm,footskip=13mm]{geometry}
+\usepackage{fontspec}
+\renewcommand{\rmdefault}{lmr}
+\renewcommand{\sfdefault}{lmss}
+\renewcommand{\ttdefault}{lmtt}
+\usepackage{amsmath,graphicx,booktabs,tabularx,setspace,etoolbox,enumitem}
+\usepackage[table]{xcolor}
+\usepackage{fancyhdr,caption}
+\definecolor{ink}{HTML}{122C48}
+\definecolor{blue}{HTML}{164F83}
+\definecolor{teal}{HTML}{006C68}
+\definecolor{rulegray}{HTML}{B8C9D6}
+\definecolor{paperblue}{HTML}{EFF5FA}
+\usepackage[bookmarksnumbered,colorlinks=true,linkcolor=ink,citecolor=teal,urlcolor=blue]{hyperref}
+\newcommand{\partkind}{Chapter}
+\makeatletter
+\renewcommand{\@makechapterhead}[1]{\noindent
+{\setstretch{1}\sffamily\bfseries\color{teal}\small\MakeUppercase{\partkind}\enspace\thechapter\enspace\leaders\hrule height .45pt\hfill\kern0pt\par}
+\vspace{7pt}{\raggedright\color{ink}\bfseries\setstretch{1.0}\fontsize{21}{25}\selectfont #1\par}\nobreak\vspace{17pt}}
+\renewcommand{\@makeschapterhead}[1]{{\raggedright\color{ink}\bfseries\LARGE #1\par}\nobreak\vspace{15pt}}
+\renewcommand\section{\@startsection{section}{1}{0pt}{-3ex plus -.6ex minus -.2ex}{1.05ex}{\normalfont\large\bfseries\color{ink}}}
+\renewcommand\subsection{\@startsection{subsection}{2}{0pt}{-2.2ex plus -.3ex minus -.15ex}{.55ex}{\normalfont\normalsize\bfseries\color{blue}}}
+\makeatother
+\newcommand{\pagebase}{\fancyhf{}\fancyfoot[L]{\footnotesize\sffamily\color{blue}IT4043E\quad\textbar\quad Group 2}\fancyfoot[R]{\sffamily\bfseries\color{ink}\thepage}\renewcommand{\headrulewidth}{0pt}}
+\fancypagestyle{plain}{\pagebase}
+\pagestyle{fancy}\pagebase
+\fancyhead[L]{\small\sffamily\bfseries\color{ink}CryptoGuard}
+\fancyhead[R]{\footnotesize\sffamily\color{blue}\nouppercase{\leftmark}}
+\renewcommand{\chaptermark}[1]{\markboth{\partkind~\thechapter\quad #1}{}}
+\renewcommand{\headrulewidth}{.32pt}
+\renewcommand{\headrule}{\ifdim\headrulewidth>0pt\vspace{1.5pt}{\color{rulegray}\hrule height .32pt width\headwidth}\vskip-.32pt\fi}
+\setstretch{1.38}
+\setlength{\parindent}{1.3em}
+\setlength{\emergencystretch}{2.5em}
+\setlist{itemsep=2.5pt,topsep=4pt,leftmargin=1.7em}
+\setcounter{tocdepth}{1}
+\setcounter{secnumdepth}{2}
+\setlength{\textfloatsep}{14pt plus 3pt minus 2pt}
+\setlength{\intextsep}{12pt plus 3pt minus 2pt}
+\renewcommand{\floatpagefraction}{.68}
+\renewcommand{\topfraction}{.90}
+\renewcommand{\bottomfraction}{.82}
+\renewcommand{\textfraction}{.08}
+\raggedbottom\clubpenalty=9500\widowpenalty=9500
+\captionsetup{font={small,stretch=1.1},labelfont={bf,color=blue},labelsep=period,skip=7pt}
+\captionsetup[table]{position=above}
+\renewcommand{\tabularxcolumn}[1]{>{\raggedright\arraybackslash}p{#1}}
+\AtBeginEnvironment{table}{\setstretch{1.11}\small\renewcommand{\arraystretch}{1.22}\setlength{\tabcolsep}{5pt}}
+\newcommand{\headrow}{\rowcolor{paperblue}}
+\newcommand{\fig}[4][]{\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth,height=.65\textheight,keepaspectratio]{figures/#2}
+\ifstrempty{#1}{\caption{#3}}{\caption[#1]{#3}}\label{fig:#4}\end{figure}}
+\newcommand{\lead}[1]{\par\noindent\textbf{\color{ink}#1}\enspace}
+\newcommand{\frontchapter}[1]{\chapter*{#1}\phantomsection\addcontentsline{toc}{chapter}{#1}\markboth{#1}{}}
+\newcommand{\term}[1]{\texttt{#1}}

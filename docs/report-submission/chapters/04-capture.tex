@@ -1,0 +1,47 @@
+% !TeX root = ../main.tex
+\chapter{Collecting trades and transfer logs}\label{ch:capture}
+\section{What crosses the source boundary}
+The local watchlist starts with BTC-USDT and ETH-USDT. The acquisition service has collectors for Binance, OKX, Coinbase and Kraken. The two-venue comparison later in this report uses only Binance and OKX. Each collector wraps a native message with source metadata before it reaches the exchange adapter. This choice lets the team reconsider an interpretation without depending on the exchange to send the same message again \cite{r2doc}.
+
+\fig[Normalization and archival of an exchange message]{capture.pdf}{Two consumers read the raw message. One interprets its fields. The other preserves a compressed copy, including messages rejected by normalization.}{capture}
+
+Figure~\ref{fig:capture} separates two reasons for keeping raw traffic. A rejected message helps diagnose why the adapter failed. An accepted one lets a reviewer verify a decision the adapter made silently, such as the interpretation of trade direction.
+
+\section{Tracing one Binance execution}
+A captured Binance packet reported a trade in ETHUSDT with the buyer marked as the maker. The maker had already placed a resting order. The arriving seller initiated the execution. A direct translation of the buyer flag into a buy signal would preserve turnover and reverse the direction of the evidence.
+
+\begin{table}[!htbp]\centering
+\caption{A captured Binance execution and the adapter's interpretation}\label{tab:packet}
+\begin{tabularx}{\linewidth}{@{}lXX@{}}\toprule
+\headrow\textbf{Field}&\textbf{Received value}&\textbf{Canonical meaning}\\\midrule
+Instrument & \term{ETHUSDT} & ETH-USDT\\
+Execution ID & 4599350108 & Retained as a trade ID\\
+Trade time & 1797519268418 ms & 1797519268418000 $\mu$s\\
+Price & 1472.91000000 & 1,472.91 USDT per ETH\\
+Quantity & 0.00360000 & 0.0036 ETH\\
+Buyer was maker & True & Seller initiated the trade\\\bottomrule
+\end{tabularx}
+\end{table}
+
+The execution in Table~\ref{tab:packet} contributes $1472.91\times0.0036=5.302476$ USDT to quote turnover. It contributes 0.0036 ETH to the denominator of the buy share and zero to its numerator. OKX instead supplies the taker's side. The adapter can read that direction directly. Comparing only the number of rows would miss a sign error in either feed.
+
+\subsection{Sequence and duplication}
+The acquisition path can observe gaps in a collector's envelope sequence and jumps in an exchange's own trade IDs. The two observations have different units. A collector may send every envelope while the upstream exchange feed has already lost data. A perfectly delivered aggregated OKX item may also advance the exchange ID by more than one.
+
+For an increasing numeric ID $i_t$ in one venue and instrument, let $h$ be the largest previous ID and $c_t$ the current fill count. The estimated number of unexplained IDs is
+\[
+ g_t=\max(0,i_t-h-\max(1,c_t)).
+\]
+The first ID establishes $h$. A repeated or older ID must not move it backwards. The normalizer separately retains recently seen trade identities for ten minutes. That finite horizon bounds state but leaves older duplicate deliveries for durable storage to reconcile. Section~\ref{sec:okx} checks the gap equation on real messages.
+
+\section{A transfer can change status}
+The Ethereum collector listens for ERC-20 transfer logs and for new block headers. The status of one observation can move from pending to confirmed. A chain reorganization can later remove it. Dropping every later message with the same transaction identity would hide the confirmation or prevent the withdrawal of an earlier contribution.
+
+The normalizer distinguishes status changes using the event identity, block number and status. Its pending state lasts 60 minutes and the separate record of seen states lasts 30 minutes. The downstream risk path needs a different operation for each transition. A pending transfer contributes no confirmed value, a repeated confirmation adds no second deposit and a retraction removes the earlier contribution. Section~\ref{sec:deposit} follows a controlled example through these transitions.
+
+\section{Archiving and replay}
+The archiver groups records by topic, UTC hour and partition. Its object name includes the first offset. By default, it flushes buffered data every 30 seconds and commits the consumed offsets after the object write succeeds. A crash between these operations can repeat a flush. Equal starting offsets may reproduce an object name, whereas a different boundary may put an old execution in another object. The Silver layer therefore compares event identities.
+
+A historical producer instead reads compressed daily archives from disk, merges ordered inputs and reports malformed rows and delivery errors. Time units require particular care. In an inspection of Binance spot data, the GVTBTC file for 30 September 2020 used milliseconds, while the PEPEUSDT file for 20 November 2026 used microseconds. A valid integer can move an event outside the selected day if interpreted in the wrong unit.
+
+Each trial receives a new run ID. A record of delivery tells us which input reached the transport. It cannot establish whether the detector closed the final window or the sink finished writing. Those checks belong to the end of replay.

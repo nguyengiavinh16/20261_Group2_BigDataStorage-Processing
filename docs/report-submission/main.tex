@@ -1,0 +1,37 @@
+% !TeX program = xelatex
+\documentclass[12pt,a4paper,oneside]{report}
+\input{style}
+\input{metadata}
+\begin{document}
+\hypersetup{pageanchor=false}
+\input{front/cover}
+\pagenumbering{roman}\hypersetup{pageanchor=true}
+\input{front/abstract}
+{\setstretch{1.02}\small\tableofcontents\clearpage}
+\input{front/notation}
+{\setstretch{1.12}\clearpage\phantomsection\addcontentsline{toc}{chapter}{List of Figures}\listoffigures
+\clearpage\phantomsection\addcontentsline{toc}{chapter}{List of Tables}\listoftables\clearpage}
+\pagenumbering{arabic}
+\include{chapters/01-question}
+\include{chapters/02-foundations}
+\include{chapters/03-design}
+\include{chapters/04-capture}
+\include{chapters/05-detection}
+\include{chapters/06-history}
+\include{chapters/07-review}
+\include{chapters/08-operation}
+\include{chapters/09-results}
+\include{chapters/10-lessons}
+\include{chapters/11-conclusion}
+\input{references}
+\appendix
+\renewcommand{\partkind}{Appendix}
+\setstretch{1.26}
+\include{appendices/A-roles}
+\include{appendices/B-contracts}
+\include{appendices/C-settings}
+\include{appendices/D-events}
+\include{appendices/E-checks}
+\include{appendices/F-runbook}
+\include{appendices/G-map}
+\end{document}

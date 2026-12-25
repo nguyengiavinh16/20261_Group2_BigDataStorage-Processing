@@ -1,0 +1,60 @@
+% !TeX root = ../main.tex
+\chapter{Reconstructing history and wallet exposure}\label{ch:lake}
+\section{Three records of the same day}
+A stored trade goes through three interpretations. Bronze preserves what arrived. Silver records what the system believes the execution was. Gold records the quantities a detector or an investigator will use. A separate representation at each step lets us correct an interpretation while retaining its original evidence \cite{L4}.
+
+MinIO stores compressed source objects and the files behind the Iceberg tables. A JDBC catalog in PostgreSQL supplies table metadata. An Iceberg snapshot identifies a particular table state. The date of a run alone is insufficient to identify that state because a later job can repair prices or merge delayed trades for the same day.
+
+\begin{table}[!htbp]\centering
+\caption{What to retrieve when a historical value is disputed}\label{tab:layers}
+\begin{tabularx}{\linewidth}{@{}lXX@{}}\toprule
+\headrow\textbf{Layer}&\textbf{Example question}&\textbf{Evidence to retrieve}\\\midrule
+Bronze & Did the venue send this execution? & Source payload, archive boundary and native ID.\\
+Silver & Did a retry change its USD amount? & Event ID, original quote, conversion minute and merged amount.\\
+Gold & Which minutes produced this baseline? & Symbol, venue, hour, prior date and feature history.\\
+Lookup & What could the live detector read? & Exported version, timestamp and key lifetime.\\\bottomrule
+\end{tabularx}\end{table}
+
+A daily merge can fill an existing null USD amount when the missing price becomes available. Repeating the import can therefore improve a row without changing the table's row count. For such a repair the useful checks are the number of missing amounts, the sum over known amounts and the set of identities affected.
+
+\section{Streaming updates and batch reconciliation}
+The trade query in Spark Structured Streaming reads canonical events in 60-second micro-batches. It quarantines malformed input with its Kafka position, merges valid rows and recomputes affected Gold minutes. The quality query has its own checkpoint and a 30-second watermark. These are Spark settings. Flink's alert timer follows the event-time policy described in Chapter~\ref{ch:detect}.
+
+A late trade can revise an old minute even if no new minute has closed. In the result-table model, a new observation changes a previously computed answer \cite{L11}. For an investigator this creates two legitimate values, the candle visible when the decision was made and the corrected candle in the latest table. Reconstructing the first requires the original evidence or an appropriate retained snapshot.
+
+Airflow schedules ingestion, reference updates, quality checks, maintenance and retraining. The ingestion workflow can write to an audit branch and check its contents before publication. Compaction reduces the number of small files. Expiring snapshots reduces storage use but shortens the period for reconstructing a previous answer. The optional Trino interface lets a reviewer query Iceberg without running another detector.
+
+\section{Building the directed graph}
+The graph job starts with confirmed transfers, grouping them by sender, receiver and token. It retains transaction counts and the first and last timestamps. For value propagation it sums the USD amounts across tokens for each directed pair. A transfer with no known dollar amount cannot create positive dollar exposure. The calculation excludes self-transfers and non-positive weights.
+
+A dated address label can supply a seed. An iterative join then propagates values from sources to destinations. The implementation also computes the nearest labelled address and PageRank. A wallet can rank highly by connectivity and still have no measured exposure. Figure~\ref{fig:graph} separates those descriptive features from the reported risk score.
+
+\fig[Deriving wallet exposure and exporting scores]{graph.pdf}{The graph has two readers. Redis supplies a small detector lookup. MongoDB can retain lower-scoring addresses for an investigation.}{graph}
+
+\section{How exposure moves}
+Write $w_{uv}$ for positive transfer value from $u$ to $v$, $I_v$ for all qualifying incoming value and $E$ for known exchange addresses. Seeds start at one. For a non-seed with $I_v>0$ one step is
+\[
+ T_{k+1}(v)=\min\left(1,\frac{0.5}{I_v}\sum_{u\notin E}w_{uv}T_k(u)\right).
+\]
+Exchange senders contribute to total incoming value but do not forward exposure. The implementation performs three rounds of Spark joins. It uses local checkpoints between rounds to keep the chain of transformations short.
+
+For example, suppose 40 USD arrives from a seed and 60 USD from an unexposed source. The new exposure is $0.5(40/100)=0.20$. A second wallet funded only by the first receives 0.10 in the next round. If the first wallet is an exchange, that contribution stops. Blocking propagation here avoids treating every withdrawal from a shared wallet as part of the original path.
+
+Seed risk uses label confidence. Other scores use propagated exposure, and the exchange cap is 0.30. A score of 0.05 exceeds the MongoDB export threshold of 0.01 but falls below the Redis threshold of 0.10. A missing cache entry can thus coexist with a valid investigation record.
+
+\clearpage
+\section{A controlled deposit and retraction}\label{sec:deposit}
+The team exercised an optional inflow signal with an ABC-USDT fixture. At the decision time of 07:01:05.2 UTC, a wallet score of 0.62 computed at 11:53:20 would have supplied future information. The original record was excluded. The positive simulation used an explicitly modified calculation time of 06:56:50 and an in-memory assignment of the receiving wallet to Binance.
+
+\begin{table}[!htbp]\centering
+\caption{One simulated deposit as observed by the exchange-level accumulator}\label{tab:deposit}
+\begin{tabularx}{\linewidth}{@{}lXr@{}}\toprule
+\headrow\textbf{Observation}&\textbf{Effect on the accumulator}&\textbf{USD}\\\midrule
+Pending & Wait for confirmation & 0\\
+Confirmed & Include eligible value once & 25,000\\
+Confirmed again & Retain the first contribution & 25,000\\
+Retracted & Remove the earlier contribution & 0\\
+Retracted again & No contribution remains & 0\\\bottomrule
+\end{tabularx}\end{table}
+
+The ten-minute window required at least 20,000 USD from eligible sources, a risk score of at least 0.60 and data no more than two UTC days old. With the signal active the same simulated pump moved from 0.86 to 0.91 and acquired a fourth reason. A later retraction changes the value available to the next decision. It cannot change what the worker had received at the earlier decision time. This exercise tests timing and bookkeeping. It supplies no estimate of predictive performance on real exchange deposits.

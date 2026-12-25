@@ -1,0 +1,24 @@
+% !TeX root = ../main.tex
+\chapter{Conclusions and next experiments}\label{ch:conclusion}
+\section{What the evidence supports}
+We could reconstruct every unscored minute in the two-pair comparison. Reproducing the score required an additional agreement about missing baselines. We could recover the expected case counts after a repeated write while the original alert identity remained available. In a recorded replay, the API returned the case evidence and the chart stayed blank.
+
+The independent market study reached five of ten events. Precision of 87.5\% meant that seven alerts had matching labels. It gave no assurance that the detector would cover an unfamiliar instrument. The zero detections on ICN and four on EDO make that distinction material. The separate wallet study showed how to trace exposure, with the Ethereum observation providing no positive example of a multi-hop path.
+
+\begin{table}[!htbp]\centering
+\caption{Evidence available for the eight project outputs}\label{tab:outputs}
+\begin{tabularx}{\linewidth}{@{}lXX@{}}\toprule
+\headrow\textbf{Output}&\textbf{Strongest observation}&\textbf{Remaining check}\\\midrule
+O1. Alert feed & Four alerts in a simulated feed & Measure delay to the browser.\\
+O2. Case view & Cases separated by replay ID & Render the returned history.\\
+O3. Wallet risk & 629 risk documents exported & Trace a dated lookup to its inputs.\\
+O4. Graph & Direction tested on Elliptic & Verify an Ethereum path with positive exposure.\\
+O5. Market & 2,624 matching raw rows & Check a chart after a late revision.\\
+O6. Replay & Five events reached in ten & Compare V1 and V2 on unseen symbols.\\
+O7. Quality & Gaps and rejects reconciled in samples & Reconcile several full live days.\\
+O8. Monitoring & Quota and lag observed on one host & Repeat at fixed load through a restart.\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Priorities}
+The first priority is to make a decision inspectable, including the rate, baseline and chart interval. The next detector study should change one setting at a time on new events. The next operational test should sustain the same input through a worker interruption and verify both delay and case identity.

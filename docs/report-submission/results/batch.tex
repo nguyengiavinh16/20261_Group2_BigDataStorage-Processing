@@ -1,0 +1,48 @@
+% !TeX root = ../main.tex
+\section{Do batch and stream agree on a minute?}\label{sec:parity}
+A local PyFlink and Spark comparison used identical GVT and GTO input trades and historical snapshots. The test aligned venue, window and symbol before comparing numerical fields. It used local Spark calculations without reading Iceberg.
+
+\begin{table}[!htbp]\centering
+\caption{Agreement before and after baseline selection}\label{tab:parity}
+\begin{tabularx}{\linewidth}{@{}Xrrr@{}}\toprule
+\headrow\textbf{Instrument}&\textbf{Raw matches}&\textbf{Scored matches}&\textbf{Differences}\\\midrule
+GVT-BTC & 1,962 / 1,962 & 1,962 / 1,962 & 0\\
+GTO-BTC & 662 / 662 & 594 / 662 & 68\\\midrule
+Both & 2,624 / 2,624 & 2,556 / 2,624 & 68\\\bottomrule
+\end{tabularx}\end{table}
+
+The two engines agreed on all unscored rows. In 34 GTO minutes the stream supplied an EMA where the batch calculation retained a null baseline. Each minute had a Binance row and an aggregate row, accounting for all 68 discrepancies. A count of mismatched fields would double-count the discrepancy again because the selected baseline and the resulting score both changed.
+
+\subsection{Daily throughput and recovery}
+The daily pipeline processed the 7 December 2026 Binance archives on the following day. Silver retained 5,505,288 BTC-USDT and 2,084,622 ETH-USDT trades. Gold contained $2\times1{,}440\times2=5{,}760$ rows for two pairs and two views. The short historical depth still left the full baseline unavailable.
+
+\begin{table}[!htbp]\centering
+\caption{Stage observations for the daily run and a separate rerun}\label{tab:batch}
+\begin{tabularx}{\linewidth}{@{}lXr@{}}\toprule
+\headrow\textbf{Stage}&\textbf{Recorded output}&\textbf{Seconds}\\\midrule
+Acquisition & Two archives with checksums & 10\\
+Silver & 7,589,910 trades, zero duplicate IDs reported & 183\\
+Gold & 5,760 one-minute records & 127\\
+Quality & No reported schema failures, duplicates or gaps & 199\\
+Separate rerun & No new Silver rows & 236\\\bottomrule
+\end{tabularx}
+\end{table}
+
+In a separate kind test, the team interrupted a Spark driver during a 20,010-message micro-batch. The operator retried it after about 30 seconds. The table held 24,761 rows and 24,761 unique event IDs, including earlier data. The USD sum matched to six decimal places. Counting the final rows as newly processed input would overstate the size of the interrupted batch.
+
+\section{How far did wallet exposure travel?}\label{sec:elliptic}
+The Ethereum snapshot for 20 November 2026 contained 771,970 directed edges and 464,214 wallets. Redis held 629 risk keys and 263 exchange keys. MongoDB held 629 risk documents. No active seed transferred the monitored tokens on that date. The maximum observed distance was zero. These exports establish that records were written, while providing no positive multi-hop example.
+
+To test the effect of direction, a separate experiment used Elliptic with 46,564 labelled transactions, including 4,545 illicit labels, and 234,355 edges over 48 usable time steps. In each step, 30\% of illicit labels were revealed as seeds. The team repeated that procedure five times. Coverage measures the fraction of hidden illicit nodes receiving positive exposure. For precision at $k$, $k$ is the hidden illicit count for the step.
+
+\begin{table}[!htbp]\centering
+\caption{Reported traversal sensitivity on Elliptic}\label{tab:graph}
+\begin{tabularx}{\linewidth}{@{}Xrrr@{}}\toprule
+\headrow\textbf{Paths allowed}&\textbf{Coverage}&\textbf{ROC AUC}&\textbf{Precision at $k$}\\\midrule
+Forward, 3 hops & 0.109 & 0.549 & 0.187\\
+Both directions, 3 hops & 0.682 & 0.788 & 0.604\\
+Both directions, 6 hops & 0.912 & 0.838 & 0.611\\\bottomrule
+\end{tabularx}
+\end{table}
+
+Allowing reverse paths reached many more hidden nodes. It also changed the meaning of a path. A sender upstream of a seed need never have received any value from it. We therefore interpret the bidirectional results as neighbourhood evidence. The Ethereum calculation retains the forward direction. Only summary statistics were available for Elliptic, which limits our ability to assess variation across repetitions.

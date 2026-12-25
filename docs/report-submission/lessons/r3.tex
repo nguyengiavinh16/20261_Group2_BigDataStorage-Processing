@@ -1,0 +1,45 @@
+% !TeX root = ../main.tex
+\section{R3. Which observations belong to a decision?}\label{sec:water}
+\subsection{One partition carried two market clocks}
+The normalized topic is keyed by symbol. In a backlog, one partition can deliver a burst of OKX records followed by Binance records for the same pair whose event timestamps are hours older. Progress inferred from the newest timestamp alone can then discard perfectly valid trades. The old policy counted only two of four trades in a controlled example. Both rejected trades came from Binance.
+
+The Flink lecture explains how the slowest active input limits watermark progress \cite{L12}. In this case the apparent input was already a mixture of venues. A minimum taken only across physical channels could not recover the distinction inside a channel. The experimental job therefore tracked the maximum event timestamp and recent activity of each venue within a subtask after validation and deduplication. The same four-trade example then retained all four. A genuinely expired trade still went to the rejection path.
+
+\subsection{Silence depends on how a backlog is read}
+At first, ten seconds without a record was enough to treat a venue as idle in the local trial. The local comparison matched all 84 windows. On the VPS, samples at intervals of 500 offsets showed why that result could not establish a safe value for other workloads.
+
+\begin{table}[!htbp]\centering
+\caption{Sampled venue intervals during backlog consumption}\label{tab:idle}
+\begin{tabularx}{\linewidth}{@{}lrrX@{}}\toprule
+\headrow\textbf{Venue}&\textbf{First sample}&\textbf{Last sample}&\textbf{Span in UTC}\\\midrule
+OKX & 18:15:12 & 18:16:35 & 83 seconds\\
+Binance & 18:16:37 & 18:18:02 & 85 seconds\\\bottomrule
+\end{tabularx}
+\end{table}
+
+A ten-second absence could occur simply because the reader was traversing a block of the other venue's records. The first deployment at that setting added 18,086 detector DLQ records. Sparse offset samples cannot assign a cause to each rejection. They do establish that ten seconds was short relative to the sampled bursts.
+
+The team increased the idle interval to 180 seconds. It kept the five-second watermark tolerance and 30-second correction horizon. The adjustment addresses a source that disappears temporarily. It does not give every late record an extra 170 seconds after a window closes. If the absent venue really stops, the job may keep more windows open and delay results. Different symbols on one venue also still share progress. We would measure discarded event IDs, maximum retained state and time to first decision on the same input order before choosing a durable setting.
+
+\subsection{The deployment had a second constraint}
+An early design split the stream into physical branches by venue. That changed the Flink topology and the previous state could not be restored. Keeping the operator structure allowed a local test to restore two existing executions, accept two more and detect a duplicate. The combined window held four trades with two from each venue.
+
+During the shared rollout, the normalizer restored savepoint 1576 and the detector restored checkpoint 2680. The reverse local restore reached a running state but recorded a failed checkpoint at startup. A running job is weak evidence for a safe rollback. Counting the pre-existing trades in the first completed window gives a stronger test of continuity. A longer observation is needed to assess the reverse deployment.
+
+\subsection{A larger volume score did not recover the miss}
+We can isolate one other design choice by holding 14,052 GVT and GTO trades fixed. A baseline built only from minutes with trades describes how much activity is normal \emph{when the market trades}. Adding empty minutes describes activity in a randomly chosen clock minute. On a thin market those populations differ substantially.
+
+\begin{table}[!htbp]\centering
+\caption{Sensitivity to the reference population on identical trades}\label{tab:history}
+\begin{tabularx}{\linewidth}{@{}Xrrr@{}}\toprule
+\headrow\textbf{History policy}&\textbf{GTO mean (USD)}&\textbf{GTO $z$}&\textbf{Minutes at $z\ge5$}\\\midrule
+Active minutes & 41.75 & 261.19 & 143\\
+Include empty minutes & 6.26 & 609.51 & 270\\
+EMA only & 2,094.50 & 4.80 & 46\\\bottomrule
+\end{tabularx}
+\par\smallskip\raggedright Mean and $z$ refer to the GTO announcement minute. The last column counts Binance minutes across both instruments on their event and control days.
+\end{table}
+
+Zero-filling increased the candidate count by 127, about 89\%. The number of events detected did not change. All three settings detected GVT after 60 seconds and missed GTO. None produced a pump on the two control days. The extra volume candidates therefore cannot be described as 127 additional false alerts.
+
+Table~\ref{tab:gates} identifies the binding conditions. GTO failed the return and buyer-share gates even when its volume score exceeded 600. Increasing $z$ could never repair both failures. For the next study we would record which conditions fail jointly for each missed event. Changing one threshold is worthwhile only for cases where that change could alter the final decision. The Weighted trial is promising on EDO, but its simultaneous Peak and scoring changes leave that attribution unresolved.

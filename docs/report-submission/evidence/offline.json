@@ -1,0 +1,722 @@
+[
+  {
+    "suite": "Replay producer",
+    "case": "test_previous_close_only_and_no_changes_to_default_or_stablecoin",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Replay producer",
+    "case": "test_bad_bronze_close_is_rejected[0]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Replay producer",
+    "case": "test_bad_bronze_close_is_rejected[-1]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Replay producer",
+    "case": "test_bad_bronze_close_is_rejected[nan]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Replay producer",
+    "case": "test_bad_bronze_close_is_rejected[inf]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Replay producer",
+    "case": "test_reject_unmapped_or_wrong_quote_before_io[UNMAPPEDBTC]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Replay producer",
+    "case": "test_reject_unmapped_or_wrong_quote_before_io[BTCUSDT]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Normalization",
+    "case": "test_binance_sample_normalizes_to_buy",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Normalization",
+    "case": "test_okx_sample_normalizes_to_sell",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Normalization",
+    "case": "test_captured_samples_all_normalize_and_validate",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Normalization",
+    "case": "test_dlq_branches_preserve_kafka_coordinates",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Normalization",
+    "case": "test_dedup_gaps_and_pipeline",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Normalization",
+    "case": "test_flink_kafka_wiring_keys_and_metadata",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Normalization",
+    "case": "test_onchain_lifecycle_timestamps_confirmations_and_reorg",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Normalization",
+    "case": "test_job_process_onchain_record_and_metrics",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Normalization",
+    "case": "test_per_item_isolation_coinbase_bad_side_and_late_event",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Normalization",
+    "case": "test_onchain_reorg_reinclusion_and_captured_eth_logs",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Normalization",
+    "case": "test_local_runner_flush_before_commit",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_default_unchanged_and_fallback_gates_match_e10",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_e10_requires_all_inputs[bad0]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_e10_requires_all_inputs[bad1]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_e10_requires_all_inputs[bad2]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_e10_requires_all_inputs[bad3]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_e10_requires_all_inputs[bad4]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_e10_requires_all_inputs[bad5]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_e10_uses_bounded_mad_above_floor",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_weighted_confirmations_are_opt_in_and_bounded",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_weighted_requires_complete_evidence[bad0]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_weighted_requires_complete_evidence[bad1]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_weighted_requires_complete_evidence[bad2]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_weighted_requires_complete_evidence[bad3]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_weighted_requires_complete_evidence[bad4]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_weighted_requires_complete_evidence[bad5]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_weighted_requires_complete_evidence[bad6]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_weighted_config_rejects_invalid_values[bad0]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_weighted_config_rejects_invalid_values[bad1]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_weighted_config_rejects_invalid_values[bad2]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_weighted_config_rejects_invalid_values[bad3]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_weighted_preserves_peak_and_case_dump",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_peak_is_first_high_in_event_order_and_excludes_reversal",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_sequence_needs_adjacent_scored_minutes_and_buys_in_both",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_context_flags_are_e10_only",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_independent_batches_are_disjoint_and_budget_checked",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_invalid_settings[options0]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_invalid_settings[options1]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_invalid_settings[options2]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "E-10",
+    "case": "test_invalid_settings[options3]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Case state",
+    "case": "test_invalid_case_gap_config[-1]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Case state",
+    "case": "test_invalid_case_gap_config[1.5]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Case state",
+    "case": "test_invalid_case_gap_config[true]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Case state",
+    "case": "test_dump_at_merge_boundary_renews_case",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Case state",
+    "case": "test_case_expires_one_microsecond_after_merge_boundary",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Case state",
+    "case": "test_revisions_can_emit_first_alert_for_latest_window_only",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Case state",
+    "case": "test_historical_pump_does_not_reopen_case_after_dump_without_pump",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Case state",
+    "case": "test_case_tracker_and_keyed_transitions_agree_across_merge_boundary",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_pump_sample_fires_and_alert_is_valid",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_pump_needs_all_conditions",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_dump_joins_open_pump_case",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_new_case_after_gap",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_each_pump_threshold_is_inclusive[volume_z-0.001]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_each_pump_threshold_is_inclusive[price_change_pct-0.001]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_each_pump_threshold_is_inclusive[taker_buy_ratio-0.0001]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_each_pump_threshold_is_inclusive[trade_count-1]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_dump_requires_open_case_and_accepts_threshold",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_trial_pump_uses_exact_limits_and_preserves_default_decision[10-0.75]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_trial_pump_uses_exact_limits_and_preserves_default_decision[5-0.75]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_trial_pump_uses_exact_limits_and_preserves_default_decision[15-0.7]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_trial_pump_uses_exact_limits_and_preserves_default_decision[5-0.7]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_trial_dump_needs_an_open_case_and_reports_the_selected_limit[-5]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_trial_dump_needs_an_open_case_and_reports_the_selected_limit[-15]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_baseline_gate_applies_to_both_rules[source]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_baseline_gate_applies_to_both_rules[zscore]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_unknown_taker_side_blocks_pump",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_alert_explains_incomplete_windows_and_ema_source[True-pump]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_alert_explains_incomplete_windows_and_ema_source[True-dump]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_alert_explains_incomplete_windows_and_ema_source[False-pump]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_alert_explains_incomplete_windows_and_ema_source[False-dump]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_alert_severity_boundaries[0.4999-low]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_alert_severity_boundaries[0.5-medium]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_alert_severity_boundaries[0.6999-medium]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_alert_severity_boundaries[0.7-high]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_alert_severity_boundaries[0.8999-high]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Market rules",
+    "case": "test_alert_severity_boundaries[0.9-critical]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_simulation_compares_two_valid_alerts",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_invalid_config[window_minutes-0]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_invalid_config[min_risk-True]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_invalid_config[max_age_days--1]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_invalid_config[threshold_usd-nan]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_invalid_config[max_boost-1.1]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_invalid_config[enabled-true]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_invalid_config[rule_version-]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_off_and_replay_never_access_wallets",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_window_limits_block_time_and_delivery_cutoff",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_retractions_are_terminal_and_keep_the_original_exchange_and_usd",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_usd_sum_is_per_venue_with_inclusive_threshold_and_no_float_residue",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_bad_transfers_are_counted_before_wallet_access[0xdac17f958d2ee523a2206206994597c13d831ec7-payload0-invalid_transfer]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_bad_transfers_are_counted_before_wallet_access[0xdac17f958d2ee523a2206206994597c13d831ec7-None-invalid_transfer]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_bad_transfers_are_counted_before_wallet_access[0xdac17f958d2ee523a2206206994597c13d831ec7-payload2-invalid_transfer]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_bad_transfers_are_counted_before_wallet_access[0xdac17f958d2ee523a2206206994597c13d831ec7-payload3-invalid_id]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_bad_transfers_are_counted_before_wallet_access[wrong-payload4-wrong_key]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_bad_transfers_are_counted_before_wallet_access[0xdac17f958d2ee523a2206206994597c13d831ec7-payload5-missing_usd]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_bad_transfers_are_counted_before_wallet_access[0xdac17f958d2ee523a2206206994597c13d831ec7-payload6-missing_usd]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_bad_transfers_are_counted_before_wallet_access[0xdac17f958d2ee523a2206206994597c13d831ec7-payload7-missing_usd]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_bad_transfers_are_counted_before_wallet_access[0xdac17f958d2ee523a2206206994597c13d831ec7-payload8-pending]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_wallet_failures_do_not_change_alert_or_block_a_valid_retry",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Inflow",
+    "case": "test_eligible_inflow_only_boosts_a_matching_pump_once",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Wallet graph",
+    "case": "test_edges_group_by_token_and_drop_unconfirmed",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Wallet graph",
+    "case": "test_seeds_respect_validity_and_confidence",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Wallet graph",
+    "case": "test_reference_risk_rows",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Wallet graph",
+    "case": "test_nearest_seeds_matches_taint_hops",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Wallet graph",
+    "case": "test_pagerank_small_cycle_is_uniform",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Wallet graph",
+    "case": "test_exports",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Wallet graph",
+    "case": "test_labelled_rows_and_window",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Wallet graph",
+    "case": "test_spark_graph_matches_reference",
+    "outcome": "skipped"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_valid_symbols[ABC-USDT]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_valid_symbols[BTC-USDT]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_valid_symbols[1000PEPE-USDT]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_invalid_symbols_rejected[abc-usdt]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_invalid_symbols_rejected[ABCUSDT]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_invalid_symbols_rejected[A-USDT]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_invalid_symbols_rejected[]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_invalid_symbols_rejected[None]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_invalid_symbols_rejected[BTC-usdt]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_limit_bounds",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_address_must_be_lowercase_40_hex",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_cursor_roundtrip",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_bad_cursor_raises[!!!]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_bad_cursor_raises[bnVsbA]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_bad_cursor_raises[WzEsMl0]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_bad_cursor_raises[WzEsIng]",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_alert_filter_empty_is_match_all",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_alert_filter_combines_clauses_with_and",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_alert_filter_cursor_is_keyset_not_skip",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_alert_filter_rejects_inverted_range_and_bad_type",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_features_filter_requires_valid_symbol_and_exchange",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_paginate_returns_cursor_only_when_more_rows_exist",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_to_api_drops_mongo_and_internal_fields",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_case_feature_window_pads_30_minutes_each_side",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_stream_cursor_sends_each_alert_once_and_never_skips_boundary_ties",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Query layer",
+    "case": "test_case_payload_orders_alerts_and_strips_internal_fields",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Replay evaluator",
+    "case": "test_btc_evaluation_is_opt_in_and_scoped_to_each_event",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Replay evaluator",
+    "case": "test_require_full_evidence_and_consistent_run",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Replay evaluator",
+    "case": "test_mongo_projection_uses_only_replay_documents",
+    "outcome": "passed"
+  },
+  {
+    "suite": "Replay evaluator",
+    "case": "test_btc_cli_excludes_aggregate_copies_and_records_mlflow_outcome",
+    "outcome": "passed"
+  }
+]

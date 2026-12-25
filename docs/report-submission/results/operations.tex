@@ -1,0 +1,31 @@
+% !TeX root = ../main.tex
+\section{How long does a warning take?}\label{sec:time}
+A local burst used one Flink 1.20.5 subtask, Kafka, Redis and 569 synthetic trades across nine symbols. The input counter reached 569 at an observed rate of 370.3 messages per second from producer start. That interval excludes the final drain. The run produced 18 first window observations across the venue and aggregate views and 16 alerts.
+
+\begin{table}[!htbp]\centering
+\caption{Two processing clocks for the same 16 alerts, in milliseconds}\label{tab:burst}
+\begin{tabularx}{\linewidth}{@{}Xrrr@{}}\toprule
+\headrow\textbf{Start of measurement}&\textbf{p50}&\textbf{p95}&\textbf{p99}\\\midrule
+End of window & 8,875.26 & 8,898.48 & 8,898.48\\
+Last trade event & 10,875.26 & 10,898.48 & 10,898.48\\\bottomrule
+\end{tabularx}
+\end{table}
+
+The final trade preceded its window end by two seconds in every alert. Only the first clock falls below the ten-second target. With sixteen observations, the nearest-rank p95 and p99 both select the maximum. A late correction in this trial created two feature revisions without increasing the alert total. One expired trade produced one rejected record.
+
+\subsection{Delaying a lookup}
+A second experiment used four symbols with 21 trades each and one additional trade to move the watermark. The delayed condition added 100 milliseconds before each baseline lookup. Each of four groups produced eight alerts.
+
+\fig[Latency with normal and delayed baseline reads]{latency.pdf}{The 32 recorded window-to-alert delays. The dashed line marks ten seconds. Each delayed read adds 100 milliseconds before the baseline lookup.}{delay}
+
+The p95 in the first trial rose from 8.837 to 9.758 seconds. In the second it rose from 9.385 to 10.356 seconds. The ordinary runs already differed by 548 milliseconds. The sequential trials expose sensitivity to a slower path, but they cannot separate scheduling effects from the injected wait or establish sustained live p95.
+
+\subsection{Backlog and concurrent arrivals}
+In a separate venue-progress test on WSL2 with parallelism one, the team compared 51,639 trades after removing two boundary markers. All 84 venue and aggregate windows agreed with batch on counts, OHLC, base volume and USD volume.
+
+The next trial began with 1,800 trades and accepted 40 per second for 60 seconds. The 4,202 unique inputs included two markers. The detector counted all 4,200 trades in six windows with no new DLQ records. Both jobs completed six additional checkpoints during the 76 seconds including drain time. The detector had already accumulated approximately 52.75 seconds of backpressure during an earlier catch-up. Its largest measured increment during the load interval was 210 milliseconds. A comparison using the cumulative total would charge the earlier backlog to the wrong trial.
+
+\section{What we rechecked offline}\label{sec:newtests}
+We ran nine selected test modules on Windows using Python 3.11 with UTF-8 enabled. They exercised normalization, BTC conversion, reference and enhanced rules, case state, deposit updates, graph logic, API query helpers and evaluation. Of 144 selected checks, 143 passed. The Spark graph parity check was skipped because PySpark was unavailable. Seven integration tests were excluded before the run.
+
+The first invocation exposed an encoding problem while reading a generated evaluation report under Windows. Running with UTF-8 and providing the MongoDB test dependencies allowed the evaluation and storage checks to finish. No application code was changed for this run. Appendix~\ref{app:checks} lists the scope. These results do not substitute for a new test against the deployed services.

@@ -1,0 +1,27 @@
+% !TeX root = ../main.tex
+\chapter{A market reversal in two minutes}\label{ch:question}
+\section{The event that motivates the system}
+On 17 September 2020 an announcement concerning GVT appeared at 17:59 UTC. During that minute, 526 trades on Binance took the price from 13,430 to 17,120 satoshis per token. By the end of the next minute the price had fallen to 14,320. A satoshi is one hundred millionth of a bitcoin. The trade archive and the event labels give us separate records of the price path and the time of the announcement \cite{market,labels}.
+
+\fig[GVT-BTC around the announcement on 17 September 2020]{gvt-event.pdf}{GVT-BTC around the announcement on 17 September 2020. The bars show BTC turnover. Minutes without executions have no candle.}{gvt}
+
+The busiest minute in Figure~\ref{fig:gvt} came \emph{after} the initial rise. Its 1,776 trades represented 15.38 BTC of turnover, compared with 8.19 BTC during the rise. A volume monitor alone would draw the reviewer's attention to the reversal. A system that delivered only the latest price would hide much of the move. We want a reviewer to see both minutes together, including which fact first caused the system to ask for attention.
+
+\section{What an alert can establish}
+Public trades reveal prices, quantities and the initiating side. A few large orders can move a thin market as sharply as coordinated buying. The alert gives a reviewer a reason to investigate, with the sequence of trades available for inspection.
+
+Ethereum transfers expose another part of the picture. An analyst can trace the direction and size of payments from a labelled address up to a pooled exchange wallet. The public record cannot link a particular deposit to a GVT order. Our Ethereum and historical market experiments concern separate datasets.
+
+\section{Research questions}
+\begin{enumerate}
+\item \textbf{Can two paths reconstruct the same minute?} We compare executions and aggregates before examining the effect of exchange rates and historical baselines.
+\item \textbf{How much warning does a detector provide?} We count distinct announcements reached, alerts to review and time to first match. We measure processing delay separately.
+\item \textbf{Does a decision survive recovery and remain inspectable?} We follow a retry into the case count and compare the service response with the chart.
+\end{enumerate}
+
+GVT served as a development example. We exclude it from the ten events used for the independent comparison in Chapter~\ref{ch:results}.
+
+\section{Why retain both a stream and a history?}
+The course identifies volume, velocity, variety, veracity and value as pressures on a data system \cite{L1}. Our daily batch contained 7,589,910 trades for two instruments. Streaming limits the work on each arrival to state that can still affect a decision. Keeping the original data lets us revisit that decision when, for instance, we discover that one OKX message can represent several executions.
+
+\lead{Scope.} The historical samples, local tests and short deployment observations support conclusions about processing and review. They cannot establish how common manipulation is or identify the people involved.

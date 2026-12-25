@@ -1,0 +1,35 @@
+% !TeX root = ../main.tex
+\chapter{Model evaluation and case review}\label{ch:serve}
+\section{What a model would add}
+An empirical model would be useful if it identified additional events at a review workload the analyst could sustain. We compare it with the transparent V1 decision, using one Binance minute as the observation. A candidate that labels every minute gives a reviewer no meaningful priority. A silent candidate cannot be judged on quiet days alone.
+
+\subsection{Training examples and information available}
+The Spark MLlib preparation labels the interval from two minutes before a known announcement through ten minutes after it as positive. It omits ambiguous training minutes in the wider matching band. Unreviewed live minutes remain separate from assumed historical controls. This separation matters because the label collection cannot certify every live minute as quiet.
+
+The input vector contains price change, volume $z$, taker-buy share, logarithmic trade count, logarithmic volume ratio, the high--low range relative to open and the deviation of close from VWAP. Column order, units and missing values must agree at training and inference. If a later exchange rate enters only the training set, the two systems can use the same column names and still make different decisions.
+
+\subsection{Validation design}
+The training configuration looks back fourteen days and reserves the last three calendar days with a 30-minute gap. The recorded retraining study used an 8 December 2026 snapshot. Minutes around the same announcement share a price trajectory and a history of volume. Splitting them at random risks giving the model part of its test event during training. The course discussion of leakage also applies to preprocessing and threshold selection \cite{L13}.
+
+The supervised comparison used Spark gradient-boosted trees and XGBoost. KMeans scored distance from typical observations. Isolation Forest used historical controls to learn which observations were easy to isolate. Their different objectives make identical data coverage especially important. The results appear in Section~\ref{sec:learnresults}.
+
+\section{A model version has a scope}
+The stream can load a pinned model at worker startup. A demonstration booster was restricted to replay. The detector and the serving calculation agreed on probabilities for 1,312 Binance minutes. In the GTO replay the model gave one venue alert a probability of 0.997312 against a demonstration threshold of 0.5. The training data already contained GTO. Agreement here tests the scoring interface.
+
+The separate MLlib study registered version 1 of \term{cg-pump-mllib} in MLflow. It remained a challenger. Registering a model preserves an artifact that another process can inspect. Promoting it would authorize a different use and requires evidence that the model meets the acceptance criteria.
+
+\section{The read path}
+The sink consumes alerts and feature records and maintains case documents. A historical request adds a run identifier so that two experiments on the same date can coexist. FastAPI serves the views in Figure~\ref{fig:queries}. A document store fits a keyed case lookup, whereas a graph view also needs neighbouring edges \cite{L5}.
+
+\fig[Queries behind four investigation views]{queries.pdf}{The user selects a view, the API requests the relevant records and the browser renders the result. A wallet score alone cannot supply a graph path.}{queries}
+
+For a case request the service selects features from 30 minutes before the first alert through 30 minutes after the last alert. The result can include fewer candles than clock minutes because quiet intervals have no trades. A client must know which interval was requested to distinguish those gaps from a truncated response.
+
+\section{A reviewer follows the evidence}
+Figure~\ref{fig:feed} comes from a simulated BTC-USDT feed. Four alerts represent two phases in the venue and aggregate views. The grouping matters. A user counting four independent market events would double-count both the venue observation and the reversal.
+
+\fig[Alert list in a recorded local feed test]{alert-feed.png}{Archived local interface during a simulated feed. The rows show how an analyst enters a case. They do not measure the incidence of manipulation.}{feed}
+
+The WebSocket provides newly arriving alerts. A reconnecting browser needs the history endpoint for records that arrived while it was disconnected. It can then compare alert IDs to reconcile the two sources. Using the case ID alone would collapse the later dump into the earlier pump.
+
+A local serving test consumed 4,594 replay messages. The two GVT runs retained distinct records for the same underlying market case. A separate GTO run kept 662 feature rows even though it produced no alerts. The significance of the latter result is practical. An investigator can still inspect the input when the detector stays silent. The browser test in Chapter~\ref{ch:lessons} examines whether that evidence was actually visible.

@@ -1,0 +1,39 @@
+% !TeX root = ../main.tex
+\chapter{Deployment and observability}\label{ch:operate}
+\section{The failure boundary of a small cluster}
+The local environment runs Kubernetes with kind on WSL2. A single-node layout is adequate for checking a message path. The other layout adds three workers and distributes Kafka across three brokers. Figure~\ref{fig:layouts} shows the common host boundary. Stopping a worker leaves the other containers available. Losing the host removes the shared storage and network as well.
+
+\fig[Two local Kubernetes layouts on one host]{layouts.pdf}{The local HA layout exercises worker placement and broker replication within one physical failure domain.}{layouts}
+
+A separate shared installation uses kubeadm on one VPS. Strimzi manages Kafka and the Flink and Spark operators manage their workloads. Grafana uses persistent storage and a recreate strategy to avoid concurrent use of its SQLite file during replacement. A successful dashboard restart tests the volume's lifetime within the host. It does not demonstrate survival of a host failure.
+
+\section{Different meanings of a resource limit}
+A scheduler decides whether there is room for a workload using its requests. Once it runs, a CPU limit can throttle computation and a memory limit can terminate the process. These situations call for different observations. Table~\ref{tab:limits} lists selected settings rather than measured consumption.
+
+\begin{table}[!htbp]\centering
+\caption{Selected deployment settings and the pressure they address}\label{tab:limits}
+\begin{tabularx}{\linewidth}{@{}lXX@{}}\toprule
+\headrow\textbf{Workload}&\textbf{Setting}&\textbf{Reason to monitor it}\\\midrule
+PyFlink normalizer & 1.5 CPUs per TaskManager & The JVM and Python worker share the allowance.\\
+Bounded detector & 4096m TaskManager memory and RocksDB state & Windows wait for the final watermark.\\
+Spark trade stream & 2g driver, 3g executor and 2g overhead & Heap, Python and native buffers draw on the container budget.\\
+Grafana & 1 Gi persistent volume & Local dashboard changes need to survive pod replacement.\\\bottomrule
+\end{tabularx}\end{table}
+
+A one-hour replay of roughly 637,000 BTC and ETH trades peaked at 2.5 GiB under an earlier memory setting. After raising the replay allowance to 4096m, a verification run completed with a reported peak of 1.46 GiB. The second run establishes that the job completed within the revised allocation. The difference between the peaks cannot be attributed to the higher limit without controlling the inputs and runtime state.
+
+\section{Finding the operator that is holding up a case}
+Start by asking which timestamp stopped moving. If exchange events are current but consumer lag grows, compare each Kafka consumer group's offsets with the topic end offsets. If the detector consumes records but windows fail to close, compare event-time progress across active inputs. A silent source can hold back progress while CPU use remains low.
+
+A different symptom arises when the latest computation time advances but the end of the latest minute stays fixed. A correction to a previously emitted 12:00 candle might be computed at 12:05. That update says nothing about whether the 12:04 minute has arrived. We distinguish the age of the data from the age of the latest computation when interpreting the monitoring panels.
+
+\clearpage
+\subsection{A local change under evaluation}
+An experimental live implementation computes the minute features in the window worker and passes compact results to the next stage. Its aim is to avoid resending the entire trade list on every late revision. An accepted late trade still requires the worker to read the window and recompute the minute. Reducing the size of the handoff need not reduce the time spent in aggregation.
+
+The relevant comparison would hold input order and late arrivals fixed, then record bytes per update, direct memory use, checkpoint duration and the delay of the corrected feature. We have no paired deployment measurement for this change. We exclude it from the performance conclusions.
+
+\section{Restoring a running job}
+The operating procedure records source offsets, the last completed checkpoint and open cases before changing the job. The first check after recovery is whether the restored window includes trades from both sides of the interruption. The second is whether a repeated external write changes a case. Prometheus counters and the Grafana panels provide the operational view. A query of stored identities supplies the corresponding user-facing check.
+
+A historical run needs its own destination, rate manifest, checkpoint path and run identifier. Before evaluation, the operator checks that the source reached its recorded end offsets and that the consumer finished the corresponding writes. Appendix~\ref{app:runbook} describes the sequence in more detail.

@@ -1,0 +1,29 @@
+{
+  "lines": 108,
+  "symbols": {
+    "BTC-USDT": {
+      "messages": 55,
+      "fills": 90,
+      "aggregated": 9,
+      "unit_step": 30,
+      "count_aware": 0,
+      "largest_step": [
+        1108372444,
+        1108372458,
+        14
+      ]
+    },
+    "ETH-USDT": {
+      "messages": 50,
+      "fills": 54,
+      "aggregated": 4,
+      "unit_step": 4,
+      "count_aware": 0,
+      "largest_step": [
+        907391848,
+        907391850,
+        2
+      ]
+    }
+  }
+}

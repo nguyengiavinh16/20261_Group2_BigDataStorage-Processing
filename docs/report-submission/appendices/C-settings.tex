@@ -1,0 +1,32 @@
+% !TeX root = ../main.tex
+\chapter{Decision and state parameters}\label{app:settings}
+The same numerical value can refer to a detection threshold, a feature window or the lifetime of a stored identity. Reproducing a trial requires the setting and the stage where it takes effect.
+
+\begin{table}[!htbp]\centering
+\caption{Reference settings and explicitly enabled alternatives}\label{tab:settings}
+\begin{tabularx}{\linewidth}{@{}lXl@{}}\toprule
+\headrow\textbf{Stage}&\textbf{Quantity}&\textbf{Setting}\\\midrule
+Normalization & Trade deduplication lifetime & 10 min\\
+Transfers & Seen state and pending state & 30 min and 60 min\\
+Live detector & Window size & 60 s\\
+Live detector & Watermark tolerance and allowed lateness & 5 s and 30 s\\
+Venue trial & Idle timeout, local and adjusted VPS & 10 s and 180 s\\\midrule
+V1 pump & Minimum trades and volume score & 20 and 5\\
+V1 pump & Minimum return and buy share & 15\% and 0.75\\
+Reversal & Maximum return and case horizon & $-10\%$ and 30 min\\
+V2 identity & Lifetime of the original alert & 24 h\\
+Adaptive & History and minimum valid samples & 60 min and 12\\
+Adaptive & MAD multiplier, floor and ceiling & 6, 5\%, 15\%\\
+Weighted & Price, volume and buy weights & 0.40, 0.30, 0.30\\
+Weighted & Price and volume cap multipliers & 1.5 and 3\\
+Weighted & Full buy credit and score threshold & 0.70 and 0.75\\\midrule
+Graph & Decay and propagation steps & 0.5 and 3\\
+Graph & Exchange cap & 0.30\\
+Exports & Redis and MongoDB score cutoffs & 0.10 and 0.01\\
+Inflow trial & Source risk and minimum inflow & 0.60 and 20,000 USD\\\bottomrule
+\end{tabularx}
+\end{table}
+
+The table includes mutually exclusive settings. A bounded replay closes at the terminal watermark. A live job keeps periodic progress. The standard detector does not enable the BTC conversion or wallet simulation by default. The independent Weighted comparison used Peak, disabled Sequence and required 180 baseline windows.
+
+The earlier model demonstration used a score threshold of 0.5. That experimental threshold should not be substituted for the weighted rule's threshold. One number applies to a model output and the other to a bounded combination of market measurements.

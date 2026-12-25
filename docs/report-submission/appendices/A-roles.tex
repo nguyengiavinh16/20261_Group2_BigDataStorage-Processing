@@ -1,0 +1,13 @@
+% !TeX root = ../main.tex
+\chapter{Individual contributions}\label{app:roles}
+The roles below identify each member's main work and the evidence used by another member. The joint experiments involved several components. Their outcomes are reported for the team.
+
+\medskip\noindent\textbf{\color{ink}R1 \quad Phan Công Anh}\par\nobreak\noindent Prepared the shared Kubernetes deployment, team access and monitoring, configured Grafana persistence and revised workload resources. The normalizer quota change connected container scheduling to Kafka lag. The deployment account in Chapter~\ref{ch:operate} separates recovery inside the cluster from loss of the host.
+
+\medskip\noindent\textbf{\color{ink}R2 \quad Nguyễn Gia Vinh}\par\nobreak\noindent Developed source collection, normalization, Bronze archiving and historical ingestion. The source-specific checks preserve execution identity across differences in timestamps, taker-side conventions and aggregated fills. The replay and quality work supplied inputs for the detector and the lakehouse. Table~\ref{tab:packet} and Section~\ref{sec:r2lesson} trace the consequences.
+
+\medskip\noindent\textbf{\color{ink}R3 \quad Nguyễn Bá Đạt}\par\nobreak\noindent Implemented event-time processing, case logic and the enhanced detector, including Weighted E-10. Worked across the replay interface on previous-minute BTC conversion and the minute manifest. Investigated skew between venues, state restoration and memory use in bounded processing. Section~\ref{sec:water} examines the conditions under which a trade can be lost from a window.
+
+\medskip\noindent\textbf{\color{ink}R4 \quad Nguyễn Quốc Thái}\par\nobreak\noindent Developed lakehouse processing and minute features, directed wallet exposure and risk exports. Investigated group size in Spark and compared graph traversal choices on Elliptic. The feature comparison in Section~\ref{sec:parity} and the study in Section~\ref{sec:elliptic} cover distinct parts of this work.
+
+\medskip\noindent\textbf{\color{ink}R5 \quad Nguyễn Lê Đức Anh}\par\nobreak\noindent Developed the investigation service and model experiments, including Isolation Forest and Spark MLlib training. The serving layer groups alerts into cases and retrieves market or wallet evidence. The review of model eligibility in Section~\ref{sec:learnresults} distinguishes a registered candidate from one ready for live scoring.

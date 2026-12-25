@@ -1,0 +1,24 @@
+% !TeX root = ../main.tex
+\section{How many events did the detector find?}\label{sec:weighted}
+An early two-event diagnostic run exposed different causes of missed detections. GTO closed 5.41\% higher. OAX had a high volume score of 28.04 but closed 1.20\% lower. Lowering a shared price gate would not make the OAX closing return positive. These observations motivated separate tests for intraminute peaks and sequences.
+
+The later comparison used seven development events and a separate ten-event set. The two sets must remain separate because the team used the development cases when choosing the rules. The original and Context comparisons were offline. The Weighted setting was also checked through Kafka and Flink.
+
+\begin{table}[!htbp]\centering
+\caption{E-10 experiments by stage of evaluation}\label{tab:variants}
+\begin{tabularx}{\linewidth}{@{}Xrrrr@{}}\toprule
+\headrow\textbf{Variant}&\textbf{Dev. hits}&\textbf{Held-out hits}&\textbf{Matched alerts}&\textbf{Precision}\\\midrule
+Original & 3/7 & 1/10 & 1/2 & 50.0\%\\
+Context & 5/7 & 3/10 & 5/6 & 83.3\%\\
+Weighted & 6/7 & 5/10 & 7/8 & 87.5\%\\\bottomrule
+\end{tabularx}
+\par\smallskip\raggedright The last two columns use the held-out set only. Each hit is a distinct event.
+\end{table}
+
+The Weighted runs contained 118,820 trades and 17,042 feature rows. The five first-match delays were 0, 0, 60, 60 and 60 seconds. The median met the three-minute target among detections. The five misses contribute no time observation. Event recall was 50\%, ten percentage points below the initial goal.
+
+\fig[Event coverage and alert counts by instrument]{outcomes.pdf}{Each circle represents one held-out announcement. The right-hand counts refer to eligible pump alerts, which can outnumber the events they match.}{outcomes}
+
+The distribution in Figure~\ref{fig:outcomes} explains the difference between precision and recall. Four EDO events produced seven alerts. Six of the seven matched. The BNT event on 9 September 2019 contributed one more match. None of the three ICN events triggered an eligible pump. Removing EDO as a sensitivity check leaves just one detection in six events. This arithmetic illustrates dependence on the instrument mix. It is not another independent test.
+
+A regression fixture with 26 trades produced the same eight features and four alerts under V1 and V2 with optional branches disabled. That fixture establishes agreement on one input. The held-out table contains no V1 result and varies multiple settings, so it supports neither a measured gain over V1 on these ten events nor a causal estimate of the effect of the weights alone. Appendix~\ref{app:events} lists all observations.

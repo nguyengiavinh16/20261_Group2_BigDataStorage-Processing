@@ -1,0 +1,22 @@
+% !TeX root = ../main.tex
+\section{Do the input counts reconcile?}\label{sec:okx}
+The archived OKX capture contains 108 lines. Removing two subscription acknowledgements and one heartbeat response leaves 105 trade items. Thirteen items describe more than one fill. We preserved the order of the capture within each instrument and compared the two gap calculations in Table~\ref{tab:okx}.
+
+\begin{table}[!htbp]\centering
+\caption{Unexplained IDs with and without the reported fill count}\label{tab:okx}
+\begin{tabularx}{\linewidth}{@{}Xrrrr@{}}\toprule
+\headrow\textbf{Pair}&\textbf{Items}&\textbf{Fills}&\textbf{Unit step}&\textbf{Count-aware}\\\midrule
+BTC-USDT & 55 & 90 & 30 & 0\\
+ETH-USDT & 50 & 54 & 4 & 0\\\midrule
+Total & 105 & 144 & 34 & 0\\\bottomrule
+\end{tabularx}
+\end{table}
+
+There were 39 more fills than items, but only 34 apparent gaps. The difference comes from the opening observations. Their fills are part of the total even though a predecessor is unavailable for computing a jump. The first BTC item alone contained six fills. The recalculation accounts for all jumps inside this extract. It cannot establish continuity outside the observed interval.
+
+A recorded handoff combined the 105 OKX items with 130 Binance trades. The six feature records matched the comparison calculation and there were no alerts. Removing one trade in a separate trial incremented a gap counter. The affected downstream minute received no per-trade gap flag. Section~\ref{sec:r2lesson} considers what an operator would need to trace that loss.
+
+\subsection{Rejected upstream, absent downstream}
+From 12:33 to 12:43 UTC on 15 December 2026 the joint ingestion and lakehouse trial recorded 192,728 trades across four venues. The Silver quarantine contained no trades. The upstream normalizer nevertheless reported 29 parse errors associated with OKX heartbeat replies. A downstream count of zero rejects is compatible with failures before the stream reached that consumer. The team also recorded 60 Binance messages still queued at shutdown, so the accepted total cannot establish lossless delivery.
+
+Of 12,791 pending transfer records, 597 early WETH records lacked a USD amount. That is 4.67\% of all transfer records during the interval and 23.17\% of the 2,577 WETH records. The misses occurred in the first two micro-batches. An aggregate completeness figure alone would understate the concentration of missing prices in one asset.

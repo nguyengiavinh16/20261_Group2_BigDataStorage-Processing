@@ -1,0 +1,41 @@
+{
+  "ledger": [
+    {
+      "status": "pending",
+      "ingest_ts_us": 1794812063000000,
+      "usd": 0.0
+    },
+    {
+      "status": "confirmed",
+      "ingest_ts_us": 1794812210000000,
+      "usd": 25000.0
+    },
+    {
+      "status": "confirmed",
+      "ingest_ts_us": 1794812211000000,
+      "usd": 25000.0
+    },
+    {
+      "status": "retracted",
+      "ingest_ts_us": 1794812466200000,
+      "usd": 0.0
+    },
+    {
+      "status": "retracted",
+      "ingest_ts_us": 1794812467200000,
+      "usd": 0.0
+    }
+  ],
+  "decisions": {
+    "off": [
+      0.86,
+      "high",
+      3
+    ],
+    "on": [
+      0.91,
+      "critical",
+      4
+    ]
+  }
+}

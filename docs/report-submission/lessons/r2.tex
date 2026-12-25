@@ -1,0 +1,19 @@
+% !TeX root = ../main.tex
+\section{R2. Accounting for what actually arrived}\label{sec:r2lesson}
+\subsection{A jump of fourteen with no unexplained executions}
+The largest observed ID jump in the BTC-USDT capture went from 1108372444 to 1108372458. Looking at those two integers alone suggests a broken subscription. The second item reported fourteen fills. Under the semantics of that feed, the message accounts for the entire jump.
+
+\fig[The effect of an aggregated OKX item]{okx-gap.pdf}{The observed IDs are identical on both paths. Changing the expected increment changes how many executions appear to be missing.}{okx}
+
+A Kafka offset orders records within a partition. An exchange ID describes the source's executions. A market item is the unit exposed by the adapter. Treating the three as interchangeable would have created 34 apparent gaps in just 105 items. Figure~\ref{fig:okx} shows why a rule that works on individual trades raises false alarms on aggregated trades.
+
+The adjusted calculation depends on the fill count being trustworthy. It cannot detect a gap before the first ID. We would retain the neighbouring IDs and the claimed count with each anomaly so that a reviewer can re-evaluate the decision later. A counter rising by one, as in the removal test, tells the operator that something happened but leaves the affected minute uncertain.
+
+\subsection{A valid record can still be unusable}
+The GTO handoff matched all 2,712 event identities. The replay had preserved native amounts but had no USD conversion for the BTC quote. All 662 feature records lacked a volume score. Nothing about the trade itself required a dollar amount, so the schema was correct to permit the absence \cite{r2doc}.
+
+The pipeline lecture places quality checks before the publication of a dependent result \cite{L14}. For this case the check belongs at admission to a scored replay. Rejecting the original trade would throw away a useful price observation. Admitting every schema-valid trade to evaluation would treat a missing analytical input as a detector miss. We need to preserve valid native data while making eligibility explicit.
+
+Three counts would have isolated the problem earlier. Count distinct executions received, minutes with complete USD volume and minutes with a usable baseline. Compare them by instrument and UTC day before spending time on a long replay. The first count detects a delivery discrepancy, the second identifies a currency problem and the third indicates whether the scoring rule can run.
+
+These 662 unavailable scores came from an unconverted run. They have a different cause from the 68 discrepancies in the matched-input experiment in Table~\ref{tab:parity}. The shared symbol and equal row count made it particularly important to record the currency policy with each run.

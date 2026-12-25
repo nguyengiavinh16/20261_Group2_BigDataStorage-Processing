@@ -1,0 +1,21 @@
+% !TeX root = ../main.tex
+\section{R1. Where the resource boundary lies}\label{sec:r1lesson}
+\subsection{Why the host looked idle}
+On the VPS the normalizer fell behind by roughly 1,000 to 3,000 messages. At the same time the node reported only 22\% CPU utilization. A host-level view suggested that buying a larger machine would add little. It also failed to explain why the consumer could not catch up.
+
+The missing observation was the CPU allowance shared by the TaskManager's JVM and Python worker. At 0.5 CPU the container was throttled in 80\% of scheduling periods. That is a fraction of periods in which the limit was reached. It does not mean that the process lost 80\% of its execution time. Raising the limit to 1.5 CPUs was followed by a throttled fraction of 2.7\% and lag of about 100 messages.
+
+The Flink runtime lecture describes how pressure can propagate when an operator cannot drain input quickly enough \cite{L12}. This gives an order for diagnosis. Locate the consumer group whose lag grows. Compare its task busy time with per-container throttling over the same interval. Only then use node utilization to judge whether capacity is available for a larger allowance.
+
+The comparison was operational. Traffic was free to change between measurements. A repeat with a fixed input trace would test how much of the change came from the new allowance and whether competing workloads lost capacity. Multiplying the CPU limit by three does not justify a claim of three times the throughput.
+
+\subsection{A checkpoint cannot recall an external write}
+The platform must also decide what counts as a successful recovery. In the team's local fault experiment, the job stopped just after writing a dump to a durable file and before the next checkpoint. The output already contained the reversal. The restored computation still had an open pump and a reason to produce that reversal again.
+
+\fig[Recovery after a durable write]{retry.pdf}{A failure between the write and the next checkpoint. Both trials repeated the write. Only the lower path let the case reducer recognize the repeated decision.}{retry}
+
+The Kafka lecture distinguishes committed positions from the side effects of processing a message \cite{L8}. Flink can restore state and positions together. A sink outside that checkpoint can have a more recent view of the world. In Figure~\ref{fig:retry}, suppressing a retry solely because a send was attempted would risk losing a message whose delivery was uncertain.
+
+The V2 solution retained the complete first alert in Redis and allowed delivery to repeat. Without that cache, five writes carried five different identifiers and the case reducer counted three and two alerts across two runs. With the cache, the same five writes carried four identifiers and the reducer counted two and two. No logical decision was lost in either trial.
+
+The protection lasts only as long as the cached identity survives. An outage beyond the 24-hour lifetime or a change in the rule version can alter the result. The experiment used a file and a case reducer. A full recovery claim would also require a TaskManager interruption, real checkpoint storage and a read of the resulting MongoDB case. That is why our proposed acceptance test ends at the browser.
