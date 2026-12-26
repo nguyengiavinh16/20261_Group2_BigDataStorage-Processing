@@ -14,7 +14,9 @@ Both & 2,624 / 2,624 & 2,556 / 2,624 & 68\\\bottomrule
 All raw rows agreed. For 34 GTO minutes, the stream used an EMA and batch retained a null baseline. Each minute had a Binance and an aggregate row, giving 68 discrepancies. Counting both changed fields would count each row twice.
 
 \subsection{What changes when a replay has three partitions?}
-In a separate bounded replay, the team held the same 13,120 SNM and SNGLS trades fixed. With three partitions the input counts were 7,157, 5,963 and zero. One partition advanced event time before the other active partition delivered its records. The detector rejected all 7,157 SNM trades as late.
+In a separate bounded replay, the team held the same 13,120 SNM and SNGLS trades fixed. With three partitions the input counts were 7,157, 5,963 and zero. One partition advanced event time before the other active partition delivered its records. The detector rejected all 7,157 SNM trades as late. Figure~\ref{fig:partition-skew} places the two arrival groups on either side of the premature window closure.
+
+\fig[Closing windows across three replay partitions]{partition-skew.pdf}{Before correction, the SNM records reached windows that had already expired. After correction, periodic watermarks are disabled and the job waits for all recorded end offsets. The blocks indicate processing order, not measured time.}{partition-skew}
 
 \begin{table}[!htbp]\centering
 \caption{Effect of partition skew on a bounded replay of 13,120 trades}\label{tab:skew}

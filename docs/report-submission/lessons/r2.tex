@@ -5,7 +5,7 @@ The largest observed ID jump in the BTC-USDT capture went from 1108372444 to 110
 
 \fig[The effect of an aggregated OKX item]{okx-gap.pdf}{The observed IDs are identical on both paths. Changing the expected increment changes how many executions appear to be missing.}{okx}
 
-A Kafka offset orders records within a partition. An exchange ID describes the source's executions. A market item is the unit exposed by the adapter. Treating the three as interchangeable would have created 34 apparent gaps in just 105 items. Figure~\ref{fig:okx} shows why a rule that works on individual trades raises false alarms on aggregated trades.
+A Kafka offset orders records within a partition. An OKX item can represent several executions. Figure~\ref{fig:okx} shows why assuming one execution per item produced 34 apparent gaps among 105 items.
 
 The adjusted calculation depends on the fill count being trustworthy. It cannot detect a gap before the first ID. We would retain the neighbouring IDs and the claimed count with each anomaly so that a reviewer can re-evaluate the decision later. A counter rising by one, as in the removal test, tells the operator that something happened but leaves the affected minute uncertain.
 
@@ -16,4 +16,4 @@ The pipeline lecture places quality checks before the publication of a dependent
 
 Three counts would have isolated the problem earlier. Count distinct executions received, minutes with complete USD volume and minutes with a usable baseline. Compare them by instrument and UTC day before spending time on a long replay. The first count detects a delivery discrepancy, the second identifies a currency problem and the third indicates whether the scoring rule can run.
 
-These 662 unavailable scores came from an unconverted run. They have a different cause from the 68 discrepancies in the matched-input experiment in Table~\ref{tab:parity}. The shared symbol and equal row count made it particularly important to record the currency policy with each run.
+The 662 missing scores came from an unconverted run. Table~\ref{tab:parity} reports 68 discrepancies in a separate test. Both used GTO and produced the same row count, so we must record the currency policy for each run.

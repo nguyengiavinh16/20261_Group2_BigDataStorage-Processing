@@ -3,13 +3,13 @@
 \section{Two investigation paths}
 A market investigation starts from an alert. A wallet investigation starts from an address. Both need quick reads, while rebuilding a day's history involves much larger scans. Figure~\ref{fig:overview} places a small set of lookup and serving records between those workloads. Appendix~\ref{app:map} expands the components and shows the separate historical route.
 
-\fig[Live processing and historical context]{overview.pdf}{The live detector reads minute baselines from Redis. The serving sink writes market results and the graph path supplies wallet records. The bottom strip identifies the local environment.}{overview}
+\fig[CryptoGuard system architecture]{overview.pdf}{CryptoGuard system architecture. Trades feed the detector. The dashed Redis lookup can miss. The bottom row runs from the serving sink to the investigation interface.}{overview}
 
 The top row follows the low-latency path. A collector publishes raw exchange traffic and PyFlink converts it to a common event. A second Flink job computes features and decides whether to emit an alert. A feature can exist when the rule stays silent. That distinction lets a reviewer tell a quiet minute from an empty input.
 
 The middle row supplies history. The archiver and historical loaders retain source material in MinIO. Spark prepares typed Iceberg tables and derives summaries. The detector can look up an hourly baseline without scanning the source history on every decision. A compact wallet lookup can also provide optional exchange-level context.
 
-The bottom row serves investigations. A Kafka consumer writes features and alerts into MongoDB. The API returns a case with its supporting market records. A separate export supplies scores and graph edges. A score can exist even if no edges for the requested path are visible.
+The two investigation paths meet in MongoDB. A Kafka consumer writes features and alerts into MongoDB. The API returns a case with its supporting market records. A separate export supplies scores and graph edges. A score can exist even if no edges for the requested path are visible.
 
 \section{Which identity has to survive?}
 Consider a retry of the GVT reversal. It should describe the same dump, while a fresh replay of the same day must remain distinguishable. Table~\ref{tab:ids} separates the keys used at each boundary.

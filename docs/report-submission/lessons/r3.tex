@@ -1,9 +1,12 @@
 % !TeX root = ../main.tex
+\clearpage
 \section{R3. Which observations belong to a decision?}\label{sec:water}
 \subsection{One partition carried two market clocks}
 Table~\ref{tab:skew} shows how a finite replay can wait for all partitions to finish. A live detector must keep producing results while new trades arrive. The normalized topic is keyed by symbol. In a backlog, one partition can deliver a burst of OKX records followed by Binance records for the same pair whose event timestamps are hours older. Progress inferred from the newest timestamp alone can then discard perfectly valid trades. The old policy counted only two of four trades in a controlled example. Both rejected trades came from Binance.
 
-The Flink lecture explains how the slowest active input limits watermark progress \cite{L12}. In this case the apparent input was already a mixture of venues. A minimum taken only across physical channels could not recover the distinction inside a channel. The experimental job therefore tracked the maximum event timestamp and recent activity of each venue within a subtask after validation and deduplication. The same four-trade example then retained all four. A genuinely expired trade still went to the rejection path.
+The Flink lecture explains how the slowest active input limits watermark progress \cite{L12}. In this case the apparent input was already a mixture of venues. A minimum taken only across physical channels could not recover the distinction inside a channel. The experimental job therefore tracked the maximum event timestamp and recent activity of each venue within a subtask after validation and deduplication. The experimental policy retained all four trades in Figure~\ref{fig:watermark}. A genuinely expired trade still went to the rejection path.
+
+\fig[Watermark policies on four trades]{watermark.pdf}{Controlled example with one partition. Older Binance executions arrive after newer OKX executions. The experimental policy tracks the progress of each active venue.}{watermark}
 
 \subsection{Silence depends on how a backlog is read}
 At first, ten seconds without a record was enough to treat a venue as idle in the local trial. The local comparison matched all 84 windows. On the VPS, samples at intervals of 500 offsets showed why that result could not establish a safe value for other workloads.

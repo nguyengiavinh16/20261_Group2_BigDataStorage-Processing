@@ -1,55 +1,174 @@
 <?xml version='1.0' encoding='utf-8'?>
 <mxfile host="app.diagrams.net">
-  <diagram id="gap-recount" name="OKX fill count">
-    <mxGraphModel page="1" grid="1" gridSize="10" pageWidth="1000" pageHeight="254" background="#ffffff">
+  <diagram name="okx-gap" id="okx-gap">
+    <mxGraphModel pageWidth="1000" pageHeight="290" grid="0" background="#FFFFFF">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="source" value="&lt;b&gt;OBSERVED  /  BTC-USDT&lt;/b&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#475569;fillColor=none;strokeWidth=1.8;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry x="6" y="0" width="314" height="34" as="geometry" />
+        <mxCell id="okx-gap-text-1" parent="1" value="1108372444" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=24;fontColor=#132F49;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="12.0" y="12.200000000000001" width="133.4765625" height="27.599999999999998" />
         </mxCell>
-        <mxCell id="method" value="&lt;b&gt;EXPECTED STEP&lt;/b&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#475569;fillColor=none;strokeWidth=1.8;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry x="397" y="0" width="252" height="34" as="geometry" />
+        <mxCell id="okx-gap-text-2" parent="1" value="1108372458" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=24;fontColor=#132F49;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="849.5234375" y="12.200000000000001" width="133.4765625" height="27.599999999999998" />
         </mxCell>
-        <mxCell id="result" value="&lt;b&gt;MISSING IDs&lt;/b&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#475569;fillColor=none;strokeWidth=1.8;strokeColor=none;" vertex="1" parent="1">
-          <mxGeometry x="710" y="0" width="284" height="34" as="geometry" />
-        </mxCell>
-        <mxCell id="delta" value="&lt;b&gt;Trade ID rises by 14&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px&quot; color=&quot;#334155&quot;&gt;1108372444 → 1108372458&lt;/font&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=23;fontColor=#2154AB;fillColor=#EFF6FF;strokeWidth=1.8;strokeColor=#2154AB;" vertex="1" parent="1">
-          <mxGeometry x="6" y="95" width="314" height="100" as="geometry" />
-        </mxCell>
-        <mxCell id="naive" value="&lt;b&gt;Unit step&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px&quot; color=&quot;#334155&quot;&gt;Assume one fill&lt;/font&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=23;fontColor=#B42845;fillColor=#FFFFFF;strokeWidth=1.8;strokeColor=#B42845;" vertex="1" parent="1">
-          <mxGeometry x="397" y="45" width="252" height="92" as="geometry" />
-        </mxCell>
-        <mxCell id="naive-result" value="&lt;b&gt;13 apparent gaps&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px&quot; color=&quot;#334155&quot;&gt;14 − 1 = 13&lt;/font&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=23;fontColor=#B42845;fillColor=#FFF1F2;strokeWidth=1.8;strokeColor=#B42845;" vertex="1" parent="1">
-          <mxGeometry x="710" y="45" width="284" height="92" as="geometry" />
-        </mxCell>
-        <mxCell id="delta-naive" edge="1" parent="1" source="delta" target="naive" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.25;entryX=0;entryY=0.5;endArrow=block;endFill=1;strokeWidth=2.5;strokeColor=#B42845;">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="356" y="120" />
-              <mxPoint x="356" y="91" />
-            </Array>
+        <mxCell id="okx-gap-line-3" parent="1" value="" edge="1" style="edgeStyle=none;rounded=0;endArrow=none;endFill=1;endSize=10;strokeColor=#1858A3;strokeWidth=3;fillColor=none;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="180" y="27" />
+            <mxPoint as="targetPoint" x="360" y="27" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="naive-naive-result" edge="1" parent="1" source="naive" target="naive-result" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;endArrow=block;endFill=1;strokeWidth=2.5;strokeColor=#B42845;">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="adjusted" value="&lt;b&gt;Reported count&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px&quot; color=&quot;#334155&quot;&gt;Read all 14 fills&lt;/font&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=23;fontColor=#067457;fillColor=#FFFFFF;strokeWidth=1.8;strokeColor=#067457;" vertex="1" parent="1">
-          <mxGeometry x="397" y="153" width="252" height="92" as="geometry" />
-        </mxCell>
-        <mxCell id="adjusted-result" value="&lt;b&gt;0 unexplained gaps&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:20px&quot; color=&quot;#334155&quot;&gt;14 − 14 = 0&lt;/font&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=23;fontColor=#067457;fillColor=#ECFDF5;strokeWidth=1.8;strokeColor=#067457;" vertex="1" parent="1">
-          <mxGeometry x="710" y="153" width="284" height="92" as="geometry" />
-        </mxCell>
-        <mxCell id="delta-adjusted" edge="1" parent="1" source="delta" target="adjusted" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.75;entryX=0;entryY=0.5;endArrow=block;endFill=1;strokeWidth=2.5;strokeColor=#067457;">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="356" y="170" />
-              <mxPoint x="356" y="199" />
-            </Array>
+        <mxCell id="okx-gap-arrow-4" parent="1" value="" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;endSize=10;strokeColor=#1858A3;strokeWidth=3;fillColor=none;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="640" y="27" />
+            <mxPoint as="targetPoint" x="816" y="27" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="adjusted-adjusted-result" edge="1" parent="1" source="adjusted" target="adjusted-result" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;endArrow=block;endFill=1;strokeWidth=2.5;strokeColor=#067457;">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="okx-gap-text-5" parent="1" value="ID increment of 14" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=22;fontColor=#1858A3;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="404.6416015625" y="13.350000000000001" width="190.716796875" height="25.299999999999997" />
+        </mxCell>
+        <mxCell id="okx-gap-text-6" parent="1" value="Assume one fill" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=22;fontColor=#132F49;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="10.0" y="99.35" width="162.59375" height="25.299999999999997" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-7" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#B63145;strokeWidth=1.6;fillColor=#FFFFFF;">
+          <mxGeometry as="geometry" x="258" y="92" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-text-8" parent="1" value="?" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#B63145;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="263.807861328125" y="102.225" width="10.38427734375" height="19.549999999999997" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-9" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#B63145;strokeWidth=1.6;fillColor=#FFFFFF;">
+          <mxGeometry as="geometry" x="290" y="92" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-text-10" parent="1" value="?" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#B63145;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="295.807861328125" y="102.225" width="10.38427734375" height="19.549999999999997" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-11" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#B63145;strokeWidth=1.6;fillColor=#FFFFFF;">
+          <mxGeometry as="geometry" x="322" y="92" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-text-12" parent="1" value="?" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#B63145;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="327.807861328125" y="102.225" width="10.38427734375" height="19.549999999999997" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-13" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#B63145;strokeWidth=1.6;fillColor=#FFFFFF;">
+          <mxGeometry as="geometry" x="354" y="92" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-text-14" parent="1" value="?" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#B63145;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="359.807861328125" y="102.225" width="10.38427734375" height="19.549999999999997" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-15" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#B63145;strokeWidth=1.6;fillColor=#FFFFFF;">
+          <mxGeometry as="geometry" x="386" y="92" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-text-16" parent="1" value="?" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#B63145;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="391.807861328125" y="102.225" width="10.38427734375" height="19.549999999999997" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-17" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#B63145;strokeWidth=1.6;fillColor=#FFFFFF;">
+          <mxGeometry as="geometry" x="418" y="92" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-text-18" parent="1" value="?" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#B63145;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="423.807861328125" y="102.225" width="10.38427734375" height="19.549999999999997" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-19" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#B63145;strokeWidth=1.6;fillColor=#FFFFFF;">
+          <mxGeometry as="geometry" x="450" y="92" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-text-20" parent="1" value="?" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#B63145;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="455.807861328125" y="102.225" width="10.38427734375" height="19.549999999999997" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-21" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#B63145;strokeWidth=1.6;fillColor=#FFFFFF;">
+          <mxGeometry as="geometry" x="482" y="92" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-text-22" parent="1" value="?" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#B63145;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="487.807861328125" y="102.225" width="10.38427734375" height="19.549999999999997" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-23" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#B63145;strokeWidth=1.6;fillColor=#FFFFFF;">
+          <mxGeometry as="geometry" x="514" y="92" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-text-24" parent="1" value="?" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#B63145;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="519.807861328125" y="102.225" width="10.38427734375" height="19.549999999999997" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-25" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#B63145;strokeWidth=1.6;fillColor=#FFFFFF;">
+          <mxGeometry as="geometry" x="546" y="92" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-text-26" parent="1" value="?" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#B63145;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="551.807861328125" y="102.225" width="10.38427734375" height="19.549999999999997" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-27" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#B63145;strokeWidth=1.6;fillColor=#FFFFFF;">
+          <mxGeometry as="geometry" x="578" y="92" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-text-28" parent="1" value="?" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#B63145;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="583.807861328125" y="102.225" width="10.38427734375" height="19.549999999999997" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-29" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#B63145;strokeWidth=1.6;fillColor=#FFFFFF;">
+          <mxGeometry as="geometry" x="610" y="92" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-text-30" parent="1" value="?" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#B63145;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="615.807861328125" y="102.225" width="10.38427734375" height="19.549999999999997" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-31" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#B63145;strokeWidth=1.6;fillColor=#FFFFFF;">
+          <mxGeometry as="geometry" x="642" y="92" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-text-32" parent="1" value="?" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#B63145;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="647.807861328125" y="102.225" width="10.38427734375" height="19.549999999999997" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-33" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#B63145;strokeWidth=1.6;fillColor=#B63145;">
+          <mxGeometry as="geometry" x="674" y="92" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-34" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#FFEDF0;strokeWidth=0.4;fillColor=#FFEDF0;">
+          <mxGeometry as="geometry" x="728" y="83" width="265" height="58" />
+        </mxCell>
+        <mxCell id="okx-gap-text-35" parent="1" value="13 unexplained fills" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=22;fontColor=#B63145;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="758.52392578125" y="99.35" width="202.9521484375" height="25.299999999999997" />
+        </mxCell>
+        <mxCell id="okx-gap-text-36" parent="1" value="Use the fill count" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=22;fontColor=#132F49;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="10.0" y="205.35" width="177.2353515625" height="25.299999999999997" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-37" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#006F69;strokeWidth=1.6;fillColor=#006F69;">
+          <mxGeometry as="geometry" x="258" y="198" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-38" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#006F69;strokeWidth=1.6;fillColor=#006F69;">
+          <mxGeometry as="geometry" x="290" y="198" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-39" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#006F69;strokeWidth=1.6;fillColor=#006F69;">
+          <mxGeometry as="geometry" x="322" y="198" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-40" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#006F69;strokeWidth=1.6;fillColor=#006F69;">
+          <mxGeometry as="geometry" x="354" y="198" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-41" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#006F69;strokeWidth=1.6;fillColor=#006F69;">
+          <mxGeometry as="geometry" x="386" y="198" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-42" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#006F69;strokeWidth=1.6;fillColor=#006F69;">
+          <mxGeometry as="geometry" x="418" y="198" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-43" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#006F69;strokeWidth=1.6;fillColor=#006F69;">
+          <mxGeometry as="geometry" x="450" y="198" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-44" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#006F69;strokeWidth=1.6;fillColor=#006F69;">
+          <mxGeometry as="geometry" x="482" y="198" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-45" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#006F69;strokeWidth=1.6;fillColor=#006F69;">
+          <mxGeometry as="geometry" x="514" y="198" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-46" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#006F69;strokeWidth=1.6;fillColor=#006F69;">
+          <mxGeometry as="geometry" x="546" y="198" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-47" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#006F69;strokeWidth=1.6;fillColor=#006F69;">
+          <mxGeometry as="geometry" x="578" y="198" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-48" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#006F69;strokeWidth=1.6;fillColor=#006F69;">
+          <mxGeometry as="geometry" x="610" y="198" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-49" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#006F69;strokeWidth=1.6;fillColor=#006F69;">
+          <mxGeometry as="geometry" x="642" y="198" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-50" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#006F69;strokeWidth=1.6;fillColor=#006F69;">
+          <mxGeometry as="geometry" x="674" y="198" width="23" height="40" />
+        </mxCell>
+        <mxCell id="okx-gap-rectangle-51" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#E3F6F1;strokeWidth=0.4;fillColor=#E3F6F1;">
+          <mxGeometry as="geometry" x="728" y="189" width="265" height="58" />
+        </mxCell>
+        <mxCell id="okx-gap-text-52" parent="1" value="0 unexplained fills" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=22;fontColor=#006F69;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="764.6416015625" y="205.35" width="190.716796875" height="25.299999999999997" />
+        </mxCell>
+        <mxCell id="okx-gap-text-53" parent="1" value="Each block represents one execution in the ID interval." vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=19;fontColor=#415971;fontStyle=0;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="254.288330078125" y="263.075" width="459.42333984375" height="21.849999999999998" />
         </mxCell>
       </root>
     </mxGraphModel>

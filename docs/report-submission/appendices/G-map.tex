@@ -1,6 +1,6 @@
 % !TeX root = ../main.tex
 \chapter{Component map}\label{app:map}
-\noindent Read each lane from left to right. Repeated names connect lanes across storage or service boundaries. The replay lane has its own destinations.
+\noindent Read each lane from left to right. Repeated names connect lanes across storage or service boundaries. Replay writes to separate destinations but may share a Redis database with the live job.
 
 \par\medskip\noindent\begin{minipage}{\linewidth}\captionsetup{type=figure}\centering
 \includegraphics[width=\linewidth,height=.735\textheight,keepaspectratio]{figures/system.pdf}

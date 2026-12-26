@@ -21,6 +21,10 @@ The Weighted runs contained 118,820 trades and 17,042 feature rows. The five fir
 
 \fig[Event coverage and alert counts by instrument]{outcomes.pdf}{Each circle represents one held-out announcement. The right-hand counts refer to eligible pump alerts, which can outnumber the events they match.}{outcomes}
 
-The distribution in Figure~\ref{fig:outcomes} explains the difference between precision and recall. Four EDO events produced seven alerts. Six of the seven matched. The BNT event on 9 September 2019 contributed one more match. None of the three ICN events triggered an eligible pump. Removing EDO as a sensitivity check leaves just one detection in six events. This arithmetic illustrates dependence on the instrument mix. It is not another independent test.
+Figure~\ref{fig:event-matches} counts the same runs in two ways. In the run for the 16 December 2019 EDO announcement, two of three alerts matched that event. They contribute two matches to precision but just one detection to recall.
+
+\fig[Linking alerts to the events they detected]{event-matches.pdf}{Held-out Weighted runs in the order of Appendix~\ref{app:events}. A hollow circle in the top row marks a missed event. Each lower circle represents one eligible Binance pump alert. Positions within a run do not imply arrival order.}{event-matches}
+
+Figure~\ref{fig:outcomes} groups the results by instrument. Four EDO events produced seven alerts. Six of the seven matched. The BNT event on 9 September 2019 contributed one more match. None of the three ICN events triggered an eligible pump. Removing EDO as a sensitivity check leaves just one detection in six events. This arithmetic illustrates dependence on the instrument mix. It is not another independent test.
 
 A regression fixture with 26 trades produced the same eight features and four alerts under V1 and V2 with optional branches disabled. That fixture establishes agreement on one input. The held-out table contains no V1 result and varies multiple settings, so it supports neither a measured gain over V1 on these ten events nor a causal estimate of the effect of the weights alone. Appendix~\ref{app:events} lists all observations.

@@ -16,7 +16,7 @@ The final trade preceded its window end by two seconds in every alert. Only the 
 \subsection{Delaying a lookup}
 A second experiment used four symbols with 21 trades each and one additional trade to move the watermark. The delayed condition added 100 milliseconds before each baseline lookup. Each of four groups produced eight alerts.
 
-\fig[Latency with normal and delayed baseline reads]{latency.pdf}{The 32 recorded window-to-alert delays. The dashed line marks ten seconds. Each delayed read adds 100 milliseconds before the baseline lookup.}{delay}
+\fig[Latency with normal and delayed baseline reads]{latency.pdf}{The 32 recorded window-to-alert delays. Vertical offsets separate samples. The dashed line marks ten seconds. Each delayed read adds 100 milliseconds before the baseline lookup.}{delay}
 
 The p95 in the first trial rose from 8.837 to 9.758 seconds. In the second it rose from 9.385 to 10.356 seconds. The ordinary runs already differed by 548 milliseconds. The sequential trials expose sensitivity to a slower path, but they cannot separate scheduling effects from the injected wait or establish sustained live p95.
 
@@ -25,6 +25,7 @@ In a separate venue-progress test on WSL2 with parallelism one, the team compare
 
 The next trial began with 1,800 trades and accepted 40 per second for 60 seconds. The 4,202 unique inputs included two markers. The detector counted all 4,200 trades in six windows with no new DLQ records. Both jobs completed six additional checkpoints during the 76 seconds including drain time. The detector had already accumulated approximately 52.75 seconds of backpressure during an earlier catch-up. Its largest measured increment during the load interval was 210 milliseconds. A comparison using the cumulative total would charge the earlier backlog to the wrong trial.
 
+\clearpage
 \section{What we rechecked offline}\label{sec:newtests}
 We ran nine selected test modules on Windows using Python 3.11 with UTF-8 enabled. They exercised normalization, BTC conversion, reference and enhanced rules, case state, deposit updates, graph logic, API query helpers and evaluation. Of 144 selected checks, 143 passed. The Spark graph parity check was skipped because PySpark was unavailable. Seven integration tests were excluded before the run.
 

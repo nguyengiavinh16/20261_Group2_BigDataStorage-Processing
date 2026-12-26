@@ -1,60 +1,126 @@
-<?xml version='1.0' encoding='utf8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <mxfile host="app.diagrams.net">
-  <diagram id="cg-retry" name="CryptoGuard">
-    <mxGraphModel page="1" grid="1" gridSize="10" pageWidth="1160" pageHeight="436" background="#FFFFFF">
+  <diagram name="retry" id="retry">
+    <mxGraphModel pageWidth="1000" pageHeight="343" grid="0" background="#FFFFFF">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="trace" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=none;fillColor=none;align=left;spacingLeft=5;" value="&lt;span style=&quot;font-size:23px;color:#334D67&quot;&gt;&lt;b&gt;FAULT TEST     /     A DUMP WAS WRITTEN BEFORE THE NEXT CHECKPOINT&lt;/b&gt;&lt;/span&gt;">
-          <mxGeometry x="7" y="4" width="1146" height="42" as="geometry" />
+        <mxCell id="retry-rectangle-1" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#F1F5F9;strokeWidth=0.4;fillColor=#F1F5F9;">
+          <mxGeometry as="geometry" x="3" y="5" width="994" height="60" />
         </mxCell>
-        <mxCell id="path0-title" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=none;fillColor=none;align=left;spacingLeft=4;" value="&lt;span style=&quot;font-size:22px;color:#AE274B&quot;&gt;&lt;b&gt;A     /     NEW ID ON RETRY&lt;/b&gt;&lt;/span&gt;">
-          <mxGeometry x="10" y="58" width="1120" height="37" as="geometry" />
+        <mxCell id="retry-text-2" parent="1" value="Fault after a durable write" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=21;fontColor=#132F49;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="23.0" y="22.925" width="255.55810546875003" height="24.15" />
         </mxCell>
-        <mxCell id="path00" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=#AE274B;fillColor=#FFFFFF;align=center;" value="&lt;span style=&quot;font-size:26px;color:#142E49&quot;&gt;&lt;b&gt;Restore pump&lt;/b&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:23px;color:#334D67&quot;&gt;Open in state&lt;/span&gt;">
-          <mxGeometry x="12" y="108" width="253" height="111" as="geometry" />
+        <mxCell id="retry-text-3" parent="1" value="The dump is stored before the next checkpoint." vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#132F49;fontStyle=0;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="560.095703125" y="23.5" width="416.904296875" height="23.0" />
         </mxCell>
-        <mxCell id="path01" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=#AE274B;fillColor=#FFFFFF;align=center;" value="&lt;span style=&quot;font-size:26px;color:#142E49&quot;&gt;&lt;b&gt;Write again&lt;/b&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:23px;color:#334D67&quot;&gt;New dump ID&lt;/span&gt;">
-          <mxGeometry x="306" y="108" width="253" height="111" as="geometry" />
+        <mxCell id="retry-rectangle-4" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#F1F5F9;strokeWidth=0.4;fillColor=#F1F5F9;">
+          <mxGeometry as="geometry" x="4" y="89" width="215" height="101" />
         </mxCell>
-        <mxCell id="path00-to-path01" edge="1" source="path00" target="path01" parent="1" style="html=1;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=2.7;endArrow=open;endSize=9;strokeColor=#AE274B;">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="retry-text-5" parent="1" value="Restore" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=22;fontColor=#132F49;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="70.5400390625" y="112.85" width="81.919921875" height="25.299999999999997" />
         </mxCell>
-        <mxCell id="path02" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=#AE274B;fillColor=#FFFFFF;align=center;" value="&lt;span style=&quot;font-size:26px;color:#142E49&quot;&gt;&lt;b&gt;5 unique IDs&lt;/b&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:23px;color:#334D67&quot;&gt;5 writes&lt;/span&gt;">
-          <mxGeometry x="600" y="108" width="253" height="111" as="geometry" />
+        <mxCell id="retry-text-6" parent="1" value="Open pump" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#415971;fontStyle=0;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="59.244140625" y="143.0" width="104.51171875" height="23.0" />
         </mxCell>
-        <mxCell id="path01-to-path02" edge="1" source="path01" target="path02" parent="1" style="html=1;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=2.7;endArrow=open;endSize=9;strokeColor=#AE274B;">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="retry-arrow-7" parent="1" value="" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;endSize=10;strokeColor=#B63145;strokeWidth=2.8;fillColor=none;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="219" y="140" />
+            <mxPoint as="targetPoint" x="263" y="140" />
+          </mxGeometry>
         </mxCell>
-        <mxCell id="path03" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=#AE274B;fillColor=#FFF1F3;align=center;" value="&lt;span style=&quot;font-size:26px;color:#AE274B&quot;&gt;&lt;b&gt;Counts  3 + 2&lt;/b&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:23px;color:#334D67&quot;&gt;Extra alert&lt;/span&gt;">
-          <mxGeometry x="894" y="108" width="253" height="111" as="geometry" />
+        <mxCell id="retry-rectangle-8" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#FFEDF0;strokeWidth=0.4;fillColor=#FFEDF0;">
+          <mxGeometry as="geometry" x="263" y="89" width="215" height="101" />
         </mxCell>
-        <mxCell id="path02-to-path03" edge="1" source="path02" target="path03" parent="1" style="html=1;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=2.7;endArrow=open;endSize=9;strokeColor=#AE274B;">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="retry-text-9" parent="1" value="Retry" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=22;fontColor=#B63145;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="342.376953125" y="112.85" width="56.24609375" height="25.299999999999997" />
         </mxCell>
-        <mxCell id="path1-title" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=none;fillColor=none;align=left;spacingLeft=4;" value="&lt;span style=&quot;font-size:22px;color:#006B5C&quot;&gt;&lt;b&gt;B     /     REUSE THE FIRST ALERT WITHIN THE CACHE LIFETIME&lt;/b&gt;&lt;/span&gt;">
-          <mxGeometry x="10" y="246" width="1120" height="37" as="geometry" />
+        <mxCell id="retry-text-10" parent="1" value="New alert ID" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#415971;fontStyle=0;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="315.4853515625" y="143.0" width="110.029296875" height="23.0" />
         </mxCell>
-        <mxCell id="path10" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=#006B5C;fillColor=#FFFFFF;align=center;" value="&lt;span style=&quot;font-size:26px;color:#142E49&quot;&gt;&lt;b&gt;Restore pump&lt;/b&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:23px;color:#334D67&quot;&gt;Open in state&lt;/span&gt;">
-          <mxGeometry x="12" y="296" width="253" height="111" as="geometry" />
+        <mxCell id="retry-arrow-11" parent="1" value="" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;endSize=10;strokeColor=#B63145;strokeWidth=2.8;fillColor=none;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="478" y="140" />
+            <mxPoint as="targetPoint" x="522" y="140" />
+          </mxGeometry>
         </mxCell>
-        <mxCell id="path11" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=#006B5C;fillColor=#FFFFFF;align=center;" value="&lt;span style=&quot;font-size:26px;color:#142E49&quot;&gt;&lt;b&gt;Write again&lt;/b&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:23px;color:#334D67&quot;&gt;Same dump ID&lt;/span&gt;">
-          <mxGeometry x="306" y="296" width="253" height="111" as="geometry" />
+        <mxCell id="retry-rectangle-12" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#FFEDF0;strokeWidth=0.4;fillColor=#FFEDF0;">
+          <mxGeometry as="geometry" x="522" y="89" width="215" height="101" />
         </mxCell>
-        <mxCell id="path10-to-path11" edge="1" source="path10" target="path11" parent="1" style="html=1;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=2.7;endArrow=open;endSize=9;strokeColor=#006B5C;">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="retry-text-13" parent="1" value="5 writes" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=22;fontColor=#B63145;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="588.53466796875" y="112.85" width="81.9306640625" height="25.299999999999997" />
         </mxCell>
-        <mxCell id="path12" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=#006B5C;fillColor=#FFFFFF;align=center;" value="&lt;span style=&quot;font-size:26px;color:#142E49&quot;&gt;&lt;b&gt;4 unique IDs&lt;/b&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:23px;color:#334D67&quot;&gt;5 writes&lt;/span&gt;">
-          <mxGeometry x="600" y="296" width="253" height="111" as="geometry" />
+        <mxCell id="retry-text-14" parent="1" value="5 distinct IDs" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#415971;fontStyle=0;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="572.2587890625" y="143.0" width="114.482421875" height="23.0" />
         </mxCell>
-        <mxCell id="path11-to-path12" edge="1" source="path11" target="path12" parent="1" style="html=1;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=2.7;endArrow=open;endSize=9;strokeColor=#006B5C;">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="retry-arrow-15" parent="1" value="" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;endSize=10;strokeColor=#B63145;strokeWidth=2.8;fillColor=none;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="737" y="140" />
+            <mxPoint as="targetPoint" x="781" y="140" />
+          </mxGeometry>
         </mxCell>
-        <mxCell id="path13" vertex="1" parent="1" style="rounded=1;arcSize=15;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.8;fontFamily=Arial;strokeColor=#006B5C;fillColor=#ECF9F5;align=center;" value="&lt;span style=&quot;font-size:26px;color:#006B5C&quot;&gt;&lt;b&gt;Counts  2 + 2&lt;/b&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:23px;color:#334D67&quot;&gt;Cases agree&lt;/span&gt;">
-          <mxGeometry x="894" y="296" width="253" height="111" as="geometry" />
+        <mxCell id="retry-rectangle-16" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#FFEDF0;strokeWidth=0.4;fillColor=#FFEDF0;">
+          <mxGeometry as="geometry" x="781" y="89" width="215" height="101" />
         </mxCell>
-        <mxCell id="path12-to-path13" edge="1" source="path12" target="path13" parent="1" style="html=1;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=2.7;endArrow=open;endSize=9;strokeColor=#006B5C;">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="retry-text-17" parent="1" value="Extra alert" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=22;fontColor=#B63145;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="834.6923828125" y="112.85" width="107.615234375" height="25.299999999999997" />
+        </mxCell>
+        <mxCell id="retry-text-18" parent="1" value="Case counts: 3 and 2" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#415971;fontStyle=0;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="793.9931640625" y="143.0" width="189.013671875" height="23.0" />
+        </mxCell>
+        <mxCell id="retry-rectangle-19" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#F1F5F9;strokeWidth=0.4;fillColor=#F1F5F9;">
+          <mxGeometry as="geometry" x="4" y="219" width="215" height="101" />
+        </mxCell>
+        <mxCell id="retry-text-20" parent="1" value="Restore" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=22;fontColor=#132F49;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="70.5400390625" y="242.85" width="81.919921875" height="25.299999999999997" />
+        </mxCell>
+        <mxCell id="retry-text-21" parent="1" value="Open pump" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#415971;fontStyle=0;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="59.244140625" y="273.0" width="104.51171875" height="23.0" />
+        </mxCell>
+        <mxCell id="retry-arrow-22" parent="1" value="" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;endSize=10;strokeColor=#006F69;strokeWidth=2.8;fillColor=none;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="219" y="270" />
+            <mxPoint as="targetPoint" x="263" y="270" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="retry-rectangle-23" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#E3F6F1;strokeWidth=0.4;fillColor=#E3F6F1;">
+          <mxGeometry as="geometry" x="263" y="219" width="215" height="101" />
+        </mxCell>
+        <mxCell id="retry-text-24" parent="1" value="Retry" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=22;fontColor=#006F69;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="342.376953125" y="242.85" width="56.24609375" height="25.299999999999997" />
+        </mxCell>
+        <mxCell id="retry-text-25" parent="1" value="Reuse cached ID" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#415971;fontStyle=0;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="293.791015625" y="273.0" width="153.41796875" height="23.0" />
+        </mxCell>
+        <mxCell id="retry-arrow-26" parent="1" value="" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;endSize=10;strokeColor=#006F69;strokeWidth=2.8;fillColor=none;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="478" y="270" />
+            <mxPoint as="targetPoint" x="522" y="270" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="retry-rectangle-27" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#E3F6F1;strokeWidth=0.4;fillColor=#E3F6F1;">
+          <mxGeometry as="geometry" x="522" y="219" width="215" height="101" />
+        </mxCell>
+        <mxCell id="retry-text-28" parent="1" value="5 writes" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=22;fontColor=#006F69;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="588.53466796875" y="242.85" width="81.9306640625" height="25.299999999999997" />
+        </mxCell>
+        <mxCell id="retry-text-29" parent="1" value="4 distinct IDs" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#415971;fontStyle=0;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="572.2587890625" y="273.0" width="114.482421875" height="23.0" />
+        </mxCell>
+        <mxCell id="retry-arrow-30" parent="1" value="" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;endSize=10;strokeColor=#006F69;strokeWidth=2.8;fillColor=none;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="737" y="270" />
+            <mxPoint as="targetPoint" x="781" y="270" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="retry-rectangle-31" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;strokeColor=#E3F6F1;strokeWidth=0.4;fillColor=#E3F6F1;">
+          <mxGeometry as="geometry" x="781" y="219" width="215" height="101" />
+        </mxCell>
+        <mxCell id="retry-text-32" parent="1" value="Cases agree" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=22;fontColor=#006F69;fontStyle=1;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="823.67626953125" y="242.85" width="129.6474609375" height="25.299999999999997" />
+        </mxCell>
+        <mxCell id="retry-text-33" parent="1" value="Case counts: 2 and 2" vertex="1" style="text;html=0;spacing=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#415971;fontStyle=0;strokeColor=none;strokeWidth=1.8;fillColor=none;">
+          <mxGeometry as="geometry" x="793.9931640625" y="273.0" width="189.013671875" height="23.0" />
         </mxCell>
       </root>
     </mxGraphModel>

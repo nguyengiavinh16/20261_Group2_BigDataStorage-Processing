@@ -4,7 +4,9 @@
 An empirical model would be useful if it identified additional events at a review workload the analyst could sustain. We compare it with the transparent V1 decision, using one Binance minute as the observation. A candidate that labels every minute gives a reviewer no meaningful priority. A silent candidate cannot be judged on quiet days alone.
 
 \subsection{Training examples and information available}
-Relative to an announcement, Spark MLlib labels minutes in $[-2,+10]$ as positive for training. It drops the remaining ambiguous minutes in $[-10,+30]$ from training. Evaluation uses that wider interval to ask whether the detector reached the event. A minute at $+15$ can therefore match an event without having supplied a positive training example. Unreviewed live minutes remain separate from historical controls.
+Relative to an announcement, Spark MLlib labels minutes in $[-2,+10]$ as positive for training. It drops the remaining ambiguous minutes in $[-10,+30]$ from training. Evaluation uses that wider interval to ask whether the detector reached the event. Figure~\ref{fig:labels} shows why a pump alert at $+15$ can match the event even though that minute was excluded from training. Unreviewed live minutes remain separate from historical controls.
+
+\fig[Training labels and event matching]{labels.pdf}{Minutes relative to the announcement. Evaluation uses the start of the alert window. Both endpoints of each interval are inclusive.}{labels}
 
 The input vector contains price change, volume $z$, taker-buy share, logarithmic trade count, logarithmic volume ratio, the high--low range relative to open and the deviation of close from VWAP. Column order, units and missing values must agree at training and inference. If a later exchange rate enters only the training set, the two systems can use the same column names and still make different decisions.
 
@@ -23,13 +25,13 @@ The sink consumes alerts and feature records and maintains case documents. A his
 
 \fig[Queries behind four investigation views]{queries.pdf}{The user selects a view, the API requests the relevant records and the browser renders the result. A wallet score alone cannot supply a graph path.}{queries}
 
-For a case request the service selects features from 30 minutes before the first alert through 30 minutes after the last alert. The result can include fewer candles than clock minutes because quiet intervals have no trades. A client must know which interval was requested to distinguish those gaps from a truncated response.
+A case query covers the alert interval plus 30 minutes on either side. The browser needs both bounds to distinguish quiet minutes without trades from a truncated response.
 
 \section{A reviewer follows the evidence}
 Figure~\ref{fig:feed} comes from a simulated BTC-USDT feed. Four alerts represent two phases in the venue and aggregate views. The grouping matters. A user counting four independent market events would double-count both the venue observation and the reversal.
 
 \fig[Alert list in a recorded local feed test]{alert-feed.png}{Archived local interface during a simulated feed. The rows show how an analyst enters a case. They do not measure the incidence of manipulation.}{feed}
 
-The WebSocket provides newly arriving alerts. A reconnecting browser needs the history endpoint for records that arrived while it was disconnected. It can then compare alert IDs to reconcile the two sources. Using the case ID alone would collapse the later dump into the earlier pump.
+After a WebSocket outage, the browser retrieves missed alerts from the history endpoint. It reconciles both feeds by alert ID. Using the case ID would merge a pump with its later dump.
 
-A local serving test consumed 4,594 replay messages. The two GVT runs retained distinct records for the same underlying market case. A separate GTO run kept 662 feature rows even though it produced no alerts. The significance of the latter result is practical. An investigator can still inspect the input when the detector stays silent. The browser test in Chapter~\ref{ch:lessons} examines whether that evidence was actually visible.
+A local test consumed 4,594 replay messages. Two GVT runs kept separate records for the same case. A GTO run retained 662 feature rows despite producing no alerts. Chapter~\ref{ch:lessons} tests whether the browser displayed the available evidence.

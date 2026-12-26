@@ -8,7 +8,9 @@ Each accepted trade enters a minute for its own venue and can also contribute to
 \section{Closing a window}
 For an event timestamp $t$ in microseconds, let $D=60\,000\,000$. The trade belongs to $[s,s+D)$ with $s=D\lfloor t/D\rfloor$. The right endpoint belongs to the next minute. The feature calculation orders executions by event timestamp and trade ID, so ties in time have a reproducible order. A minute with no executions produces no trade feature.
 
-The live configuration tolerates five seconds of out-of-order progress and permits updates for another 30 seconds after a window closes. A trade within the correction horizon can produce a revised feature. An expired record goes to a separate rejection path. Revising a candle can therefore change what is known about an earlier period. The timing experiment in Section~\ref{sec:water} explains the effect of a slow venue.
+Figure~\ref{fig:window-clock} separates two settings. The live watermark allows five seconds of out-of-order progress. When it reaches the last millisecond of a minute, Flink emits the first result for that nonempty window. The state remains available for another 30 seconds of watermark progress. A late trade can then revise the feature. After cleanup, a trade for that minute goes to the dead-letter queue. Section~\ref{sec:water} examines the effect of a slow venue.
+
+\fig[Live window emission, revision and expiry]{window-clock.pdf}{A trade at 12:01:00 starts the next minute. The lower scale shows the life of the previous window as the watermark advances. Wall-clock time between emissions can vary.}{window-clock}
 
 A bounded replay can take a different approach. Its Kafka source fixes the terminal offsets and the job waits until all partitions finish. A terminal watermark then closes the remaining windows. The operator keeps a compact representation of each validated trade keyed by run and symbol. It retains time, trade ID, venue, event ID, price, quantity, quote amount, USD amount and initiating side. This preserves the information needed to resolve ties and inspect the first high. It also leaves state proportional to the retained input until the job drains. Table~\ref{tab:skew} tests how the closing policy affects the number of trades retained.
 
@@ -21,25 +23,33 @@ The denominator floor limits the effect of unusually little variation. A histori
 
 For the GVT announcement minute, the populated-minute baseline used 14 observations. Its mean was 212.15 USD and its standard deviation 379.70 USD. With 88,970.66 USD of converted turnover the score was about 233.76. A large standardized value can arise from a small historical scale. It should not be interpreted as a probability that the move was coordinated.
 
+\clearpage
 \section{V1 as a reproducible reference}\label{sec:v1}
 V1 opens a suspected pump only when all four conditions hold. Table~\ref{tab:gates} applies them to two calibration examples using historical baselines computed from minutes with trades.
 
 \begin{table}[!htbp]\centering
 \caption{Applying the same V1 conditions to two announcement minutes}\label{tab:gates}
+\newcommand{\pass}[1]{\textcolor{teal}{\textsf{\scriptsize PASS}}\enspace #1}
+\newcommand{\miss}[1]{\cellcolor{red!7}\textcolor{red!55!black}{\textbf{\textsf{\scriptsize FAIL}}}\enspace\textbf{#1}}
 \begin{tabularx}{\linewidth}{@{}Xrrr@{}}\toprule
 \headrow\textbf{Measurement}&\textbf{Minimum}&\textbf{GVT-BTC}&\textbf{GTO-BTC}\\\midrule
-Number of trades & 20 & 526 & 119\\
-Volume $z$ & 5 & 233.76 & 261.19\\
-Price return & 15\% & 27.48\% & \textbf{5.41\%}\\
-Taker-buy share & 75\% & 81.84\% & \textbf{73.77\%}\\\midrule
+Number of trades & 20 & \pass{526} & \pass{119}\\
+Volume $z$ & 5 & \pass{233.76} & \pass{261.19}\\
+Price return & 15\% & \pass{27.48\%} & \miss{5.41\%}\\
+Taker-buy share & 75\% & \pass{81.84\%} & \miss{73.77\%}\\\midrule
 Pump decision & & Yes & No\\\bottomrule
 \end{tabularx}
 \end{table}
 
 GTO had the higher volume score and failed two other checks. A reviewer can therefore explain its absence from the alert list without speculating about a disconnected feed. V1 flags an incomplete window in its reasons if it emits a decision on incomplete evidence.
 
-After a pump, a return of at most $-10\%$ can trigger a dump within the open case for the same symbol and venue. The case horizon is 30 minutes. The $-16.36\%$ move at 18:00 in Figure~\ref{fig:gvt} qualifies. A decline of that size without an earlier pump would not create a dump case by itself.
+The $-16.36\%$ move at 18:00 in Figure~\ref{fig:gvt} qualifies as a V1 dump because a pump already opened a case for that symbol and venue. The same drop on its own would produce no dump alert. Figure~\ref{fig:case-lifecycle} shows why a second qualifying drop can still belong to the same case.
 
+\fig[How a pump case stays active]{case-lifecycle.pdf}{The gap runs from the end of the last alerting window to the start of the candidate window. An alert extends the case. A quiet minute leaves that reference time unchanged.}{case-lifecycle}
+
+The reducer checks the gap on the next candidate. Beyond 30 minutes, a fresh pump can open a new case. A revision of a window that has already produced an alert cannot issue another one for that window.
+
+\clearpage
 \section{What the enhanced reducer changes}\label{sec:v2}
 \subsection{An adaptive price threshold}
 For eligible prior returns within one hour, let $m$ be the median and let $d$ be the median of $|r_i-m|$. With at least twelve valid observations and positive dispersion, the adaptive threshold is
@@ -61,9 +71,10 @@ The Weighted setting requires a complete window, usable dollar volume and baseli
 \]
 It accepts the primary pump when $S=0.40P+0.30V'+0.30B'\ge0.75$, using the unrounded value. Consider an illustrative eligible minute with $r_*=5$, $z_*=5$, $r=7.5$, $z=15$ and $b=0.60$. The three components are 1, 1 and 0.5. The score is 0.85. In the unweighted E-10 rule the 70\% buy requirement alone would reject that candidate.
 
-A dump decision keeps its own conditions. When enabled, Weighted replaces the primary pump test. If no primary decision remains, the enabled context checks can still issue a pump. Cross-venue, model and exchange-inflow signals can refine an existing decision. Wash indicators remain diagnostic. The historical Weighted configuration enabled Peak and disabled Sequence, so its result measures that combination.
+Figure~\ref{fig:v2} separates the checks that can issue a pump from the signals that explain one. A dump decision keeps its own conditions. When enabled, Weighted replaces the primary pump test. If no primary decision remains, the enabled context checks can still issue a pump. Cross-venue, model and exchange-inflow signals can refine an existing decision. Wash indicators remain diagnostic. The historical Weighted configuration enabled Peak and disabled Sequence, so its result measures that combination.
 
-\clearpage
+\fig[Decision paths in the enhanced reducer]{v2.pdf}{A primary decision bypasses the context checks. If all enabled checks stay silent, the minute can still produce features.}{v2}
+
 \section{Preserving the exchange rate available at the time}\label{sec:conversion}
 In an initial screening of 318 candidate events, four lacked trade coverage and 314 used BTC quotes. Strict USD retained none. Reporting zero recall here would suggest that a detector had evaluated and missed those events. In fact, there was no eligible denominator.
 
@@ -79,7 +90,12 @@ Batch fill after the minute ends & 00:00 close of 61,000 & 1,220 USD\\\bottomrul
 \end{tabularx}
 \end{table}
 
-The batch path preserves an existing USD value but fills missing amounts using the close of the trade's own minute. Table~\ref{tab:fx} shows a 20 USD difference even though both computations saw exactly the same trade. Using the later rate in a replay would introduce information unavailable at 00:00:10. The evaluator therefore checks the producer's minute manifest against the Binance features and keeps this policy separate from strict USD.
+\clearpage
+Figure~\ref{fig:fx-clock} shows which candle the replay can use. At 00:00:10 the 23:59 candle has closed, but the new minute still has 50 seconds to run.
+
+\fig[Price information available at the replay decision]{fx-clock.pdf}{The same 0.02 BTC trade has two valuations. The batch job can use the later close to fill a missing amount once the full minute is available.}{fx-clock}
+
+The batch path preserves an existing USD value. Table~\ref{tab:fx} shows a 20 USD difference even though both computations saw exactly the same trade. Using the later rate in a replay would introduce information unavailable at 00:00:10. The evaluator therefore checks the producer's minute manifest against the Binance features and keeps this policy separate from strict USD.
 
 \section{What must survive a restart}
 The case tracks whether a pump is open. A separate V2 cache can retain the original complete alert for 24 hours. If a worker repeats a decision, the retained alert gives the sink the same ID and explanation. Expiry or an unavailable cache can allow a fresh ID. Chapter~\ref{ch:lessons} examines why an apparently successful restart may still change the number of alerts visible to the investigator.

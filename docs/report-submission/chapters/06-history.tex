@@ -29,9 +29,7 @@ Airflow schedules ingestion, reference updates, quality checks, maintenance and 
 \section{Building the directed graph}
 The graph job starts with confirmed transfers, grouping them by sender, receiver and token. It retains transaction counts and the first and last timestamps. For value propagation it sums the USD amounts across tokens for each directed pair. A transfer with no known dollar amount cannot create positive dollar exposure. The calculation excludes self-transfers and non-positive weights.
 
-A dated address label can supply a seed. An iterative join then propagates values from sources to destinations. The implementation also computes the nearest labelled address and PageRank. A wallet can rank highly by connectivity and still have no measured exposure. Figure~\ref{fig:graph} separates those descriptive features from the reported risk score.
-
-\fig[Deriving wallet exposure and exporting scores]{graph.pdf}{The graph has two readers. Redis supplies a small detector lookup. MongoDB can retain lower-scoring addresses for an investigation.}{graph}
+A dated address label can supply a seed. An iterative join then propagates values from sources to destinations. The implementation also computes the nearest labelled address and PageRank. A wallet can rank highly by connectivity and still have no measured exposure. The risk calculation uses the direction and value of transfers. PageRank and distance to a seed describe the graph separately.
 
 \section{How exposure moves}
 Write $w_{uv}$ for positive transfer value from $u$ to $v$, $I_v$ for all qualifying incoming value and $E$ for known exchange addresses. Seeds start at one. For a non-seed with $I_v>0$ one step is
@@ -40,7 +38,10 @@ Write $w_{uv}$ for positive transfer value from $u$ to $v$, $I_v$ for all qualif
 \]
 Exchange senders contribute to total incoming value but do not forward exposure. The implementation performs three rounds of Spark joins. It uses local checkpoints between rounds to keep the chain of transformations short.
 
-For example, suppose 40 USD arrives from a seed and 60 USD from an unexposed source. The new exposure is $0.5(40/100)=0.20$. A second wallet funded only by the first receives 0.10 in the next round. If the first wallet is an exchange, that contribution stops. Blocking propagation here avoids treating every withdrawal from a shared wallet as part of the original path.
+\clearpage
+\fig[Deriving wallet exposure and exporting scores]{graph.pdf}{The graph has two readers. Redis supplies a small detector lookup. MongoDB can retain lower-scoring addresses for an investigation.}{graph}
+
+In Figure~\ref{fig:graph}, wallet A receives 40 USD from a seed and 60 USD from an unexposed source. Its exposure is $0.5(40/100)=0.20$. Wallet B receives all its funds from A and inherits an exposure of 0.10 in the next round. If A is an exchange, that contribution stops. Blocking propagation here avoids treating every withdrawal from a shared wallet as part of the original path.
 
 Seed risk uses label confidence. Other scores use propagated exposure, and the exchange cap is 0.30. A score of 0.05 exceeds the MongoDB export threshold of 0.01 but falls below the Redis threshold of 0.10. A missing cache entry can thus coexist with a valid investigation record.
 
@@ -50,13 +51,22 @@ The team exercised an optional inflow signal with an ABC-USDT fixture. At the de
 
 \begin{table}[!htbp]\centering
 \caption{One simulated deposit as observed by the exchange-level accumulator}\label{tab:deposit}
-\begin{tabularx}{\linewidth}{@{}lXr@{}}\toprule
-\headrow\textbf{Observation}&\textbf{Effect on the accumulator}&\textbf{USD}\\\midrule
-Pending & Wait for confirmation & 0\\
-Confirmed & Include eligible value once & 25,000\\
-Confirmed again & Retain the first contribution & 25,000\\
-Retracted & Remove the earlier contribution & 0\\
-Retracted again & No contribution remains & 0\\\bottomrule
-\end{tabularx}\end{table}
+\newcommand{\emptybalance}{\textcolor{rulegray}{\rule{12mm}{1.5pt}}\enspace 0}
+\newcommand{\fullbalance}{\textcolor{teal}{\rule{12mm}{5pt}}\enspace 25,000}
+\begin{tabularx}{\linewidth}{@{}lXrr@{}}\toprule
+\headrow\textbf{UTC}&\textbf{Observation}&\textbf{Change (USD)}&\textbf{Total (USD)}\\\midrule
+06:54:23 & Pending & 0 & \emptybalance\\
+06:56:50 & Confirmed & $+25{,}000$ & \fullbalance\\
+06:56:51 & Repeat confirmation & 0 & \fullbalance\\
+\rowcolor{paperblue}07:01:05.2 & \textbf{Pump decision} & 0 & \fullbalance\\
+07:01:06.2 & Retracted & $-25{,}000$ & \emptybalance\\
+07:01:07.2 & Repeat retraction & 0 & \emptybalance\\\bottomrule
+\end{tabularx}
+\par\smallskip
+\textsf{\color{blue}Pending}\enspace$\longrightarrow$\enspace
+\textsf{\color{teal}Counted once}\enspace$\longrightarrow$\enspace
+\textsf{\color{ink}Removed once}
+\par\smallskip\raggedright The highlighted row reads the balance between updates. Repeated messages leave the balance unchanged.
+\end{table}
 
 The ten-minute window required at least 20,000 USD from eligible sources, a risk score of at least 0.60 and data no more than two UTC days old. With the signal active the same simulated pump moved from 0.86 to 0.91 and acquired a fourth reason. A later retraction changes the value available to the next decision. It cannot change what the worker had received at the earlier decision time. This exercise tests timing and bookkeeping. It supplies no estimate of predictive performance on real exchange deposits.
