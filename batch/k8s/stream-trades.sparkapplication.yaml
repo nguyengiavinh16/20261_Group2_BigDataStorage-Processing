@@ -29,6 +29,8 @@ spec:
     # Off-heap room for RocksDB state stores (3 flows), the PySpark workers and Kafka buffers: the container was
     # OOM-killed by the kernel with the default overhead. RocksDB memory is capped so it cannot grow past it.
     spark.executor.memoryOverhead: 2g
+    # The driver was OOM-killed too, 1-4 h after each start: 2g heap + 0.8g default overhead (0.4 x heap) is too tight.
+    spark.driver.memoryOverhead: 2g
     spark.sql.streaming.stateStore.rocksdb.boundedMemoryUsage: "true"
     spark.sql.streaming.stateStore.rocksdb.maxMemoryUsageMB: "512"
   restartPolicy:                       # a failed query ends the app; it resumes from its checkpoint

@@ -41,7 +41,8 @@ def lakehouse_maintenance():
             job=job,
             args=args + (["--dry-run"] if p.get("dry_run") else []),
             env=spark_k8s.job_env(os.environ),
-            **spark_k8s.resources(load_config()),
+            # 1g was OOM-killed on gold.stream_quality_1m: the stream adds a snapshot a minute, all planned in the driver
+            **spark_k8s.resources(load_config()) | {"driver_memory": "2g"},
         )
         spark_k8s.submit_and_wait(manifest)
 
