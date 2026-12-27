@@ -2,7 +2,8 @@
 
 ## 1. Branches
 
-- `main` is protected: no direct pushes, PR + 1 approval + green CI required.
+- Changes reach `main` through a PR with 1 approval and green CI. This is a team rule: GitHub branch protection
+  is not enabled yet (`infra/scripts/github-protect-main.sh` turns it on).
 - Branch name: `<type>/<task-id>-<short-slug>`, e.g. `feat/ING-03-binance-collector`, `fix/DET-05-zscore-nan`, `docs/BAT-01-source-notes`.
 - `<type>`: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `infra`.
 - Keep branches short-lived (≤ 3 days). Rebase on `main` before opening the PR.

@@ -2,10 +2,10 @@
 \chapter{Infrastructure, Deployment and Observability}\label{ch:deployment}
 
 \section{Deployment Environment}
-The system runs on one rented virtual server with 12 virtual CPUs, 47~GB of memory and 200~GB of NVMe storage, under Ubuntu 24.04. Kubernetes 1.36 is installed with kubeadm on containerd, with flannel for pod networking and a local-path provisioner for volumes. The full pipeline needs 30 to 34~GB of memory, and the team's laptops have 16~GB, which is why the team moved from laptop clusters to this server on 22 December 2026. Container images are built on the server with BuildKit straight into the containerd image store, so the cluster needs neither a Docker daemon nor a registry.
+The system runs on one rented virtual server with 12 virtual CPUs, 47~GB of memory and a 400~GB disk, under Ubuntu 24.04. Kubernetes 1.36 is installed with kubeadm on containerd, with flannel for pod networking and a local-path provisioner for volumes. The full pipeline needs 30 to 34~GB of memory, and the team's laptops have 16~GB, which is why the team moved from laptop clusters to this server on 22 December 2026. Container images are built on the server with BuildKit straight into the containerd image store, so the cluster needs neither a Docker daemon nor a registry.
 
 \section{Cluster Layout}
-Every component is a Kubernetes object: Strimzi resources for Kafka, FlinkDeployments, SparkApplications, Helm releases and plain Deployments. Table~\ref{tab:ns} lists the seven application namespaces. On \measuredate{} the node ran \livePods{} pods, of which \liveAppPods{} belonged to the application.
+Every component is a Kubernetes object: Strimzi resources for Kafka, FlinkDeployments, SparkApplications, Helm releases and plain Deployments. Table~\ref{tab:ns} lists the seven application namespaces. On 28 December 2026 the node ran \livePods{} pods, of which \liveAppPods{} belonged to the application.
 \begin{table}[htbp]\centering
 \caption{Application namespaces on the server}\label{tab:ns}
 \begin{tabularx}{\linewidth}{@{}lXr@{}}\toprule
@@ -15,7 +15,7 @@ Every component is a Kubernetes object: Strimzi resources for Kafka, FlinkDeploy
 \texttt{cg-stream} & Flink operator, normalizer and detector (Flink 1.20) & 6\\
 \texttt{cg-batch} & Spark operator, Airflow, MLflow, streaming lakehouse job & 8\\
 \texttt{cg-storage} & MinIO, PostgreSQL 16 & 2\\
-\texttt{cg-serving} & MongoDB 7.0, Redis 7.2, sink, FastAPI & 6\\
+\texttt{cg-serving} & MongoDB 7.0, Redis 7.2, sink, FastAPI & 5\\
 \texttt{cg-monitoring} & Prometheus, Grafana, Loki, Alloy & 7\\\bottomrule
 \end{tabularx}\end{table}
 

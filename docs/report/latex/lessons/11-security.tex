@@ -15,14 +15,14 @@
 \lhead{Final Solution}
 \begin{lpoints}
 \lp{Solution} Approach 3, plus least privilege inside the cluster. Table~\ref{tab:security} states what is in place for each topic of the course and what is not.
-\lp{Implementation} The firewall admits SSH only. Service ports are bound to the loopback address. Each member has a Linux account and a Kubernetes client certificate, and role-based access control lets each role write only to its own namespaces. Each service has its own MinIO account. The main branch needs a pull request, one approval and a passing build.
+\lp{Implementation} The firewall admits SSH only. Service ports are bound to the loopback address. Each member has a Linux account and a Kubernetes client certificate, and role-based access control lets each role write only to its own namespaces. Each service has its own MinIO account. Changes go through pull requests, and four automated checks run on each one.
 \lp{Metrics and results} One public port is open where there could have been six. Tightening had a price: the firewall first blocked the pod network and Kafka did not start, and a malformed MinIO policy sent an initialization job into a restart loop.
 \end{lpoints}
 \begin{table}[htbp]\centering
 \caption{Security and governance: in place and missing}\label{tab:security}
 \begin{tabularx}{\linewidth}{@{}lXX@{}}\toprule
 \textbf{Topic} & \textbf{In place} & \textbf{Missing}\\\midrule
-Access control & SSH keys only; service ports on loopback; role-based access per namespace; one MinIO account per service; protected main branch & MLflow has no login of its own and relies on the tunnel\\
+Access control & SSH keys only; service ports on loopback; role-based access per namespace; one MinIO account per service & MLflow has no login of its own and relies on the tunnel; GitHub does not yet enforce reviews on the main branch\\
 Encryption & SSH for all outside access & No TLS inside the cluster; Kafka listeners are plaintext; no encryption at rest\\
 Audit logging & Kubernetes API audit log for 7 days; rule and model version on each alert; approval tags on the champion model; Iceberg snapshots & No audit of reads in the web interfaces\\
 Compliance & Public market and blockchain data only; secrets in Kubernetes Secrets; pinned image versions & No written retention policy beyond the technical settings\\\bottomrule
