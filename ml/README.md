@@ -23,7 +23,6 @@ ml/
 ├── scripts/          # collector and local retrain launchers
 ├── docs/             # guides, protocol and status
 ├── evaluation/       # candidate event CSVs; paths kept stable for consumers
-├── reports/          # saved reports/slides and evidence
 ├── k8s/              # SparkApplication
 └── .artifacts/       # new run outputs, SQLite, models and imported ZIPs; git-ignored
 ```

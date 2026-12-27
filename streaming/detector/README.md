@@ -2,11 +2,6 @@
 
 ## Modular Multi-Branch V2 · R3 local
 
-[Local results](report/V2.vi.md) ·
-[Measurements and Kafka offsets](report/V2.local.json) ·
-[E-10, recovery, R2 and R5 follow-up](report/V2.next.vi.md) ·
-[Event metrics](report/V2.next.json) · [Flink runs](report/V2.next.flink.json)
-
 V1 remains the default. The same job selects one reducer on startup. For a local
 trial, follow M12 below to prepare a disposable Kafka broker, the connector JAR,
 separate live and replay Redis URLs and cached GVT/GTO inputs. Run from the repo
@@ -328,8 +323,7 @@ R3 falls back to EMA while Gold keeps both scoring fields null. The test
 checks this known discrepancy explicitly and requires full parity for all
 other windows. A separate GTO run copies the prior day's 00 UTC snapshot
 into the four missing slots for both engines, solely to exercise scoring.
-Exclude this controlled run from threshold tuning and O6. See the
-[DET-02 findings](report/DET-02.vi.md) for the boundaries of this check.
+Exclude this controlled run from threshold tuning and O6.
 
 ### DET-05 · Optional E-10 replay experiments
 
@@ -421,8 +415,7 @@ The comparison holds trades, previous-minute FX and rules fixed. It varies
 the prior day's hourly snapshots (populated minutes, zero-filled quiet
 minutes, or none). Each run starts fresh and can fall back to causal EMA.
 Unknown USD minutes stay excluded. Score Binance once and count both
-Binance and ALL for missing snapshot diagnostics. See the
-[DET-03 results](report/DET-03.vi.md) and [JSON](report/DET-03.results.json).
+Binance and ALL for missing snapshot diagnostics.
 
 ### Runtime behavior
 
@@ -492,9 +485,6 @@ raw alerts and the result of comparing all records with offline Python.
 pytest -q -s -rs -m integration streaming/detector/tests/test_calibration_flink.py
 ```
 
-[Calibration report](report/DET-05.vi.md) · [15 trials](report/DET-05.results.json) ·
-[Kafka/Flink evidence](report/DET-05.flink.json)
-
 ## M08 · Pump and dump cases
 
 Flink keeps case state per replay run, symbol and exchange. Live input
@@ -554,8 +544,6 @@ an emitted alert. Records delayed beyond the retained interval can be missed.
 The feature output stays independent. To test both the bounded retraction
 fixture and a Kafka pump, use a fresh disposable ETH topic and Redis DB with
 `CG_DETECTOR_TEST_ETH_KAFKA=1 pytest -m integration -qs streaming/detector/tests/test_live_inflow.py`.
-See the [experiment report](report/DET-08.vi.md) and
-[off/on alerts](report/DET-08.results.json) for assumptions and limitations.
 
 ## M09 · Kafka outputs
 
@@ -610,8 +598,7 @@ pytest -q -m integration streaming/detector/tests/test_outputs.py
 
 ### DET-06/07 · Case lifetime, restart and mode isolation
 
-Use the [local recovery report](report/DET-06-07.vi.md) for the observed
-case IDs, offsets, timing and pending kind checks. From the repository root
+From the repository root
 with Python 3.11, the common library and detector sources on the Python path,
 run the boundary checks first. The second command requires PyFlink and Java.
 

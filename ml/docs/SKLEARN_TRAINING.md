@@ -42,4 +42,3 @@ Input là `dataset.FEATURE_COLUMNS`. Registry chuẩn lưu XGBoost Booster, đi�
 Metric sklearn path có thể dùng average precision; không trộn trực tiếp với PR-AUC Spark khi so sánh.
 
 So sánh bốn model trên cùng holdout bằng `--compare-sklearn`: [Spark retrain](MLLIB_RETRAIN.md).
-Kết quả thực nghiệm hiện tại: [RETRAIN-2026-12-22.md](../reports/RETRAIN-2026-12-22.md).

@@ -519,7 +519,6 @@ export PYSPARK_SUBMIT_ARGS="--conf 'spark.executorEnv.PYTHONPATH=$PWD/libs/commo
 
 Cấu hình executor ở trên giúp Spark worker tìm thư viện chung ngay cả khi fixture test batch ghi đè `PYTHONPATH` của driver.
 
-Kết quả mới sau triển khai retrain và tổ chức thư mục được ghi trong [báo cáo retrain](../reports/RETRAIN-2026-12-22.md). Lint/format R5 và 26 test JavaScript đạt; bảy test Spark gồm registry và comparison đã qua khi được phép mở socket local. `make lint test` vẫn dừng ở hai lỗi lint ngoài R5 (`ingest/src/replay/inject.py`, `ingest/tests/test_collectors.py`).
 
 Smoke với `data/gold` qua TestClient/mongomock đạt: các route kiểm tra trả HTTP 200, alert/ví validate contract và replay tách khỏi live. Model chưa có version nên smoke này chỉ xác nhận đường rule/API, chưa xác nhận model hay SLA trên kind. Các khối Bash đã được kiểm tra cú pháp và các đường dẫn test/script trong repo đều tồn tại.
 
@@ -533,7 +532,7 @@ Chạy trọn phần R5, có comparison cùng holdout và registry local riêng:
 bash ml/scripts/retrain-local.sh "$DATA_ROOT"
 ```
 
-Chi tiết và kết quả: [MLLIB_RETRAIN.md](MLLIB_RETRAIN.md), [báo cáo mới](../reports/RETRAIN-2026-12-22.md). Các bước thủ công bên dưới vẫn dùng `collector.db` như cũ.
+Chi tiết và kết quả: [MLLIB_RETRAIN.md](MLLIB_RETRAIN.md). Các bước thủ công bên dưới vẫn dùng `collector.db` như cũ.
 
 Dùng `cg_ml.jobs.train_mllib` để huấn luyện lại từ đầu. Mặc định đọc 14 ngày đến hết ngày AS_OF, bổ sung tối đa 7 ngày pump lịch sử có dữ liệu, giữ 3 ngày cuối làm holdout và loại 30 phút sát mốc chia. GBT học từ các phút có nhãn. Dữ liệu live chưa xác minh không tự động thành nhãn âm.
 

@@ -2,7 +2,7 @@
 
 Job `cg_ml.jobs.train_mllib` fit lại từ đầu mỗi lần chạy. Pipeline sklearn/XGBoost cũ và registry `cg-pump-model` vẫn độc lập. Job Spark dùng tên `cg-pump-mllib` trong `config/base.yaml`.
 
-Phạm vi: **MLS-08/MLS-09**, triển khai phần R5 trong tài liệu `ml-retraining.md` được cung cấp. Kết quả chạy mới: [retrain ngày 22/12/2026](../reports/RETRAIN-2026-12-22.md).
+Phạm vi: **MLS-08/MLS-09**, triển khai phần R5 trong tài liệu `ml-retraining.md` được cung cấp.
 
 ## Chạy ngay với snapshot local
 
@@ -125,6 +125,6 @@ Các bài kiểm thử dùng Spark local, dữ liệu dựng có cùng các cộ
 
 ### Kết quả kiểm tra bản bàn giao
 
-Bảy test Spark thực thi đạt, gồm registry/champion parity và comparison sklearn trên cùng holdout. Test pure logic bổ sung kiểm tra thiếu bằng chứng sự kiện thật, không dùng live chưa xác minh làm nhãn âm và không hiệu chỉnh ngưỡng bằng test. Kết quả toàn repo và lần retrain hiện tại nằm trong [báo cáo 22/12/2026](../reports/RETRAIN-2026-12-22.md).
+Bảy test Spark thực thi đạt, gồm registry/champion parity và comparison sklearn trên cùng holdout. Test pure logic bổ sung kiểm tra thiếu bằng chứng sự kiện thật, không dùng live chưa xác minh làm nhãn âm và không hiệu chỉnh ngưỡng bằng test.
 
 Chưa chạy kind hoặc bật lịch promote; snapshot hiện tại bị gate chặn. Không dùng metric synthetic để tuyên bố O6.
