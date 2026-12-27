@@ -71,7 +71,7 @@ realtime() {
   for d in $(kubectl -n cg-ingest get deploy -o name); do
     kubectl -n cg-ingest rollout status "$d" --timeout=300s >/dev/null || die "$d not ready"
   done
-  log "realtime flow up: dashboard http://localhost:30800/ui  ·  Grafana http://localhost:30300"
+  log "realtime flow up: terminal http://localhost:30800/terminal/  ·  Grafana http://localhost:30300"
 }
 
 batch() {

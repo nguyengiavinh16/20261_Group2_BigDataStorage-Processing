@@ -517,7 +517,7 @@ LINKS = """Grafana shows the state. To **act**, open the tool (through the SSH t
 | run or clear a DAG | Airflow `http://localhost:30808` |
 | compare runs, promote a model | MLflow `http://localhost:30500` |
 | browse Bronze/Silver/Gold files | MinIO console `http://localhost:30901` |
-| alerts and cases (product) | API `http://localhost:30800/ui` |
+| alerts and cases (product) | terminal `http://localhost:30800/terminal/` |
 | a Flink job graph, backpressure | `kubectl -n cg-stream port-forward svc/cg-detector-rest 1808N:8081` (N = role number) |
 | every log line | dashboard *CryptoGuard · Logs* (one view per flow), or Explore → Loki |
 """

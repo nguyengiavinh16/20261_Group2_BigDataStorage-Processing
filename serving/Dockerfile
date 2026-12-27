@@ -8,7 +8,6 @@ RUN pip install --no-cache-dir -r /app/serving/requirements.txt
 COPY config /app/config
 COPY contracts /app/contracts
 COPY serving/src /app/serving/src
-COPY serving/dashboard /app/serving/dashboard
 COPY serving/terminal /app/serving/terminal
 RUN python /app/serving/terminal/build.py
 COPY serving/config /app/serving/config

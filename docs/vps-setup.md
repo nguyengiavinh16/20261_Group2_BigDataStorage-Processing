@@ -115,7 +115,7 @@ Host cg-vps
   LocalForward 30808 127.0.0.1:30808   # Airflow
   LocalForward 30500 127.0.0.1:30500   # MLflow
   LocalForward 30901 127.0.0.1:30901   # MinIO console (login cg-r1..cg-r5)
-  LocalForward 30800 127.0.0.1:30800   # API + dashboard (/ui)
+  LocalForward 30800 127.0.0.1:30800   # API + terminal (/terminal/)
   LocalForward 18083 127.0.0.1:18083   # Flink UI: personal port 1808N (r2 18082 ... r5 18085)
 ```
 
@@ -136,7 +136,7 @@ kubectl -n cg-stream port-forward svc/cg-detector-rest 18083:8081       # on the
 | exchanges → raw | `kubectl -n cg-ingest logs deploy/collector-binance --tail=5`; Grafana *CG Kafka* rate of `raw.trades.*` |
 | raw → canonical | rate of `canonical.trades.v1` ≈ sum of raw; `dlq.normalizer.v1` near 0 |
 | canonical → features/alerts | `features.symbol_1m.v1` grows once a minute per symbol and exchange |
-| alerts → Mongo → API | `curl -s localhost:30800/health`, `curl -s 'localhost:30800/alerts?limit=5'`, dashboard /ui |
+| alerts → Mongo → API | `curl -s localhost:30800/health`, `curl -s 'localhost:30800/alerts?limit=5'`, terminal /terminal/ |
 | Kafka → Bronze | MinIO console: `cg-lake/bronze/kafka/canonical.trades.v1/dt=<today>/` |
 | Bronze → Silver/Gold | Grafana *CG flows* (Iceberg rows), or Trino `select count(*) from iceberg.silver.trades` |
 | wallet graph → serving | `curl -s localhost:30800/wallets/<address>/risk` |

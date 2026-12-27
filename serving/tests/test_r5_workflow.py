@@ -1,7 +1,6 @@
 """Regressions for replay isolation, arrival-order WS delivery, O5/O7 and dashboard assets."""
 
 import json
-from pathlib import Path
 
 import pytest
 
@@ -111,14 +110,6 @@ def test_market_quality_metrics_and_assets(context):
     assert client.get("/data-quality?from_date=2026-12-08&to_date=2026-12-01").status_code == 400
     assert "cg_market_volume_z_hourly" in client.get("/metrics").text
     assert "cg_data_quality_records" in client.get("/metrics").text
-    root = Path(__file__).parents[1] / "dashboard"
-    # Every static JS import resolves, including the transport that was absent originally.
-    import re
-
-    for path in root.glob("*.js"):
-        for module in re.findall(r'from\s+["\'](\./[^"\']+)["\']', path.read_text()):
-            assert (path.parent / module).is_file(), (path.name, module)
-    assert client.get("/ui/api.js").status_code == 200
 
 
 def test_case_cursor_preserves_equal_risk_values(context):

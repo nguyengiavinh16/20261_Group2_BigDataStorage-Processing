@@ -35,7 +35,6 @@ def main(argv=None):
                 "/data-quality",
                 "/metrics",
                 "/docs",
-                "/ui/api.js",
             ]
             if cases:
                 paths.append("/cases/" + cases[0]["case_id"])

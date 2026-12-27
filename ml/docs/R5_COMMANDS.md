@@ -219,13 +219,13 @@ Kiểm tra đường ghi sink → Mongo → API bằng database test riêng. Bà
 
 ## MLS-05 · Dashboard, feed, case và WebSocket
 
-**Dữ liệu mẫu, không cần Gold, Kafka hay Mongo.** Chạy từ gốc repo.
+**Giao diện terminal, không cần Gold, Kafka hay Mongo.** Chạy từ gốc repo rồi mở file `serving/terminal/dist/index.html`.
 
 ```bash
-.venv/bin/python -m http.server 8011 --bind 127.0.0.1 --directory serving/dashboard
+.venv/bin/python serving/terminal/build.py
 ```
 
-Mở [dashboard mẫu](http://127.0.0.1:8011/index.html?demo=1#/overview). Giữ `demo=1` để giao diện dùng dữ liệu mô phỏng. Nếu dùng API thật ở MLS-03, mở [feed live](http://127.0.0.1:8000/ui/index.html#/feed).
+Nếu dùng API thật ở MLS-03, mở [terminal](http://127.0.0.1:8000/terminal/).
 
 **Replay Gold bằng Mongo giả.** Kiểm tra đủ bốn file trước khi mở dashboard. Lệnh dưới dùng rule.
 
@@ -241,10 +241,9 @@ bash serving/run-local.sh --data-dir "$FULL_ROOT" --port 8010 --no-model
 bash serving/run-local.sh --data-dir "$FULL_ROOT" --port 8010
 ```
 
-Mở [feed replay](http://127.0.0.1:8010/ui/index.html?mode=replay&replay_run_id=r5-attached-gold-v1#/feed), [case](http://127.0.0.1:8010/ui/index.html?mode=replay&replay_run_id=r5-attached-gold-v1#/cases) hoặc [model demo](http://127.0.0.1:8010/ui/index.html?mode=replay&replay_run_id=r5-attached-gold-v1#/model).
+Mở [terminal](http://127.0.0.1:8010/terminal/). Dữ liệu replay đọc qua API với `mode=replay&replay_run_id=r5-attached-gold-v1`.
 
 ```bash
-node --test serving/dashboard/test/*.test.mjs
 .venv/bin/python -m pytest -q serving/tests/test_r5_workflow.py
 ```
 
@@ -485,7 +484,7 @@ read -r MONGO_RUN
 
 ## MLS-10 · Báo cáo O6, dashboard O5/O7 và kiểm tra cuối
 
-Kết quả chạy MLS-06 nằm trong thư mục chỉ định bởi `--out-dir`. Với dashboard Gold đang chạy ở 8010, mở [O5 thị trường](http://127.0.0.1:8010/ui/index.html?mode=replay&replay_run_id=r5-attached-gold-v1#/market) và [O7 chất lượng dữ liệu](http://127.0.0.1:8010/ui/index.html?mode=replay&replay_run_id=r5-attached-gold-v1#/quality).
+Kết quả chạy MLS-06 nằm trong thư mục chỉ định bởi `--out-dir`. Với bản Gold đang chạy ở 8010, đọc O5 thị trường và O7 chất lượng dữ liệu qua API hoặc Grafana.
 
 ```bash
 curl -fsSG http://127.0.0.1:8010/market/summary \
@@ -500,7 +499,6 @@ curl -fsS http://127.0.0.1:8010/metrics
 .venv/bin/python -m ruff check ml serving
 .venv/bin/python -m ruff format --check ml serving
 .venv/bin/python -m pytest -q -rs ml/tests serving/tests contracts/tests
-node --test serving/dashboard/test/*.test.mjs
 ```
 
 Kiểm tra bắt buộc của repo. Nếu lint dừng trước test, dùng `make -k lint test` để xem cả hai kết quả:

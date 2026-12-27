@@ -5,10 +5,10 @@
 Integration notes with R3: `/metrics` keeps the shared counters in `obs.py` and adds model/retraining
 snapshots alongside O5/O7, without registering duplicate Prometheus metrics. `/retraining/runs` returns
 a bounded list and omits large report fields. Limits and the Grafana model link live in `serving/config/local.yaml`;
-override them with `CG_SERVING__*`. The model page in the UI is kept.
+override them with `CG_SERVING__*`.
 
-FastAPI API, Kafka → Mongo sink, JavaScript/SVG dashboard and the O5/O7 Grafana dashboard.
-Design: [API.md (Vietnamese)](API.md), [decisions and wireframes (Vietnamese)](dashboard/DECISIONS.md).
+FastAPI API, Kafka → Mongo sink, the [terminal](terminal/README.md) web UI and the O5/O7 Grafana dashboard.
+Design: [API.md (Vietnamese)](API.md).
 
 ## Quick look at the bundled data
 
@@ -19,27 +19,21 @@ Run from the repo root with Python 3.11:
 bash serving/run-local.sh --data-dir data --port 8000
 ```
 
-Open <http://localhost:8000/ui/index.html?mode=replay&replay_run_id=r5-attached-gold-v1#/model>.
-The **ML model** page connects the MLS-08 model stored in MLflow to the dashboard: KPIs, price/volume,
-XGBoost/IsolationForest scores and thresholds, score distribution, model agreement, UTC hourly heatmap,
-USD volume, taker buy ratio, metrics compared with the rules, SHAP and the training data split.
-The symbol/time filters only affect the replay charts; KPIs and training metrics keep their recorded scope.
-**Overview** uses the time range of the latest replay when viewing history.
+Open the terminal at <http://localhost:8000/terminal/> or the API at <http://localhost:8000/docs>
+(replay data: `mode=replay&replay_run_id=r5-attached-gold-v1`). `/` and the former `/ui` links redirect to the terminal.
+Market summary, wallet risk and data quality are available through the API and Grafana; the terminal has no page for them.
 
 The default model is read from `local_model_tracking_uri`, `local_model_name` and `local_model_version`
 in `serving/config/local.yaml`; override with `CG_SERVING__*`. A `null` version selects the latest
 version at startup and then pins it for the whole session. Nothing is trained or downloaded automatically.
-If no registry/artifact is available, the UI reports that no model is loaded; `--no-model` runs the replay with rules only.
+If no registry/artifact is available, `/model/summary` reports that no model is loaded; `--no-model` runs the replay with rules only.
 The one-day model is explicitly labelled an **in-sample diagnostic**, not an independent evaluation.
 With the currently bundled Gold data, GTO-BTC prices are quoted in BTC; `volume_usd` is the USD value converted from Gold.
 
 Change the port only if needed: `bash serving/run-local.sh --port 8010`.
-Select **Cases** to open the GTO-BTC case with ±30 minutes of price/volume and the alert reasons.
-Select **Data quality** to view O7 by day/source. The wallet lookup accepts addresses from `data/gold/wallet_risk_preview.csv`.
+`/data-quality` returns O7 by day/source. `/wallets/{address}/risk` accepts addresses from `data/gold/wallet_risk_preview.csv`.
 This is an offline demo using mongomock and real Gold data; it is not a Kafka/Flink/kind result.
-The run is shown in the UI. Live mode stays empty. Labelled wallets are loaded from the export; no wallets are generated.
-
-`/ui/index.html?demo=1` is a separate mode with synthetic data and its own banner.
+Live mode stays empty. Labelled wallets are loaded from the export; no wallets are generated.
 
 ## Run on local kind
 
@@ -138,7 +132,6 @@ make lint test
 .venv/bin/ruff check ml serving
 .venv/bin/ruff format --check ml serving
 .venv/bin/pytest -q ml/tests serving/tests
-node --test serving/dashboard/test
 .venv/bin/pytest -m integration serving/tests/test_integration.py
 ```
 

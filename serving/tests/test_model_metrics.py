@@ -113,8 +113,6 @@ def test_metrics_endpoint_reads_catalog_without_leaking_replay_into_live_alerts(
             assert client.get("/model/summary").json()["status"] == "unavailable"
             settings = client.get("/settings").json()
             assert "/d/cryptoguard-r5-model/" in settings["model_grafana_url"]
-            # The R3/R5 handoff preserves the model page alongside the Grafana link.
-            assert 'data-nav="model"' in client.get("/ui/index.html").text
     finally:
         app.dependency_overrides.clear()
 
