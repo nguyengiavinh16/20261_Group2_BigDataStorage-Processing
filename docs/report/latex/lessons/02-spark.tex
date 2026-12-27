@@ -1,0 +1,40 @@
+% !TeX root = ../main.tex
+\lesson{spark}{2: Pandas UDFs Live Outside the JVM Heap}{Data Processing with Spark}
+\lhead{Problem Description}
+\begin{lpoints}
+\lp{Context and background} The batch jobs parse Bronze files and compute features with pandas UDFs (\texttt{mapInPandas} and \texttt{applyInPandas}), so that the same Python functions serve Spark and Flink. Each job runs on Kubernetes with one executor of 2~GB.
+\lp{Challenges encountered} While loading the trades of 23 December, Kubernetes killed the Silver job's executors four times with exit code 137. The heap was not full. The driver of the streaming job showed the same pattern: its container filled up one to four hours after each start and used all 20 of its retries.
+\lp{System impact} The Silver job failed. The Gold feature job lost an executor and still finished, after 22 minutes, because Spark recomputed the lost partitions. The data-quality job ran out of memory on a Bronze day of 9.4 million rows. For a while the lakehouse was a day behind.
+\end{lpoints}
+\lhead{Approaches Tried}
+\begin{lpoints}
+\lp{Approach 1: raise the executor heap} \emph{Trade-off:} it costs memory and does not help, because the Python workers that run the UDFs live outside the JVM heap. Figure~\ref{fig:sparkmem} shows the container limit of 2.8~GiB against a need of about 3.1~GB.
+\lp{Approach 2: more and smaller partitions} \emph{Trade-off:} a lower peak per task and more scheduling overhead. It has a hard floor here, because Bronze files are gzip-compressed and cannot be split, so a large day still lands in a few tasks.
+\lp{Approach 3: give memory to the region that lacks it and stop repeating work} \emph{Trade-off:} each executor reserves more of a small node, so fewer jobs can run side by side.
+\end{lpoints}
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\footnotesize,x=3.2cm,y=0.62cm]
+\node[anchor=east] at (-0.05,1.5) {Before};
+\draw[fill=black!18] (0,1.1) rectangle (2.0,1.9) node[midway] {JVM heap 2 GB};
+\draw[fill=black!5] (2.0,1.1) rectangle (2.8,1.9) node[midway] {0.8};
+\draw[very thick,red!70!black] (2.8,0.9) -- (2.8,2.1) node[above,font=\scriptsize] {limit 2.8 GiB};
+\draw[dashed] (3.1,0.9) -- (3.1,2.1) node[above right=-1pt and -2pt,font=\scriptsize] {needed 3.1};
+\node[anchor=east] at (-0.05,0) {After};
+\draw[fill=black!18] (0,-0.4) rectangle (2.0,0.4) node[midway] {JVM heap 2 GB};
+\draw[fill=black!5] (2.0,-0.4) rectangle (4.0,0.4) node[midway] {overhead 2 GB (Python workers)};
+\draw[very thick,green!45!black] (4.0,-0.6) -- (4.0,0.6) node[right,font=\scriptsize] {limit 4 GB};
+\end{tikzpicture}
+\caption{Executor container memory before and after the change}\label{fig:sparkmem}
+\end{figure}
+\lhead{Final Solution}
+\begin{lpoints}
+\lp{Solution} Approach 3. Memory overhead is sized for the Python workers, repeated parsing is cached, and CPU requests match real use.
+\lp{Implementation} Every job that uses a pandas UDF adds 2~GB of memory overhead to its executors, and the streaming driver does the same. The data-quality job parsed the same Bronze day three times for three aggregates and now calls \texttt{persist} once after parsing. Drivers request a quarter of a CPU where they requested a whole one, because at one point 98\% of the node's CPU was reserved and the executors of a second job could not be scheduled. The streaming job uses four shuffle partitions, a value its first checkpoint fixes, and at most 50,000 offsets per micro-batch.
+\lp{Metrics and results} On 27 December all eight scheduled Spark applications completed. The Silver load took 11 minutes and the Gold feature job 13 minutes, with no executor lost. The team did not collect table statistics or read execution plans, so cost-based optimization is the weakest part of the Spark work.
+\end{lpoints}
+\lhead{Key Takeaways}
+\begin{lpoints}
+\lp{Technical insight} A container limit is heap plus overhead, and pandas UDF memory counts as overhead. Spark recomputes lost partitions from lineage (Lecture 10), so a memory problem first appears as a job that is strangely slow and only later as a failure.
+\lp{Best practice} Cache what several actions reuse (Lecture 10). Size requests from measurements, as the Kubernetes lab on resources teaches.
+\lp{Recommendation} A compression format that cannot be split turns a storage decision into a memory problem, so write Bronze in a splittable format when days grow. Record \texttt{explain} output for the main jobs to confirm the broadcast and sort-merge joins.
+\end{lpoints}

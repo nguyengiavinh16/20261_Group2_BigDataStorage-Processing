@@ -1,0 +1,41 @@
+% !TeX root = ../main.tex
+\chapter{Conclusion and Future Work}\label{ch:conclusion}
+
+\section{Summary of Contributions}
+CryptoGuard is a working Lambda pipeline on Kubernetes. Kafka feeds a Flink speed layer and a Spark and Iceberg batch layer, and both serve a web terminal through MongoDB, Redis and an API. One feature function keeps the two layers consistent, and a retraining workflow moves a model from the batch layer into the running detector through a registry alias.
+
+\section{Achievement of Project Objectives}\label{sec:achievement}
+Table~\ref{tab:achieve} states what each planned output achieved on the server.
+\begin{table}[htbp]\centering
+\caption{Project outputs and their status on \measuredate}\label{tab:achieve}
+\begin{tabularx}{\linewidth}{@{}lXl@{}}\toprule
+\textbf{Output} & \textbf{Evidence} & \textbf{Status}\\\midrule
+Alert list & Detector, sink, API and terminal (Figure~\ref{fig:uialerts}); exercised on 93 test events and by replay. No live alert on two large coins & Running\\
+Case view & Case page with price, volume, rule conditions and model explanation (Figure~\ref{fig:uicase}) & Running\\
+Market view & Monitor page of the terminal, live and in replay (Figures~\ref{fig:uimonitor} and~\ref{fig:uilive}) & Running\\
+Wallet risk lookup & Spark job, Redis and MongoDB exports and API route; verified on test graphs & Not yet run on server data\\
+Wallet graph & Same job and API route & Not yet run on server data\\
+Historical evaluation & 87 of 93 pumps detected by the model, 18 by the rule (Table~\ref{tab:targets}) & Done\\
+Data quality & Daily quality workflow, streaming quality table, dead-letter analysis (Section~\ref{sec:dlq}) & Running\\
+Operational monitoring & Prometheus, Grafana, Loki and nine alert rules & Running, no notifications\\\bottomrule
+\end{tabularx}\end{table}
+
+\section{Current Limitations}\label{sec:limits}
+\begin{itemize}\setlength{\itemsep}{2pt}
+\item \textbf{Single node.} One Kafka broker with a replication factor of one, and single instances of MinIO and PostgreSQL. No backup leaves the server.
+\item \textbf{Latency.} The median delay from window end to feature is 15 to 17 seconds, above the ten-second target.
+\item \textbf{Alerting.} Alert rules have no notification channel.
+\item \textbf{Model scope.} The model is trained on small BTC-quoted coins from 2018 to 2021 and has no labelled result on the live symbols. Its promotion was approved by one member.
+\item \textbf{Wallet graph.} The graph job has not run on the transfers collected on the server.
+\item \textbf{Terminal coverage.} The market summary, wallet and data-quality routes have no page in the terminal. Its historical pages show an embedded snapshot and change only when the page is rebuilt.
+\item \textbf{Replay isolation.} Live and replay runs use separate topics and checkpoints but read baselines from the same Redis database.
+\item \textbf{Load.} No sustained load test has been run, so maximum throughput is unknown.
+\item \textbf{Spark.} Execution plans were not recorded, and pivot and bucketing are not used.
+\item \textbf{Encryption.} Traffic inside the cluster is not encrypted.
+\end{itemize}
+
+\section{Future Improvements}
+The first steps follow from the lessons: add a notification channel, move the detector to an exponential-delay restart strategy, stop it from recomputing a whole minute for every late trade, and profile the latency. A second node would allow three Kafka brokers and a real failure test. The watchlist should include small coins closer to the training data, and the wallet graph should run on the collected transfers.
+
+\section{Conclusion}
+The project met its detection targets with a model that the batch layer trains and the speed layer applies. It missed its latency target and ran with the fault-tolerance limits of a single node. The most valuable results came from operating the system: each outage, rejected record and killed executor pointed back to a concept from the course.

@@ -1,0 +1,42 @@
+% !TeX root = ../main.tex
+\chapter{Lessons Learned}\label{ch:lessons}
+Each lesson follows the course template. It describes the problem (context, challenges and impact), the approaches tried with the trade-off of each, the final solution (implementation, metrics and results) and the key takeaways (insight, best practice and recommendation). Each starts from something that happened on the running system and names the course concept behind it. Table~\ref{tab:lessonmap} maps the eleven categories of the course to the lessons. Where the team did not implement a topic, the lesson says so.
+\begin{table}[htbp]\centering
+\caption{Course categories and lessons}\label{tab:lessonmap}
+\begin{tabularx}{\linewidth}{@{}lXl@{}}\toprule
+\textbf{Category} & \textbf{Incident behind the lesson} & \textbf{Section}\\\midrule
+Data ingestion & Timestamp units; 2.37 million trades rejected as late at start-up & \ref{les:ingest}\\
+Spark & Executors killed at the container memory limit & \ref{les:spark}\\
+Stream processing & Duplicate alert after a restart; late trades in a bounded replay & \ref{les:eos}, \ref{les:window}\\
+Data storage & 3,350 snapshots in five days; maintenance job out of memory & \ref{les:storage}\\
+System integration & A service address that was right only on a laptop & \ref{les:integration}\\
+Performance & A container throttled in 80\% of its CPU periods & \ref{les:perf}\\
+Monitoring & A two-hour outage that no rule reported & \ref{les:monitor}\\
+Scaling & A pipeline that needs twice the memory of a laptop & \ref{les:scaling}\\
+Data quality and testing & Two engines that must agree on every minute & \ref{les:quality}\\
+Security & Five users on one public server & \ref{les:security}\\
+Fault tolerance & A restart budget that ran out three times & \ref{les:fault}\\\bottomrule
+\end{tabularx}\end{table}
+
+\input{lessons/01-ingestion}
+\input{lessons/02-spark}
+\input{lessons/03-eos}
+\input{lessons/04-window}
+\input{lessons/05-storage}
+\input{lessons/06-integration}
+\input{lessons/07-performance}
+\input{lessons/08-monitoring}
+\input{lessons/09-scaling}
+\input{lessons/10-quality}
+\input{lessons/11-security}
+\input{lessons/12-fault}
+
+\section{Lessons on Evaluation Method}
+The earlier studies of rule variants and of a first model on a short holdout left five shorter lessons, one from each role. They concern how to evaluate a detector and complement the engineering lessons above.
+\begin{description}\setlength{\itemsep}{2pt}
+\input{lessons/r1}
+\input{lessons/r2}
+\input{lessons/r3}
+\input{lessons/r4}
+\input{lessons/r5}
+\end{description}

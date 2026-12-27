@@ -1,0 +1,29 @@
+% !TeX program = pdflatex
+\documentclass[12pt,a4paper,oneside]{report}
+\input{style}
+\input{metadata}
+\draftfalse % Change to drafttrue to show editorial prompts.
+% \includeonly{chapters/05-detection}
+\begin{document}
+\hypersetup{pageanchor=false}
+\input{front/cover}
+\pagenumbering{roman}
+\hypersetup{pageanchor=true}
+\input{front/team}
+\clearpage
+{\setstretch{1.28}\tableofcontents\par}
+\input{front/abbreviations}\par
+\clearpage\pagenumbering{arabic}
+\include{chapters/01-introduction}
+\include{chapters/02-background}
+\include{chapters/03-architecture}
+\include{chapters/04-ingestion}
+\include{chapters/05-detection}
+\include{chapters/06-lakehouse}
+\include{chapters/07-serving}
+\include{chapters/08-deployment}
+\include{chapters/09-evaluation}
+\include{chapters/10-lessons}
+\include{chapters/11-conclusion}
+\input{references}
+\end{document}

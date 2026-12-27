@@ -1,0 +1,36 @@
+% !TeX root = ../main.tex
+\lesson{scaling}{9: Scaling Up on Purpose, and Keeping the Way Out Open}{Scaling}
+\lhead{Problem Description}
+\begin{lpoints}
+\lp{Context and background} The full pipeline has Kafka, two Flink jobs, Spark streaming and batch, Airflow, MinIO, PostgreSQL, MongoDB, Redis and the monitoring stack. Until 22 December each member ran parts of it on a laptop with a kind cluster.
+\lp{Challenges encountered} The pipeline needs 30 to 34~GB of memory and about 80~GB of disk for a week of data. The team's laptops have 16~GB.
+\lp{System impact} Nobody could run the whole flow. One member could run a replay only on a miniature Flink cluster, so integration problems between components stayed hidden until late.
+\end{lpoints}
+\lhead{Approaches Tried}
+\begin{lpoints}
+\lp{Approach 1: join several laptops into one cluster} This is the scale-out answer. \emph{Trade-off:} no new cost, but laptops sleep, move between networks and cannot run a stream continuously.
+\lp{Approach 2: managed cloud services} \emph{Trade-off:} they scale on demand and remove operations work, and they bill by usage, which a student budget cannot bound. The project also set out to run everything itself.
+\lp{Approach 3: one larger rented server with upstream Kubernetes} \emph{Trade-off:} a fixed price and a stable machine, with a hardware ceiling and a single point of failure.
+\end{lpoints}
+\lhead{Final Solution}
+\begin{lpoints}
+\lp{Solution} Approach 3: a single node with 12 virtual CPUs and 47~GB of memory. This is vertical scaling, against the default of the course, and Table~\ref{tab:scale} states what it costs and how the way out stays open.
+\lp{Implementation} Kubernetes is installed with kubeadm, and every workload is a Kubernetes object, so adding nodes changes no manifest. Resource planning was learned from an incident: Spark drivers each requested a full CPU, 98\% of the node's CPU was reserved while little was used, and new executors could not be scheduled. The system has no auto-scaling. The load of two symbols is steady, and on one node there is nothing to scale onto.
+\lp{Metrics and results} The node runs \livePods{} pods at 25\% CPU and 25 of 47~GB of memory, so about half of the machine is free for more symbols or a second executor.
+\end{lpoints}
+\begin{table}[htbp]\centering
+\caption{Vertical scaling as deployed and the horizontal path}\label{tab:scale}
+\begin{tabularx}{\linewidth}{@{}lXX@{}}\toprule
+ & \textbf{Deployed: scale-up} & \textbf{Path to scale-out}\\\midrule
+Nodes & One, a single point of failure & Three workers joined with kubeadm\\
+Kafka & 1 broker, 3 partitions per topic & 3 brokers, more partitions\\
+Flink & Parallelism 1 & Raise parallelism through a savepoint\\
+Spark & 1 executor per job & More executors, same job code\\
+Cost & Fixed monthly rent & Grows with each node\\\bottomrule
+\end{tabularx}\end{table}
+\lhead{Key Takeaways}
+\begin{lpoints}
+\lp{Technical insight} Scaling up trades simplicity for a hardware ceiling and a single point of failure (Lecture 1). To scale out a stream, Kafka partitions and Flink parallelism must grow together, because consumers beyond the partition count stay idle (Lecture 8).
+\lp{Best practice} Plan from requests, not from usage: the scheduler places pods by what they reserve. Keep the deployment portable so that the scaling decision can be revisited.
+\lp{Recommendation} Right-size the tool as well as the cluster. The model comparison trains on 744,651 rows with pandas inside one driver, because a cluster job would have cost more than it saved. Add a second node before adding auto-scaling.
+\end{lpoints}

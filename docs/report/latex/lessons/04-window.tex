@@ -1,0 +1,34 @@
+% !TeX root = ../main.tex
+\lesson{window}{4: A Watermark Built for Live Data Breaks a Bounded Replay}{Stream Processing (windowing, state management)}
+\lhead{Problem Description}
+\begin{lpoints}
+\lp{Context and background} Historical evaluation replays archived trades through the same Flink job that processes live data, with tumbling one-minute windows in event time. The replay topic has three partitions.
+\lp{Challenges encountered} The job reads the partitions at different speeds. With the periodic watermark of the live configuration, the fastest partition advanced event time and closed windows while a slower partition still held trades for those minutes.
+\lp{System impact} In one replay 7,157 trades were rejected as late. The features of the affected minutes were computed from part of their trades, so the evaluation would have scored a detector that the live system does not run.
+\end{lpoints}
+\lhead{Approaches Tried}
+\begin{lpoints}
+\lp{Approach 1: a larger out-of-orderness bound} \emph{Trade-off:} it needs no code change, and it only hides the problem until the gap between partitions exceeds the bound. In a replay at full speed that gap can be hours of event time.
+\lp{Approach 2: replay on a single partition} \emph{Trade-off:} the result is correct, but it tests a topology that production does not use and gives up parallel reads.
+\lp{Approach 3: no periodic watermark for bounded input} The job emits no watermark while reading and lets the terminal watermark, which arrives when every partition is exhausted, close all windows. \emph{Trade-off:} no output until the end, and every window stays in state.
+\end{lpoints}
+\lhead{Final Solution}
+\begin{lpoints}
+\lp{Solution} Approach 3 for bounded replay. The live job keeps its five-second watermark and thirty seconds of allowed lateness.
+\lp{Implementation} The job chooses the watermark strategy from its mode. Because all windows stay open until the input ends, the replay job uses the RocksDB state backend, which keeps state on disk. State names are kept stable between versions, so a checkpoint taken by an older build can still be restored.
+\lp{Metrics and results} Table~\ref{tab:window} compares the two strategies on the same input. Late trades fell from 7,157 to zero, and the three-partition run now equals the single-partition run feature for feature and alert for alert.
+\end{lpoints}
+\begin{table}[htbp]\centering
+\caption{Bounded replay on three partitions, before and after the change}\label{tab:window}
+\begin{tabularx}{.85\linewidth}{@{}Xrr@{}}\toprule
+ & \textbf{Periodic watermark} & \textbf{Terminal watermark}\\\midrule
+Trades rejected as late & 7,157 & 0\\
+Features equal to the single-partition run & no & 3,932 of 3,932\\
+Alerts equal to the single-partition run & no & 12 of 12\\\bottomrule
+\end{tabularx}\end{table}
+\lhead{Key Takeaways}
+\begin{lpoints}
+\lp{Technical insight} The watermark of an operator with several inputs is the minimum of its inputs, and a window fires when that watermark passes its end (Lecture 12). Bounded and unbounded inputs need different watermark policies even when the job is the same.
+\lp{Best practice} Route late records somewhere visible. The 7,157 trades were noticed only because the job counts them and writes them to a dead-letter topic. Choose the state backend by state size: memory for small live state, RocksDB for large state.
+\lp{Recommendation} Test a streaming job with the partition count of production. The start-up backlog of Lesson~1 was the same effect on the live path, and it was found later.
+\end{lpoints}

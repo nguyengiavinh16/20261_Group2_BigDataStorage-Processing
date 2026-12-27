@@ -1,0 +1,86 @@
+% !TeX root = ../main.tex
+\chapter{Batch Layer: Lakehouse, Spark and Graph Analytics}\label{ch:lakehouse}
+
+\section{Lakehouse Architecture}
+The batch layer serves two readers. A reviewer needs the full history behind an alert. The detector needs a small, recent reference value for each symbol and hour. The team keeps the history in Iceberg tables on object storage and exports selected values to Redis and MongoDB.
+
+\section{Object Storage}
+MinIO provides the distributed storage that HDFS provides in a Hadoop cluster, through the S3 API. It holds the Bronze files and the data and metadata files of every Iceberg table. A JDBC catalog in PostgreSQL records the current metadata pointer of each table. Each service has its own MinIO account with access to its own prefixes only.
+
+\section{Medallion Layers}
+\begin{description}\setlength{\itemsep}{2pt}
+\item[Bronze.] The archiver stores Kafka records as hourly gzip-compressed JSON lines. Historical loaders add the Binance archives unchanged. Nothing in Bronze is ever rewritten.
+\item[Silver.] Spark parses Bronze into typed rows and merges trades by event identifier, so a rerun inserts nothing. Malformed inputs go to a quarantine table with their original payload and Kafka position.
+\item[Gold.] Gold holds one-minute features, hourly volume baselines, pump cases, data-quality summaries and wallet risk.
+\end{description}
+Table~\ref{tab:tables} lists the main tables. The row counts include the historical days loaded for the labelled events.
+\begin{table}[htbp]\centering
+\caption{Main Iceberg tables, their partitioning and size on \measuredate}\label{tab:tables}
+\begin{tabularx}{\linewidth}{@{}lXr@{}}\toprule
+\textbf{Table} & \textbf{Partitioned by} & \textbf{Rows}\\\midrule
+\texttt{silver.trades} & day of event time, exchange & 40,039,835\\
+\texttt{silver.onchain\_transfers} & day of block time, token & 3,776,758\\
+\texttt{silver.labels} & label source & 1,666\\
+\texttt{gold.symbol\_features\_1m} & day of window start, exchange & 45,537\\
+\texttt{gold.symbol\_baseline} & as-of date & 816\\
+\texttt{gold.stream\_quality\_1m} & day of window start & 19,734\\
+\texttt{gold.pump\_cases} & none & 318\\\bottomrule
+\end{tabularx}\end{table}
+
+\section{Table Design and Partitioning}
+The partition columns are Iceberg hidden partitions. A table declares \texttt{days(event\_ts)}, and a query that filters on the timestamp is pruned to the matching days without naming a partition column. Every daily job filters on its target days, and the merge into Silver carries the same day filter, so a job reads only the partitions it can change.
+
+\section{Spark in the Project}\label{sec:spark}
+Spark runs every job of the batch layer on Kubernetes through the Spark operator. Table~\ref{tab:spark} maps the six groups of Spark techniques that the course requires to their use.
+\begin{table}[htbp]\centering
+\caption{Spark techniques and where the project uses them}\label{tab:spark}
+\begin{tabularx}{\linewidth}{@{}p{3.1cm}X@{}}\toprule
+\textbf{Group} & \textbf{Use in the project}\\\midrule
+Complex aggregations & Window functions \texttt{lag} and \texttt{lead} find gaps between consecutive minutes and between trade identifiers. \texttt{row\_number} keeps the latest state of each transfer. \texttt{percentile\_approx} gives the p95 ingest lag. A grouped \texttt{applyInPandas} is the custom aggregation that turns the trades of one symbol and day into minute features.\\
+Advanced transformations & Each table is built in stages: parse, reject, deduplicate, merge. Parsing and feature logic are pandas UDFs (\texttt{mapInPandas}, \texttt{applyInPandas}) that call plain Python functions shared with the speed layer.\\
+Join operations & Six broadcast joins attach small tables to large ones, for example minute prices to trades. Two broadcast variables carry price maps into UDFs. The merge of a day of trades into \texttt{silver.trades} and the graph joins are large-to-large joins, which Spark runs as sort-merge joins by default. The graph job runs thirteen rounds of joins and truncates the lineage after each round.\\
+Performance optimization & Partition pruning through hidden partitions and day filters. \texttt{persist} wherever a parsed dataset feeds several actions. Micro-batches are capped at 50,000 offsets.\\
+Streaming & A Structured Streaming job reads Kafka and merges into Iceberg with \texttt{foreachBatch} every 60 seconds. A second query aggregates quality counts in event-time windows with a 30-second watermark and writes them in append mode.\\
+Advanced analytics & Spark MLlib trains a gradient-boosted classifier and a KMeans model in a pipeline. The wallet graph runs iterative propagation and PageRank on DataFrames. Hourly baselines are means and standard deviations over a rolling window of days.\\\bottomrule
+\end{tabularx}\end{table}
+
+\subsection{Structured Streaming into the Lakehouse}
+The streaming job gives the batch layer a freshness of about one minute. Each micro-batch merges new trades into \texttt{silver.trades} by event identifier and recomputes only the minutes those trades touched. The Kafka offsets are stored in a checkpoint on MinIO. If a batch is replayed after a failure, the merge finds the same identifiers and inserts nothing, so the table receives each trade exactly once although Kafka delivers at least once. The trade query keeps no Spark state, because it recomputes from the table. The quality query keeps windowed state that the watermark bounds. The number of shuffle partitions is set to four and is fixed by the first checkpoint.
+
+Figure~\ref{fig:sparkq} lists the four queries of the job, and Figure~\ref{fig:sparktrades} shows the trade query: most micro-batches finish within 30 to 45 seconds. Figure~\ref{fig:sparkexec} shows the single executor that serves all four.
+\shot{\linewidth}{shots/spark-streaming-queries.png}{The four Structured Streaming queries in the Spark web interface}{sparkq}
+
+\shot{.72\linewidth}{shots/spark-trades-statistics.png}{Input rate, processing rate and batch duration of the trade query}{sparktrades}
+
+\shot{.9\linewidth}{shots/spark-executors.png}{Driver and executor of the streaming job in the Spark web interface}{sparkexec}
+
+The same pages exposed a fault. The trade batch that started at 18:49~UTC on 26 December never finished. One day later the driver still counted its last task as running, while the executor had no such task. The job has one executor core, so the other queries waited behind it, yet Kubernetes and the Spark operator reported the job as running. Figure~\ref{fig:sparkhang} shows the rates stopping. Trades kept arriving in Silver only through the nightly batch load, so for that period the lakehouse was up to a day behind the stream. The job was restarted from its checkpoint at 19:54~UTC on 27 December, and all of its queries completed new batches.
+\shot{\linewidth}{shots/grafana-spark-streaming.png}{Streaming queries on the Grafana flows dashboard. Processing stops shortly before 19:00 on 26 December.}{sparkhang}
+
+\subsection{Techniques Not Used}
+Three techniques from the course list are absent, and the report states this plainly.
+\begin{itemize}\setlength{\itemsep}{2pt}
+\item \textbf{Pivot and unpivot.} Every table is in long format, with one row per symbol and minute, and no reader needs a wide layout.
+\item \textbf{Bucketing.} Tables are partitioned by day and exchange. The only large equality join is the merge by event identifier, which the day filter already restricts to one partition.
+\item \textbf{Recorded execution plans.} The team chose broadcast joins by hand from known table sizes and did not save \texttt{explain} output. Reading the plans would confirm the join strategies and is listed as future work.
+\end{itemize}
+
+\section{Blockchain Transaction Graph}
+Figure~\ref{fig:graph} follows transfers into two stores. A directed edge carries the USD value moved between two wallets. The job drops self-transfers, applies the labels valid on the analysis date and starts from labelled seeds. It is written as iterative DataFrame joins: each round joins the edge table with the current state and checkpoints the result so that the lineage stays short.
+\evidence{graph.pdf}{Wallet analysis and the two export thresholds}{graph}
+
+Let $w_{uv}$ be the USD value from wallet $u$ to $v$, $I_v$ the total incoming value of $v$, and $E$ the set of exchanges. Seeds keep exposure one. For any other wallet with $I_v>0$, one propagation round gives
+\[
+ T_{k+1}(v)=\min\left(1,\;0.5\,\frac{\sum_{u\notin E} T_k(u)\,w_{uv}}{I_v}\right).
+\]
+The job runs three rounds and ten PageRank iterations. For example, a wallet that receives 40 of its 100 USD from a seed has exposure 0.20 after the first round. Exchanges can receive exposure but do not forward it, because an exchange pools the deposits of many customers. Redis receives scores of at least 0.10 for the detector, and MongoDB receives scores of at least 0.01 for investigation. The job is verified against small graphs whose paths can be checked by hand. On \measuredate{} it had not yet run on the server's transfers, so the wallet tables there were empty.
+
+\section{Workflow Orchestration}
+Airflow runs six workflows: the daily load of Binance archives, the Ethereum transfer load, the label refresh, the daily data-quality report, lakehouse maintenance at 03:00 and model retraining at 03:30. Each task submits a Spark application to the cluster. The trade load uses a Write, Audit, Publish gate. It writes a day to a branch of the Iceberg table, audits the branch, and merges the rows into the main branch only if the audit finds nothing. Otherwise the job fails and readers keep the old data. Figure~\ref{fig:flows} shows the workflow and table status on the monitoring dashboard.
+\shot{\linewidth}{shots/grafana-flows.png}{Batch workflows and Iceberg tables on the Grafana flows dashboard}{flows}
+
+Figure~\ref{fig:dagruns} lists the latest runs. All scheduled runs of 27 December succeeded.
+\shot{\linewidth}{shots/grafana-airflow-runs.png}{Latest Airflow workflow runs with start, end and duration}{dagruns}
+
+\section{Storage Maintenance}
+The streaming job commits to each table every minute, which creates many small files and snapshots. The maintenance workflow compacts small files, expires old snapshots and removes orphan files. Section~\ref{les:storage} discusses the trade-off.

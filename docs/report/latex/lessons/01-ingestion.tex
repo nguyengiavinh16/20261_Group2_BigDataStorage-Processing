@@ -1,0 +1,36 @@
+% !TeX root = ../main.tex
+\lesson{ingest}{1: One Feed, Two Time Units, and a Backlog That Looked Late}{Data Ingestion}
+\lhead{Problem Description}
+\begin{lpoints}
+\lp{Context and background} The platform ingests three kinds of source: WebSocket trade feeds from Binance and OKX, transfer logs from an Ethereum RPC endpoint, and daily Binance archives for historical events. Every record must end up in one canonical schema with event time in microseconds.
+\lp{Challenges encountered} Two problems appeared, and both were about time. Binance changed the timestamp unit of its archives: the GVTBTC file of 30 September 2020 uses milliseconds (1,175 trades), and the PEPEUSDT file of 20 November 2026 uses microseconds (109,252 trades). Then, when the pipeline was first deployed on 22 December, the normalizer started on a backlog. Its watermark followed the newest records, and the older ones behind it were treated as late.
+\lp{System impact} A parser that assumes one unit places a whole day in the wrong era, and a wrong timestamp in a live feed can push the watermark forward for everyone. The backlog sent 2.37 million trades, 8\% of all trades received, to the dead-letter queue in the first 22 hours (Table~\ref{tab:dlqsample}). Those trades never reached the detector or the Silver table.
+\end{lpoints}
+\begin{table}[htbp]\centering
+\caption{Sample of 160,000 records from each dead-letter topic}\label{tab:dlqsample}
+\begin{tabularx}{\linewidth}{@{}lXX@{}}\toprule
+ & \textbf{Normalizer DLQ} & \textbf{Detector DLQ}\\\midrule
+Records & 2,372,303 & 2,654,643\\
+Reasons in the sample & late event, 100\% & late event, 15 of 16 samples; duplicate, 1 of 16\\
+Written & 22 Dec 20:15 to 23 Dec 18:14 & mostly 22 and 23 Dec\\
+Behind the watermark & 2 to 107 minutes & hours\\
+Growth since 24 Dec & none & very slow\\\bottomrule
+\end{tabularx}\end{table}
+\lhead{Approaches Tried}
+\begin{lpoints}
+\lp{Approach 1: one fixed timestamp unit} The parser multiplies every timestamp by the same factor. \emph{Trade-off:} it is the simplest code and it is wrong for one of the two archive formats.
+\lp{Approach 2: infer the unit in each adapter} The adapter decides from the magnitude of the number whether it is seconds, milliseconds or microseconds. \emph{Trade-off:} it handles every archive, but it trusts the value and cannot catch a corrupt timestamp in a live feed.
+\lp{Approach 3: validate before assigning event time} Each timestamp is compared with the processing clock, and a value outside a safe range goes to the dead-letter queue before it can move the watermark. \emph{Trade-off:} one more check on every record, and a rule that must be loosened for historical replay.
+\end{lpoints}
+\lhead{Final Solution}
+\begin{lpoints}
+\lp{Solution} The team combined approaches 2 and 3. The data contract fixes microseconds in UTC for every canonical record, the adapters convert per source, and unsafe timestamps are rejected before watermark assignment.
+\lp{Implementation} A rejected record carries its reason, source topic, offset and original payload. The archiver stores raw records before normalization, so the trades rejected at start-up are still in Bronze and can be normalized again. Duplicates are handled by identity: every trade has an event identifier, the detector drops repeats before it aggregates, and Silver merges by the same identifier. An Ethereum transfer that changes state keeps its identity, and the batch job keeps its latest state. Every record carries a schema version.
+\lp{Metrics and results} Since 24 December the normalizer dead-letter queue has not grown, against a live rate of 39 trades per second. The detector queue grows very slowly. The start-up loss is known exactly because every rejected record was kept.
+\end{lpoints}
+\lhead{Key Takeaways}
+\begin{lpoints}
+\lp{Technical insight} A watermark cannot move backwards, so a timestamp must be validated before it becomes event time (Lecture 12). A job that starts on a backlog is reading bounded data with a policy meant for live data.
+\lp{Best practice} Keep what arrived before cleaning it. The lakehouse lecture calls Bronze the place where you prove what arrived (Lecture 14). Put units and time zones in the data contract.
+\lp{Recommendation} Read a reject count on a time axis: 8\% overall hid a rate of zero in steady operation. Start a new consumer either from the latest offset or with the bounded-input watermark of Lesson~4, and re-normalize the start-up rejects from Bronze.
+\end{lpoints}

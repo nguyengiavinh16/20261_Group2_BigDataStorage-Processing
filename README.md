@@ -107,7 +107,7 @@ batch/          Airflow DAGs, Spark jobs, Iceberg DDL, wallet graph, data-qualit
 ml/             training, evaluation, Spark MLlib retraining
 serving/        Kafka -> MongoDB sink, FastAPI service, web dashboard, model dashboard for Grafana
 infra/          Kubernetes manifests, Helm values, Grafana dashboards, cluster and VPS scripts
-docs/           architecture, data contracts, setup guides, decision records
+docs/           architecture, data contracts, setup guides, decision records, final report and slides
 ```
 
 ## Getting started
@@ -228,6 +228,8 @@ No secret is stored in the repository.
 
 | Document | Content |
 |---|---|
+| [Final report (PDF)](docs/report/CryptoGuard-report.pdf) | The project report; LaTeX source in [docs/report/latex/](docs/report/latex/) |
+| [Slides (PDF)](docs/report/CryptoGuard-slides.pdf) | The final presentation |
 | [docs/architecture.md](docs/architecture.md) | Paths, component map, design principles |
 | [docs/data-contracts.md](docs/data-contracts.md) | Messages, topics, keys, timestamps, reason codes |
 | [docs/source-notes.md](docs/source-notes.md) | Data sources and their pitfalls |

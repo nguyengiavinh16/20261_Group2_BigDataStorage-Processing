@@ -1,0 +1,81 @@
+% !TeX root = ../main.tex
+\chapter{Results and Evaluation}\label{ch:evaluation}
+
+\section{Questions}
+The evaluation answers three questions. Does the detector find labelled pumps? Do the speed layer and the batch layer compute the same numbers? How does the system behave in continuous operation? Each question has one table.
+
+\section{Detection Quality}
+Table~\ref{tab:models} in Chapter~\ref{ch:serving} compares the rule and six learned candidates on the 93 pump events of the test period. Table~\ref{tab:targets} sets the two detectors that are deployed against the initial targets. An event counts as detected when an alert for its symbol falls between ten minutes before and thirty minutes after the announcement.
+\begin{table}[htbp]\centering
+\caption{Initial targets and measured results}\label{tab:targets}
+\begin{tabularx}{\linewidth}{@{}Xlll@{}}\toprule
+\textbf{Target} & \textbf{Rule} & \textbf{Model} & \textbf{Met}\\\midrule
+Detect at least 60\% of labelled pumps & 18 of 93 (19\%) & 87 of 93 (94\%) & By the model\\
+Median delay after announcement at most 3 min & 1 min & 1 min & Yes\\
+At most 5 false alerts per day & 0 & 0.13 per day & Yes\\
+Feature published within 10 s of window end (p95) & \multicolumn{2}{l}{median 15 to 17 s, live} & No\\\bottomrule
+\end{tabularx}\end{table}
+
+The rule is precise and blind: every alert it raised was a real pump, and it missed four pumps in five. The model raised 114 alerts, of which 87 matched and 27 did not. An unmatched alert is a review candidate, because the label list contains only announced pumps. An earlier study on ten other events tuned variants of the rule and reached five of ten, and seven of its eight pump alerts matched a label. That study led the team to add look-back context and then a model, since no single threshold change found the pumps that build up over several minutes.
+
+\section{Agreement Between the Layers}\label{sec:correctness}
+A Lambda system is only as trustworthy as the agreement between its two paths. Table~\ref{tab:correct} lists the checks the team ran.
+\begin{table}[htbp]\centering
+\caption{Correctness checks between and within the layers}\label{tab:correct}
+\begin{tabularx}{\linewidth}{@{}Xl@{}}\toprule
+\textbf{Check} & \textbf{Result}\\\midrule
+Raw minute features, Flink against Spark, two replayed events & 2,624 of 2,624 equal\\
+Scored features, first event & 1,962 of 1,962 equal\\
+Scored features, second event & 594 of 662 equal\\
+Model context features, Flink state against pandas & maximum difference 0\\
+Bounded replay on three partitions against one partition & 3,932 features and 12 alerts equal\\
+Late trades in that replay, before and after the watermark fix & 7,157, then 0\\
+Alert identifiers after an injected restart, 5 writes & 5 before the fix, 4 after\\\bottomrule
+\end{tabularx}\end{table}
+
+The 68 scored features that differed all came from one cause. The stream had no stored baseline for those minutes and fell back to its moving average, while the batch job returned no baseline at all. Because the raw aggregates matched exactly, the difference could be traced to that one policy and not to the feature logic. Sections~\ref{les:eos}, \ref{les:window} and~\ref{les:quality} discuss the last three rows.
+
+\section{Operation on the Server}\label{sec:ops}
+Table~\ref{tab:ops} reports measurements from the running system between \liveSince{} and \measuredate. Latency and resource values cover the last 24 to 48 hours, which is how much history Prometheus keeps.
+\begin{table}[htbp]\centering
+\caption{Operational measurements on the server}\label{tab:ops}
+\begin{tabularx}{\linewidth}{@{}Xl@{}}\toprule
+\textbf{Measure} & \textbf{Value}\\\midrule
+Trades normalized since \liveSince & \liveTrades\\
+Mean trade rate over 24 hours & \liveRate{} per second\\
+Exchange event to normalized trade, p50 and p95 & 0.13 s and 0.24 s\\
+Window end to published feature, median in steady state & 15 to 17 s\\
+Window end to published feature, p95 in steady state & 21 to 104 s\\
+API response time, p50 and p95 & 3.5 ms and 386 ms\\
+Detector checkpoints completed and failed & 3,903 and 1\\
+Checkpoint duration, median and p95 & 0.7 s and 7.9 s\\
+Detector consumer lag, normal and worst case & about 1,300 and 818,360 records\\
+Node CPU and memory in use & 25\% and 25 of 47 GB\\
+Live alerts raised on BTC-USDT and ETH-USDT & 0\\\bottomrule
+\end{tabularx}\end{table}
+
+Three points stand out. First, the delay from window end to published feature misses the ten-second target. The watermark waits five seconds by design, and the remaining ten seconds have not yet been profiled. Second, the live detector raised no alert, which is expected: the two live symbols are the largest coins and did not move 15\% in a minute. Alerts were exercised through historical replay. Third, the detector stopped three times, and Table~\ref{tab:outages} gives the timeline from the logs. Figure~\ref{fig:lag} shows the consumer lag over the second outage.
+\begin{table}[htbp]\centering
+\caption{Detector outages. Times are UTC.}\label{tab:outages}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.9cm}*{3}{>{\raggedright\arraybackslash}X}@{}}\toprule
+ & \textbf{25 December} & \textbf{26 December} & \textbf{27 December}\\\midrule
+Cause & Direct buffer memory exhausted & Java heap exhausted & Trading surge, checkpoints timed out\\
+Automatic restarts & 05:23, 09:53, 10:02 & 04:07, 04:15, 04:26 & 18:13, 18:23, 18:35\\
+Job failed & 10:02:57 & 04:31:24 & 18:53:03\\
+Job resumed & 12:01:29 & 07:01:46 & 19:54:17\\
+Downtime & 1 h 59 min & 2 h 30 min & 1 h 01 min\\
+Last checkpoint & 7444 & 9348 & 13553\\
+Peak consumer lag & 818,360 & 575,572 & 383,520\\
+Change made & 4 GB and 384 MB off-heap & 8 GB & 2 CPUs\\\bottomrule
+\end{tabularx}\end{table}
+\shot{.85\linewidth}{shots/grafana-detector-lag.png}{Kafka consumer lag of the detector in Grafana}{lag}
+
+In the first two outages the job restored its state from the last checkpoint, rewound Kafka and processed the backlog, so no window was lost. Features for the affected minutes were published up to 3.3 hours late. Section~\ref{les:fault} explains why a job that recovers correctly still stayed down for two hours.
+
+The third outage had a different cause. Shortly before 18:00 trading surged: the minute from 17:58 alone held 14,593 BTC trades. The detector TaskManager reached its limit of one CPU and was throttled in more than 90\% of its scheduling periods (Figure~\ref{fig:outthree}). It could no longer finish a checkpoint within the ten-minute timeout, and each expired checkpoint counted as a failure. After three restarts the job gave up.
+
+The job resumed from checkpoint 13553 with two CPUs, and the extra CPU alone was not enough. It stalled again on the same minute, one more checkpoint expired at 20:05, and only then did it move on. The code explains the stall. A window accepts late trades for thirty seconds, and each late trade makes the detector recompute the whole minute, here about 14,700 trades. The backlog was cleared at 20:45, so features were published up to a little over two hours late, and no input was lost because Kafka still held it. Recomputing a late minute incrementally is the lasting fix and is not yet implemented. The table of measurements above was taken before this event.
+\shot{.95\linewidth}{shots/grafana-outage-27dec.png}{CPU throttling of the detector (top) and consumer lag (bottom) on 27 December}{outthree}
+
+\section{Threats to Validity}
+The labels contain announced pumps only, so some unmatched alerts may be real. The test events are small BTC-quoted coins from 2020 and 2021, while the live symbols are large coins in 2026. The operational numbers cover five days on one node. No sustained load test has been run, so the maximum throughput of the pipeline is unknown.

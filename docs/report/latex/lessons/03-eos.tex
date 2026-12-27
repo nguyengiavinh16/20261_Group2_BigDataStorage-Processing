@@ -1,0 +1,33 @@
+% !TeX root = ../main.tex
+\lesson{eos}{3: Exactly-Once Is a Design, Not a Flag}{Stream Processing (exactly-once, recovery)}
+\lhead{Problem Description}
+\begin{lpoints}
+\lp{Context and background} The detector emits alerts to Kafka, and a sink writes them to MongoDB for the investigator. Flink checkpoints its state and offsets every 30 seconds. Both Flink jobs write to Kafka with at-least-once delivery.
+\lp{Challenges encountered} If the job fails after an alert has left and before the next checkpoint, it restores the earlier state, processes the same window again and emits the same decision. Each emission generated a new identifier.
+\lp{System impact} An injected failure showed the effect: five writes produced five identifiers, and an investigator saw three alerts in a run that had two. A duplicated alert inflates every count built on it, including the evaluation.
+\end{lpoints}
+\lhead{Approaches Tried}
+\begin{lpoints}
+\lp{Approach 1: a transactional Kafka sink} Flink's two-phase commit gives exactly-once delivery to Kafka. \emph{Trade-off:} records become visible only when a checkpoint completes. With a 30-second interval an alert would wait up to 30 seconds, against a ten-second target, and a shorter interval raises checkpoint load.
+\lp{Approach 2: at-least-once with an upsert in the sink} The sink writes by alert identifier, so a repeat overwrites. \emph{Trade-off:} it is cheap and it was not enough, because the identifier was different on every emission.
+\lp{Approach 3: at-least-once with a stable identifier} The same decision must always carry the same identifier. \emph{Trade-off:} one extra lookup on the alert path and a dependency on a store outside Flink.
+\end{lpoints}
+\lhead{Final Solution}
+\begin{lpoints}
+\lp{Solution} Approach 3, combined with the upsert of approach 2. Delivery stays at-least-once, and the pair of producer and sink is idempotent.
+\lp{Implementation} The detector stores the identifier of each alert in Redis with an atomic set-if-absent that returns the existing value. The key is built from the run, exchange, case, window and rule version, so a retry of the same decision finds the first identifier and reuses it. The sink upserts by that identifier. If Redis is unavailable the alert is still sent with a new identifier and the error is counted, because losing an alert is worse than duplicating one.
+\lp{Metrics and results} Table~\ref{tab:eos} repeats the injected failure with the identity cache off and on. Five writes now yield four identifiers, and each run shows its two alerts.
+\end{lpoints}
+\begin{table}[htbp]\centering
+\caption{Effect of a stable alert identifier across an injected restart}\label{tab:eos}
+\begin{tabularx}{.8\linewidth}{@{}Xrrr@{}}\toprule
+\textbf{Identity cache} & \textbf{Writes} & \textbf{Distinct IDs} & \textbf{Alerts per run}\\\midrule
+Off & 5 & 5 & 3 and 2\\
+On & 5 & 4 & 2 and 2\\\bottomrule
+\end{tabularx}\end{table}
+\lhead{Key Takeaways}
+\begin{lpoints}
+\lp{Technical insight} A Flink checkpoint gives exactly-once only for state inside Flink. An external sink needs two-phase commit or an idempotent key (Lecture 12). Latency and transactional delivery trade against each other through the checkpoint interval.
+\lp{Best practice} The Kafka lecture states the default path: design handlers to be idempotent under at-least-once delivery, and treat exactly-once as a protocol plus application design (Lecture 8).
+\lp{Recommendation} Verify recovery where the reader sits, by counting identifiers and cases after a restart. A running pod proves nothing about duplicates.
+\end{lpoints}

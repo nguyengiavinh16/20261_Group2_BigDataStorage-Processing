@@ -1,0 +1,85 @@
+% !TeX root = ../main.tex
+\chapter{Machine Learning and Serving Layer}\label{ch:serving}
+
+\section{Machine Learning Objective}
+The model ranks Binance minutes for review. It must find pumps that the rule misses while keeping the number of alerts small enough for a person to read. Training a model and deploying it are separate decisions with separate checks.
+
+\section{Dataset and Labels}
+The labels are 314 announced pump events on Binance from the public list of La Morgia et al.\ \cite{labels}. The batch layer loads the trades of the days around each event and builds one-minute Gold features with the shared feature function. The split is chronological. The 221 events before 25 March 2020 are used for training and cross-validation. The 93 events from 25 March 2020 to January 2021 form the test period, together with 274 ordinary pair-days that contain no announced pump. A random split would put minutes of the same pump on both sides and leak the answer.
+
+\section{Features}
+The seven base features describe the current minute: price change, volume score, taker-buy share, log trade count, log volume ratio, high--low range and the deviation of the close from VWAP. Eleven context features describe the preceding six hours, for example the return over 15 and 60 minutes, the five-minute volume against the hourly norm and the largest volume score in the previous hour. They let the model see a pump building up over several minutes, which a rule on a single minute cannot.
+
+\section{Model Comparison and Selection}
+The daily retraining workflow trains every candidate on the same rows, labels and folds. It picks each candidate's threshold and the winner on out-of-fold scores from the training period. The test period plays no part in the choice. An alert counts once per symbol per sixty minutes. Table~\ref{tab:models} gives the test results of the run registered on 25 December 2026.
+\begin{table}[htbp]\centering
+\caption{Candidates on the 93 test events. Context means the eleven look-back features are included.}\label{tab:models}
+\begin{tabularx}{\linewidth}{@{}Xrrrr@{}}\toprule
+\textbf{Candidate} & \textbf{Detected} & \textbf{Alerts} & \textbf{False alerts} & \textbf{PR-AUC}\\\midrule
+Rule & 18 & 18 & 0 & n/a\\
+Isolation forest & 76 & 106 & 30 & 0.41\\
+Logistic regression & 85 & 130 & 45 & 0.54\\
+Random forest & 85 & 129 & 44 & 0.54\\
+XGBoost & 85 & 124 & 39 & 0.52\\
+Random forest with context & 83 & 107 & 24 & 0.78\\
+\textbf{XGBoost with context} & \textbf{87} & \textbf{114} & \textbf{27} & \textbf{0.76}\\\bottomrule
+\end{tabularx}\end{table}
+
+XGBoost \cite{xgboost} with context had the best cross-validation F1 score (0.86) and was selected. On the test period it detected 87 of 93 pumps, which is 94\%, and 76\% of its alerts were announced pumps. The rule detected 18 pumps and raised no false alert. The two context models roughly halve the false alerts of their counterparts without context, which shows that the look-back features carry most of the gain.
+
+\section{Registry, Promotion and Retraining}
+The workflow registers the winner in MLflow with its threshold, its feature list and the checksums of the training data. A gate then requires at least two test events, an event recall of at least 0.5 and at most five false alerts per day. By default the workflow is a dry run that registers the winner as \texttt{challenger}. A version that passes the gate can take the alias \texttt{champion}, and the member who reviews the comparison records the approval as tags on the version (Figure~\ref{fig:mlflow}). The detector follows the alias, so promoting or rolling back a model needs no redeployment.
+\shot{.8\linewidth}{shots/mlflow-model-gold.png}{The registered model and its champion alias in MLflow}{mlflow}
+
+Each retraining creates one parent run with a child run per candidate (Figure~\ref{fig:mlruns}). Figure~\ref{fig:mlrun} shows the winner of the run of 27 December. It detects 87 of 93 test events with 27 false alerts, the same result as the registered version.
+\shot{.9\linewidth}{shots/mlflow-runs.png}{Retraining runs in MLflow. The first one produced the registered version.}{mlruns}
+
+\shot{.9\linewidth}{shots/mlflow-champion-run.png}{Metrics of the selected candidate in the latest retraining run}{mlrun}
+
+\section{Model Inference in the Speed Layer}
+The detector computes the eleven context features from six hours of minute history kept in Flink keyed state. The batch layer computes the same features with pandas for training. A parity test feeds the same minutes to both implementations and requires identical values, and it reports a maximum difference of zero. The model therefore scores in production the numbers it was trained on.
+
+\section{Serving Architecture}
+A sink consumes the alert and feature topics and upserts them into MongoDB by identifier, where it also maintains cases. Feature documents expire after seven days through a TTL index. Redis holds the hourly baselines and the wallet risk lookup. A FastAPI service reads these stores and the MLflow registry, and it also serves the web terminal. The service documents its own routes at \texttt{/docs}.
+ Figure~\ref{fig:apidocs} shows that page. Figure~\ref{fig:termapi} shows a baseline as the batch layer leaves it in Redis and a minute feature as the API returns it.
+\shot{.8\linewidth}{shots/api-docs.png}{Interactive documentation of the CryptoGuard API}{apidocs}
+
+\shot{.9\linewidth}{shots/term-api.png}{A baseline in Redis and one minute feature from the API}{termapi}
+
+\shot{\linewidth}{shots/grafana-serving.png}{API requests and sink messages over 24 hours in Grafana}{servingdash}
+
+\section{Web Terminal}\label{sec:terminal}
+The analyst works in one web page, the CryptoGuard terminal, which the API serves at \texttt{/terminal/}. It is plain JavaScript, and the serving image builds it into a single HTML file. The site root opens it. Table~\ref{tab:terminal} lists its pages and separates two kinds of data. Live data comes from the API. Historical data is a snapshot embedded in the page, exported from the Gold features and the registered model. The export recomputes the test results and stops if they differ from those stored with the model.
+\begin{table}[htbp]\centering
+\caption{Pages of the terminal and the data behind them}\label{tab:terminal}
+\begin{tabularx}{\linewidth}{@{}lXX@{}}\toprule
+\textbf{Page} & \textbf{Question it answers} & \textbf{Data source}\\\midrule
+Monitor, live & What are BTC and ETH doing now, and has the detector raised an alert? & \texttt{GET /symbols/\{symbol\}/features} and \texttt{GET /alerts}, every 20 seconds\\
+Monitor, replay & How would a pump have appeared minute by minute? & Snapshot of selected test days\\
+Alerts & Which alerts were raised in the test period, and were they real? & Snapshot of the test period\\
+Case & Why did the rule and the model react to this event? & Snapshot of the test period\\
+Pump insights & How do pumps usually unfold? & Snapshot of the 314 labelled events\\
+Model & Which model is deployed, and how good is it? & \texttt{GET /models/pump} and the snapshot\\\bottomrule
+\end{tabularx}\end{table}
+
+\subsection{Monitor}
+The Monitor page is the starting point. The left column ranks the pairs by model score. The centre shows one-minute candles with volume, buy share and the model score. The right column lists the alerts and explains the selected one. In replay the analyst moves through a test day and jumps from alert to alert. Figure~\ref{fig:uimonitor} shows the QLC-BTC pump of 6 January 2021, thirteen minutes after the alert. The rule met three of its four conditions, because the buy share was 70\% where it needs 75\%, and stayed silent. The model scored the minute 0.988, above its threshold of 0.941.
+\shot{\linewidth}{ui-monitor.png}{Monitor page replaying the QLC-BTC pump of 6 January 2021}{uimonitor}
+
+Live mode uses the same layout with the features that the Flink detector publishes (Figure~\ref{fig:uilive}). Alert marks in this mode are the alerts of the running detector, not a calculation in the browser. The score shown for BTC and ETH is indicative only, for the reason given in Section~\ref{sec:modellimits}.
+\shot{.9\linewidth}{ui-live.png}{Monitor page in live mode, read from the API on \measuredate}{uilive}
+
+\subsection{Alerts and Cases}
+The Alerts page (Figure~\ref{fig:uialerts}) lists the alerts of the test period and the announced pumps that both detectors missed. Each row shows which detector reacted, the peak within an hour and whether the event is in the public list of announced pumps. A row opens the case page (Figure~\ref{fig:uicase}), which shows the event in full. The bars on its right side come from the model itself: each gives the contribution of one feature to the score, so the analyst can see what drove the decision.
+\shot{.9\linewidth}{ui-alerts.png}{Alerts page of the terminal}{uialerts}
+\shot{.9\linewidth}{ui-case.png}{Case page for the NXS-BTC event of 25 March 2020. The rule met three of four conditions and stayed silent. The model raised the alert.}{uicase}
+
+\subsection{Pump Insights and Model}
+The Pump insights page (Figure~\ref{fig:uiinsights}) summarizes the 314 labelled events. The median pump rises 20\%, and 74\% of pumps peak within two minutes of the announcement. This is the business reason for a speed layer: a result that arrives an hour later describes a price that has already fallen back. The Model page (Figure~\ref{fig:uimodel}) reads the champion version from the registry and shows how the number of detected pumps and the share of correct alerts change with the threshold.
+\shot{.9\linewidth}{ui-insights.png}{Pump insights page: price path around the announcement and return by entry minute}{uiinsights}
+\shot{.9\linewidth}{ui-model.png}{Model page: champion version, test results and the effect of the alert threshold}{uimodel}
+
+Three outputs have an API route but no page yet: the market summary, the wallet risk and graph, and the daily data-quality report. Grafana serves the operational dashboards described in Chapter~\ref{ch:deployment}.
+
+\section{Model Limitations}\label{sec:modellimits}
+The model is trained on pumps of small BTC-quoted coins from 2018 to 2021. The live watchlist is BTC-USDT and ETH-USDT, which did not pump in the five days observed, so the live topic carried no alert and the model has no live labelled result. The promotion was approved by one member. A second, independent review and a symbol list closer to the training data are the next steps.

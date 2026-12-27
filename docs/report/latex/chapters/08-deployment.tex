@@ -1,0 +1,64 @@
+% !TeX root = ../main.tex
+\chapter{Infrastructure, Deployment and Observability}\label{ch:deployment}
+
+\section{Deployment Environment}
+The system runs on one rented virtual server with 12 virtual CPUs, 47~GB of memory and 200~GB of NVMe storage, under Ubuntu 24.04. Kubernetes 1.36 is installed with kubeadm on containerd, with flannel for pod networking and a local-path provisioner for volumes. The full pipeline needs 30 to 34~GB of memory, and the team's laptops have 16~GB, which is why the team moved from laptop clusters to this server on 22 December 2026. Container images are built on the server with BuildKit straight into the containerd image store, so the cluster needs neither a Docker daemon nor a registry.
+
+\section{Cluster Layout}
+Every component is a Kubernetes object: Strimzi resources for Kafka, FlinkDeployments, SparkApplications, Helm releases and plain Deployments. Table~\ref{tab:ns} lists the seven application namespaces. On \measuredate{} the node ran \livePods{} pods, of which \liveAppPods{} belonged to the application.
+\begin{table}[htbp]\centering
+\caption{Application namespaces on the server}\label{tab:ns}
+\begin{tabularx}{\linewidth}{@{}lXr@{}}\toprule
+\textbf{Namespace} & \textbf{Workloads} & \textbf{Pods}\\\midrule
+\texttt{cg-ingest} & Collectors for Binance, OKX and Ethereum; archiver & 4\\
+\texttt{cg-kafka} & Strimzi operator, Kafka 4.3 broker in KRaft mode, exporter & 4\\
+\texttt{cg-stream} & Flink operator, normalizer and detector (Flink 1.20) & 6\\
+\texttt{cg-batch} & Spark operator, Airflow, MLflow, streaming lakehouse job & 8\\
+\texttt{cg-storage} & MinIO, PostgreSQL 16 & 2\\
+\texttt{cg-serving} & MongoDB 7.0, Redis 7.2, sink, FastAPI & 6\\
+\texttt{cg-monitoring} & Prometheus, Grafana, Loki, Alloy & 7\\\bottomrule
+\end{tabularx}\end{table}
+
+Figure~\ref{fig:pods} lists the running pods of the project.
+\shot{.72\linewidth}{shots/term-pods.png}{Running pods of the project on the server. Restart and age columns are omitted.}{pods}
+
+\subsection{Development Environment and Layouts}
+Laptops run the same manifests on a kind cluster for development. One variable selects the cluster driver, and the commands stay the same. There are two layouts. The single layout, with one Kafka broker and a replication factor of one, is the one deployed. The high-availability layout, with three workers, three brokers, a replication factor of three and two in-sync replicas, exists as manifests and needs three nodes, which the server does not have.
+
+\section{Environment-Specific Configuration}
+Configuration is layered. A base file holds every default, a profile file overrides it for an environment, and environment variables override both. Table~\ref{tab:config} shows what each layer sets.
+\begin{table}[htbp]\centering
+\caption{Configuration layers}\label{tab:config}
+\begin{tabularx}{\linewidth}{@{}lX@{}}\toprule
+\textbf{Layer} & \textbf{What it sets}\\\midrule
+Base file & All defaults: topics, detector thresholds, model gate, addresses as seen from a laptop\\
+Local profile & The deployed profile: 3 partitions, replication 1, two symbols, a budget of 7 historical days, Flink parallelism 1, one Spark executor of 2~GB\\
+Cloud profile & A larger profile kept for reference: 6 partitions, replication 3, four exchanges, Flink parallelism 4, four Spark executors of 6~GB. It is not deployed\\
+Environment variables & Overrides of the form \texttt{CG\_<SECTION>\_\_<KEY>}, set from a ConfigMap in each manifest. In-cluster addresses are Kubernetes Service names\\
+Kubernetes Secrets & Passwords and access keys. None is stored with the code\\\bottomrule
+\end{tabularx}\end{table}
+
+\section{Resource Allocation}
+Each workload declares requests and limits. The normalizer TaskManager has 1.5 CPUs and 1.5~GB. The detector TaskManager has two CPUs and 8~GB, of which 384~MB is reserved for off-heap memory. Spark executors have 2~GB of heap and 2~GB of overhead for Python workers, and Spark drivers request a quarter of a CPU. Over the 24 hours before the measurement the node used 25\% of its CPU and 25 of its 47~GB of memory. Each of these numbers was changed after an incident, and Sections~\ref{les:spark}, \ref{les:perf} and~\ref{les:fault} explain why.
+
+\section{Access and Security}
+Only the SSH port is open to the Internet. Service ports are bound to the loopback address, and members reach the web interfaces through SSH tunnels. Each member has a personal Linux account and a Kubernetes client certificate, and role-based access control lets each role write only to its own namespaces. The API server keeps an audit log for seven days. Section~\ref{les:security} covers this design.
+
+\section{Monitoring and Logging}
+Prometheus scrapes every component through pod monitors: Kafka and its exporter, both Flink jobs, the collectors, the sink, the API and an exporter for Airflow and Iceberg. Grafana is the single place to look. Its dashboards are provisioned from code and cover the platform, Kafka, the pipeline, the batch flows, operations and logs. Figure~\ref{fig:pipeline} shows the Flink panels of the pipeline dashboard and Figure~\ref{fig:platform} the resources used by each namespace.
+\shot{.95\linewidth}{shots/grafana-flink-jobs.png}{Flink panels of the pipeline dashboard over 24 hours: running jobs, direct memory, records per second and backpressure}{pipeline}
+\shot{.95\linewidth}{shots/grafana-platform.png}{CPU and memory by namespace on the platform dashboard over 24 hours}{platform}
+
+Loki stores the logs of every pod, collected by Alloy, so a failure can be traced after the pod is gone. Nine alert rules watch pods, the Flink jobs, Kafka consumer lag, node memory and the Airflow workflows (Figure~\ref{fig:alerts}). The rules are evaluated and shown in Grafana. No notification channel is configured yet, so an alert is visible only to someone who opens Grafana.
+\shot{\linewidth}{shots/grafana-alert-rules.png}{The nine alert rules provisioned in Grafana}{alerts}
+
+Figure~\ref{fig:opsdash} shows the operations dashboard, which combines workflow state, pod health and log volume. Figure~\ref{fig:promtargets} shows the scrape targets behind the metrics.
+\shot{\linewidth}{shots/grafana-ops.png}{Operations dashboard: workflow state, pod health and log lines}{opsdash}
+
+\shot{.74\linewidth}{shots/prometheus-targets.png}{Scrape targets of the project components in Prometheus}{promtargets}
+
+\section{Deployment Automation and Reproducibility}
+One set of commands covers every step: a preflight check, cluster bootstrap, one target per component group, image builds, a smoke test, and backup and restore of PostgreSQL and MinIO. Kafka topics are generated from the topic registry. Image and chart versions are pinned in one file.
+
+Every change is built and tested before it can be merged. Figure~\ref{fig:cirun} shows one run with its four jobs: unit tests and style checks, validation of the manifests, detector tests on a real Flink runtime and Spark MLlib tests.
+\shot{.7\linewidth}{shots/ci-run.png}{A continuous integration run with its four jobs}{cirun}

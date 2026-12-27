@@ -2,6 +2,8 @@
 internal/
 AGENTS.md
 CLAUDE.md
+# Local drafts of the report and slides; the final versions are in docs/report/
+/report/
 
 # Python
 __pycache__/

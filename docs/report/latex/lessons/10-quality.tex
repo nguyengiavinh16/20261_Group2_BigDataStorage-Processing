@@ -1,0 +1,38 @@
+% !TeX root = ../main.tex
+\lesson{quality}{10: One Minute, Two Engines, One Number}{Data Quality and Testing}
+\lhead{Problem Description}
+\begin{lpoints}
+\lp{Context and background} A one-minute feature is computed twice: in Flink, to raise alerts, and in Spark, to keep history and train the model. This duplication is the classic weakness of a Lambda architecture.
+\lp{Challenges encountered} The two engines differ in how they group, order and time data. A small difference, such as the order of two trades with the same timestamp, changes the open and close price of a minute.
+\lp{System impact} If the paths disagree, the model is trained on numbers it will never see in production, and nothing reports it. Detection quality measured on history would not carry over to live data.
+\end{lpoints}
+\lhead{Approaches Tried}
+\begin{lpoints}
+\lp{Approach 1: compare final scores} \emph{Trade-off:} one comparison, and when it fails it does not say which layer is wrong.
+\lp{Approach 2: compare layer by layer} The set of trades first, then raw aggregates, then the baseline, then the score. \emph{Trade-off:} more comparisons to write, and each failure points at one layer.
+\lp{Approach 3: one feature function for both engines} Both engines call the same plain Python function, and a test compares the two paths. \emph{Trade-off:} Spark must run Python through pandas UDFs, which costs the memory described in Lesson~2.
+\end{lpoints}
+\lhead{Final Solution}
+\begin{lpoints}
+\lp{Solution} Approaches 2 and 3 together (Figure~\ref{fig:onefn}).
+\lp{Implementation} The feature logic is a pure function with unit tests, and Flink and Spark only wire input and output around it. The four testing topics stand as follows. \emph{Validation}: new Silver data is written to a branch, audited and published only if the audit passes, and malformed rows go to quarantine. The team wrote these checks in Spark and did not use dbt or Great Expectations. \emph{Unit testing}: about a hundred test files cover the pure functions, and every producer test validates its output against the JSON Schema. \emph{Integration testing}: continuous integration runs four jobs, one of them with a real Flink runtime. \emph{Performance testing}: none beyond a small latency simulation, which is a gap.
+\lp{Metrics and results} On two replayed events all 2,624 raw features matched. The remaining 68 differences in scored features were isolated to one cause, the baseline fallback (Table~\ref{tab:correct}). The model's look-back features have their own parity test, with a maximum difference of zero.
+\end{lpoints}
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\footnotesize,>={Stealth[length=2mm]},
+ box/.style={draw,rounded corners=2pt,align=center,minimum height=9mm,minimum width=34mm,fill=white}]
+\node[box,fill=black!8] (fn) at (0,0) {Shared feature function\\(plain Python, unit tested)};
+\node[box] (flink) at (-4.6,-1.7) {Flink detector\\keyed window};
+\node[box] (spark) at (4.6,-1.7) {Spark job\\\texttt{applyInPandas}};
+\node[box,minimum width=50mm] (cmp) at (0,-3.3) {Parity test: 2,624 of 2,624 equal};
+\draw[->] (fn) -| (flink); \draw[->] (fn) -| (spark);
+\draw[->] (flink) |- (cmp); \draw[->] (spark) |- (cmp);
+\end{tikzpicture}
+\caption{One feature function for the speed layer and the batch layer}\label{fig:onefn}
+\end{figure}
+\lhead{Key Takeaways}
+\begin{lpoints}
+\lp{Technical insight} Agreement between two engines is a property that must be tested, because their defaults differ. Comparing raw aggregates before derived scores makes a difference point at one layer.
+\lp{Best practice} This is the streaming lakehouse lab in practice: one cleaning function for batch and stream. A quality gate must fail closed, with no silent publish (Lecture 14). Split labelled data by time and never at random, or minutes of one event leak across the split (Lecture 13).
+\lp{Recommendation} Keep logic in pure functions so that it can be tested without a cluster. Add a sustained load test, which the project still lacks.
+\end{lpoints}

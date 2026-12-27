@@ -1,0 +1,27 @@
+% !TeX root = ../main.tex
+\lesson{fault}{12: Three Restarts, Then the Job Gives Up}{Fault Tolerance}
+\lhead{Problem Description}
+\begin{lpoints}
+\lp{Context and background} The detector checkpoints to MinIO every 30 seconds and restores from the latest checkpoint after a failure. Its restart strategy was fixed-delay: three attempts, five seconds apart.
+\lp{Challenges encountered} The budget counts restarts over the life of the job, not consecutive ones. On 25 December the job ran out of direct buffer memory. It restarted at 05:23, 09:53 and 10:02 and recovered each time within seconds. The fourth failure, 43 seconds later, exhausted the budget.
+\lp{System impact} The job went to the failed state and stayed there for one hour and 59 minutes, and lag reached 818,360 records. The next day the same sequence, this time from heap exhaustion, cost two and a half hours (Table~\ref{tab:outages} and Figure~\ref{fig:restarts}). Features for those hours were published up to three hours late.
+\end{lpoints}
+\shot{.78\linewidth}{shots/grafana-flink-checkpoints.png}{Failed checkpoints and restarts of the Flink jobs over two days}{restarts}
+\lhead{Approaches Tried}
+\begin{lpoints}
+\lp{Approach 1: more attempts with a fixed delay} \emph{Trade-off:} it buys time and still runs out when the cause persists.
+\lp{Approach 2: exponential delay, as the normalizer uses} The job keeps retrying with growing pauses. \emph{Trade-off:} it heals a transient fault by itself, and it can hide a persistent one unless an alert reports the restarts.
+\lp{Approach 3: remove the root cause and alert on a stopped job} \emph{Trade-off:} it fixes this fault only. The next unknown fault meets the same three-restart budget.
+\end{lpoints}
+\lhead{Final Solution}
+\begin{lpoints}
+\lp{Solution} Approach 3 so far. Moving the detector to exponential delay is proposed and not yet deployed.
+\lp{Implementation} The TaskManager received 4~GB with 384~MB off-heap after the first outage and 8~GB after the second. Three alert rules now watch the Flink jobs (Lesson~8). The other fault-tolerance topics are weaker. \emph{Replication}: Kafka runs one broker with a replication factor of one, and MinIO and PostgreSQL are single instances. On 27 December the broker was killed at its 2~GB memory limit while diagnostic consumers ran inside its pod. It restarted at once, but every producer and consumer lost its connection. The layout with three brokers, a replication factor of three and two in-sync replicas exists only as manifests. \emph{Backup}: targets exist to dump and restore PostgreSQL and MinIO, but no restore drill has been run and no copy leaves the server. \emph{Disaster recovery}: Silver and Gold can be rebuilt from Bronze, and Bronze sits on the same disk.
+\lp{Metrics and results} Recovery itself worked as designed. The job restored checkpoints 7444 and 9348, rewound Kafka and cleared backlogs of 818,360 and 575,572 records, because Kafka still held the input. No window was lost. After the second change the job ran for 35 hours without a restart. Then a surge in trading drove it to its CPU limit, checkpoints expired, and the same budget ran out a third time. That outage lasted 1 hour and 1 minute, and the backlog of 383,520 records was cleared 51 minutes after the restart (Section~\ref{sec:ops}).
+\end{lpoints}
+\lhead{Key Takeaways}
+\begin{lpoints}
+\lp{Technical insight} The restart policy decides whether a transient fault becomes an outage. A checkpoint helps only while the source can still be replayed (Lecture 12), and here that window is 72 hours for raw topics and 168 hours for canonical topics.
+\lp{Best practice} The Kafka lecture recommends a replication factor of three with two in-sync replicas (Lecture 8). With a factor of one, losing the broker loses whatever the archiver has not yet written. An immutable master dataset makes every view recomputable (Lecture 9), provided the master dataset itself survives.
+\lp{Recommendation} Use exponential delay together with an alert on restarts, and leave CPU headroom for a surge. Run one restore drill and keep one copy of Bronze off the server.
+\end{lpoints}

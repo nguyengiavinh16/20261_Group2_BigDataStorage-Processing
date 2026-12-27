@@ -1,0 +1,33 @@
+% !TeX root = ../main.tex
+\lesson{integration}{6: Inside a Pod, localhost Is the Pod}{System Integration}
+\lhead{Problem Description}
+\begin{lpoints}
+\lp{Context and background} About twenty services call each other: collectors, Kafka, two Flink jobs, Spark jobs, MinIO, PostgreSQL, MongoDB, Redis, MLflow, Airflow and the API. The same code runs on a laptop and on the server.
+\lp{Challenges encountered} The API read the local configuration profile, in which MLflow is at \texttt{localhost:30500}. That address is right on a laptop, where it reaches the service through a node port. Inside a pod it points at the pod itself. An earlier failure had the same shape: when the server was first hardened, the firewall blocked the pod network \texttt{10.244.0.0/16}.
+\lp{System impact} The model endpoint could not read the registry, so the model page had no live data. In the firewall case pods could not reach the Kubernetes API server, the Strimzi operator timed out and Kafka never started, which stopped the whole pipeline.
+\end{lpoints}
+\lhead{Approaches Tried}
+\begin{lpoints}
+\lp{Approach 1: addresses in code} \emph{Trade-off:} nothing to configure, and one build per environment.
+\lp{Approach 2: one complete configuration file per environment} \emph{Trade-off:} easy to read, but the files drift apart. This is exactly how the bug arose: a value correct in one file was read in another environment.
+\lp{Approach 3: defaults in a file, overrides from the environment} Each manifest sets environment variables from a ConfigMap, and every in-cluster address is a Kubernetes Service name. \emph{Trade-off:} the effective value is spread over two places and must be checked in the running pod.
+\end{lpoints}
+\lhead{Final Solution}
+\begin{lpoints}
+\lp{Solution} Approach 3. Table~\ref{tab:addr} shows the two addresses of one service.
+\lp{Implementation} The API manifest sets the MLflow address, and the firewall allows the pod network. The four integration topics of the course map to the system as follows. \emph{Service discovery} is Kubernetes DNS. \emph{Error handling} uses dead-letter topics with reasons, a restart policy on each Flink job and one retry after 15 minutes in the retraining workflow. \emph{Circuit breaker}: the system has none. It uses short timeouts with a fallback: without Redis the detector still emits alerts, without a baseline it uses a moving average, and without a model it runs the rule. \emph{Load balancing} is by Kafka partition. The trade topic has three partitions keyed by symbol, but every job runs with parallelism one, so no load is shared yet.
+\lp{Metrics and results} The model endpoint now returns the champion version from the registry on the server. When the registry cannot be read it answers that the registry is unavailable, and the page shows stored data.
+\end{lpoints}
+\begin{table}[htbp]\centering
+\caption{The same service seen from two places}\label{tab:addr}
+\begin{tabularx}{.85\linewidth}{@{}Xl@{}}\toprule
+\textbf{Caller} & \textbf{Address of MLflow}\\\midrule
+A laptop, through an SSH tunnel to the node port & \texttt{localhost:30500}\\
+A pod in the cluster & \texttt{cg-mlflow.cg-batch:5000}\\\bottomrule
+\end{tabularx}\end{table}
+\lhead{Key Takeaways}
+\begin{lpoints}
+\lp{Technical insight} An address is relative to who is calling. The Kafka lab shows the same thing with two listeners, one for clients inside the network and one for clients outside.
+\lp{Best practice} In Kubernetes, services find each other by Service name, and configuration belongs in ConfigMaps (Kubernetes lab). A component whose dependency fails should degrade and say so.
+\lp{Recommendation} After any network or security change, run the whole flow end to end. Add a real circuit breaker only where a slow dependency sits on the hot path. Here that is the Redis lookup in the detector.
+\end{lpoints}

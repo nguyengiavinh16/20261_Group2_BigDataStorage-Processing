@@ -1,0 +1,88 @@
+% !TeX root = ../main.tex
+\chapter{Data Acquisition and Normalization}\label{ch:ingestion}
+
+\section{Data Sources}
+The platform reads three kinds of source, each through its own adapter.
+\begin{description}\setlength{\itemsep}{2pt}
+\item[Exchange trades.] Collectors subscribe to the public WebSocket trade feeds of Binance and OKX for BTC-USDT and ETH-USDT. Collectors for Coinbase and Kraken are implemented but produced no data in the period reported here. Figure~\ref{fig:ingest} shows the message rate of each source.
+\item[Ethereum transfers.] A collector reads token transfer logs and new block headers from an Ethereum RPC endpoint. A transfer can be pending, confirmed or removed after a chain reorganization, and each state change is a new event with the same identity.
+\item[Historical archives.] Daily Binance Vision trade archives supply the days around labelled pump events. A replay producer can publish them to separate replay topics under a run identifier.
+\end{description}
+
+\shot{.62\linewidth}{shots/grafana-ingest.png}{Messages per second by source over 24 hours on the pipeline dashboard}{ingest}
+
+\section{Ingestion Architecture}
+A collector wraps each payload with source metadata and sends it to a raw Kafka topic. The PyFlink normalizer resolves the symbol, interprets the trade direction, converts units and emits a canonical event. Figure~\ref{fig:capture} follows one raw input through two independent consumers: the normalizer and the archiver.
+\evidence{capture.pdf}{Normalization and archival of a raw exchange trade}{capture}
+
+The archiver writes compressed hourly files of every raw and canonical record, including records the normalizer rejects. This is the master dataset of the Lambda design. A reviewer can compare any rejection with the original exchange payload.
+ Figure~\ref{fig:miniobronze} shows the bucket in the object store console, with one folder per archived topic.
+\shot{\linewidth}{shots/minio-bronze.png}{The lake bucket in the object store console: top-level folders (left) and archived Kafka topics in Bronze (right)}{miniobronze}
+
+The normalizer itself is a PyFlink job with two independent branches, one for trades and one for Ethereum transfers (Figure~\ref{fig:normjob}). By 27 December it had completed 9,268 checkpoints with one failure since its start on 24 December (Figure~\ref{fig:normchk}).
+\shot{.88\linewidth}{shots/flink-normalizer-job.png}{Job graph of the normalizer in the Flink web interface}{normjob}
+
+\shot{.88\linewidth}{shots/flink-normalizer-checkpoints.png}{Checkpoints of the normalizer in the Flink web interface}{normchk}
+
+\section{Kafka Topic Design and Partitioning}
+The topic registry defines 15 topics. Raw trade topics are keyed by the native symbol. Canonical trades and minute features are keyed by the normalized symbol, and alerts by the case identifier. All trades of one symbol therefore reach the same partition in order, which is what a keyed window needs. No order is implied across partitions. Table~\ref{tab:contracts} lists the topics in use with their producer, key and retention on the server, where the replication factor is one. The dead-letter topics have one partition and all others three. Table~\ref{tab:topics} gives the volume per topic.
+\begin{table}[htbp]\centering
+\caption{Kafka topics, keys and retention}\label{tab:contracts}
+\begin{tabularx}{\linewidth}{@{}lXlr@{}}\toprule
+\textbf{Topic} & \textbf{Producer} & \textbf{Key} & \textbf{Hours}\\\midrule
+\texttt{raw.trades.binance.v1} & Collector & Native symbol & 72\\
+\texttt{raw.trades.okx.v1} & Collector & Native symbol & 72\\
+\texttt{raw.eth.transfers.v1} & Collector & Token address & 72\\
+\texttt{canonical.trades.v1} & Normalizer & Symbol & 168\\
+\texttt{canonical.onchain\_transfers.v1} & Normalizer & Token address & 168\\
+\texttt{features.symbol\_1m.v1} & Detector & Symbol & 168\\
+\texttt{alerts.v1} & Detector & Case ID & 720\\
+\texttt{dlq.normalizer.v1} & Normalizer & Source topic & 336\\
+\texttt{dlq.detector.v1} & Detector & Source topic & 336\\\midrule
+\texttt{replay.canonical.trades.v1} & Replay producer & Symbol & 72\\
+\texttt{replay.features.symbol\_1m.v1} & Detector, replay & Symbol & 72\\
+\texttt{replay.alerts.v1} & Detector, replay & Case ID & 168\\\bottomrule
+\end{tabularx}\end{table}
+
+The three replay topics mirror the live ones. Every replayed record carries a run identifier, so historical and live records never share a topic. The remaining three registered topics belong to Coinbase, Kraken and order-book depth, which are not collected. Figure~\ref{fig:termkafka} shows one topic and the position of the normalizer on the running broker, and Figure~\ref{fig:kafkadash} the broker over 24 hours.
+\shot{\linewidth}{shots/term-kafka.png}{Partitions of the canonical trade topic and offsets of the normalizer, from the Kafka command-line tools}{termkafka}
+
+\shot{\linewidth}{shots/grafana-kafka.png}{Kafka dashboard over 24 hours: throughput and consumer lag}{kafkadash}
+\begin{table}[htbp]\centering
+\caption{Records per topic from \liveSince{} to \measuredate}\label{tab:topics}
+\begin{tabularx}{\linewidth}{@{}lXr@{}}\toprule
+\textbf{Topic} & \textbf{Content} & \textbf{Records}\\\midrule
+\texttt{raw.trades.binance.v1} & Binance trades as received & 28,530,579\\
+\texttt{raw.trades.okx.v1} & OKX trades as received & 2,312,544\\
+\texttt{raw.eth.transfers.v1} & Ethereum transfer logs & 3,923,585\\
+\texttt{canonical.trades.v1} & Normalized trades & 28,618,179\\
+\texttt{canonical.onchain\_transfers.v1} & Normalized transfers & 5,943,454\\
+\texttt{features.symbol\_1m.v1} & One-minute features & 100,674\\
+\texttt{dlq.normalizer.v1} & Records rejected by the normalizer & 2,372,303\\
+\texttt{dlq.detector.v1} & Records rejected by the detector & 2,654,643\\\bottomrule
+\end{tabularx}\end{table}
+
+\section{Data Cleaning and Normalization}
+Table~\ref{tab:trade} follows one captured Binance message through the adapter. The buyer was the maker in this message, so the aggressor was a seller. The timestamp changes unit from milliseconds to the microseconds that every canonical record uses.
+\begin{table}[htbp]\centering
+\caption{Selected fields of one Binance trade before and after normalization}\label{tab:trade}
+\begin{tabularx}{\linewidth}{@{}lXX@{}}\toprule
+\textbf{Meaning} & \textbf{Source field} & \textbf{Canonical value}\\\midrule
+Symbol & \texttt{s = ETHUSDT} & ETH-USDT\\
+Trade ID & \texttt{t = 4599350108} & \texttt{4599350108}\\
+Trade time & 1797519268418 ms & 1797519268418000 $\mu$s\\
+Price & \texttt{p = "1472.91000000"} & 1472.91 USDT\\
+Base quantity & \texttt{q = "0.00360000"} & 0.0036 ETH\\
+Initiator & \texttt{m = true} & sell\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Late, Duplicate and Rejected Records}\label{sec:dlq}
+A rejected record goes to a dead-letter queue (DLQ) with a reason, the source topic, the offset and the original payload. The two DLQ topics in Table~\ref{tab:topics} look large, so the team sampled 10,000 records at each of 16 evenly spaced offsets in both topics.
+
+Every sampled record in the normalizer DLQ was a late event: a trade whose event time was behind the watermark. All of them were written between 20:15~UTC on 22 December and 18:14~UTC on 23 December, the first 22 hours after deployment, when the job was reading a backlog. The trades were between two minutes and almost two hours behind the watermark. The topic has not grown since. The 2.37 million records are 8\% of all raw trades, but they describe a start-up condition and say little about steady operation.
+
+The detector DLQ shows the same pattern one stage later. Fifteen of the sixteen samples were late events and one was duplicates, which the detector drops by event identifier before it aggregates. Nearly all records again date from 22 and 23 December. Section~\ref{les:ingest} draws the conclusion: a job that starts on a backlog needs a different watermark from a job that follows live data.
+
+\section{Error Handling and Recovery}
+A collector reconnects with backoff after a subscription error and counts sequence gaps for each stream. The archiver commits its Kafka offset only after the object is written. If it fails between those two steps it reads the same records again, and the Silver merge by event identifier absorbs the repeat.

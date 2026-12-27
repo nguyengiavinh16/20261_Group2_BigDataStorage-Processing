@@ -1,0 +1,147 @@
+% !TeX root = ../main.tex
+\chapter{System Requirements and Architecture}\label{ch:architecture}
+
+\section{Functional Requirements}
+An analyst starts with a flagged market minute, opens its case and inspects the surrounding activity. A separate wallet search returns a risk score and, when the edge data permit, a path to a labelled address. An operator must be able to tell a quiet market from a failed collector.
+
+\section{Non-Functional Requirements}
+The team set four initial targets. The live detector should publish a decision within ten seconds of the end of a window at the 95th percentile. On labelled historical events it should detect at least 60\% of pumps, with a median delay of at most three minutes after the announcement and at most five false alerts per day for ten symbols. Chapter~\ref{ch:evaluation} measures each target.
+
+\section{Lambda Architecture}\label{sec:lambda}
+CryptoGuard follows the Lambda architecture \cite{marz}. All data enters once through Kafka and is kept unchanged in a master dataset. A batch layer recomputes complete views from that dataset. A speed layer computes the most recent minutes with low latency. A serving layer merges both for the reader. Figure~\ref{fig:lambda} shows the four layers and Table~\ref{tab:layers} maps them to components. Figure~\ref{fig:system} then shows the complete system.
+
+\begin{figure}[!htbp]\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize,>={Stealth[length=2mm]},
+ box/.style={draw,rounded corners=2pt,align=center,minimum height=9mm,minimum width=25mm,inner sep=3pt,fill=white},
+ layer/.style={draw=black!55,dashed,rounded corners=4pt,inner sep=7pt},
+ tag/.style={font=\footnotesize\bfseries,text=black!75}]
+% sources
+\node[box] (ws) at (1.8,0) {Binance, OKX\\WebSocket trades};
+\node[box] (eth) at (5.4,0) {Ethereum RPC\\transfer logs};
+\node[box] (hist) at (15.4,0) {Binance Vision\\archives};
+% ingestion
+\node[box] (col) at (1.8,-2.1) {Collectors};
+\node[box] (raw) at (5.4,-2.1) {Kafka\\raw topics};
+\node[box] (norm) at (9.0,-2.1) {Normalizer\\(PyFlink)};
+\node[box] (can) at (12.6,-2.1) {Kafka\\canonical topics};
+% speed
+\node[box,minimum width=36mm] (det) at (2.6,-5.0) {Detector (PyFlink)\\60 s event-time windows\\rule and model};
+\node[box,minimum width=36mm] (out) at (2.6,-7.3) {Kafka\\features and alerts};
+\node[box,minimum width=15mm] (redis) at (6.3,-4.6) {Redis};
+% batch
+\node[box] (arch) at (9.6,-4.6) {Archiver};
+\node[box] (bronze) at (13.2,-4.6) {Bronze\\JSONL on MinIO};
+\node[box] (spark) at (9.6,-6.0) {Spark batch and\\Structured Streaming};
+\node[box] (gold) at (13.2,-6.0) {Silver and Gold\\Iceberg tables};
+\node[box] (mlf) at (9.6,-7.4) {MLflow\\model registry};
+\node[box] (air) at (13.2,-7.4) {Airflow\\schedules};
+% serving
+\node[box] (sink) at (1.8,-9.9) {Sink};
+\node[box] (mongo) at (5.6,-9.9) {MongoDB};
+\node[box] (api) at (9.6,-9.9) {FastAPI};
+\node[box] (ui) at (13.2,-9.9) {Web terminal};
+% layers
+\begin{scope}[on background layer]
+\node[layer,fit=(col)(can)] (L1) {};
+\node[layer,fit=(det)(out)] (L2) {};
+\node[layer,fit=(arch)(air)(bronze)] (L3) {};
+\node[layer,fit=(sink)(ui)] (L4) {};
+\end{scope}
+\node[tag,anchor=south east] at (L1.north east) {Ingestion};
+\node[tag,anchor=south west] at (L2.north west) {Speed layer};
+\node[tag,anchor=south east] at (L3.north east) {Batch layer};
+\node[tag,anchor=south east] at (L4.north east) {Serving layer};
+% flows
+\draw[->] (ws) -- (col);
+\draw[->] (eth.south) -- ++(0,-0.5) -| ([xshift=6mm]col.north);
+\draw[->] (col) -- (raw);
+\draw[->] (raw) -- (norm);
+\draw[->] (norm) -- (can);
+\draw[->] (can.south) -- ++(0,-0.8) -| ([xshift=9mm]det.north);
+\draw[->] (can.south) -- ++(0,-0.8) -| (arch.north);
+\draw[->] (hist.south) |- (bronze.east);
+\draw[->] (arch) -- (bronze);
+\draw[->] (bronze) -- (gold);
+\draw[->] (spark) -- (gold);
+\draw[->] (det) -- (out);
+\draw[->] ([xshift=-8mm]out.south) -- ([xshift=-8mm]out.south |- sink.north);
+\draw[->] (sink) -- (mongo);
+\draw[->] (mongo) -- (api);
+\draw[->] (api) -- (ui);
+% the two links from batch to speed
+\draw[->,very thick] (spark.west) -- ++(-0.75,0) |- (redis.east);
+\draw[->,very thick] (redis.west) -- (redis.west -| det.east);
+\node[font=\scriptsize,anchor=south] at (6.3,-4.1) {hourly baselines};
+\draw[->,very thick] (mlf.west) -- ++(-1.5,0) |- ([yshift=-4mm]det.east);
+\node[font=\scriptsize,anchor=east,align=right] at (6.7,-6.45) {champion\\model};
+\end{tikzpicture}}
+\caption{CryptoGuard as a Lambda architecture. Thick arrows are the two links from the batch layer to the speed layer.}\label{fig:lambda}
+\end{figure}
+
+\begin{table}[htbp]\centering
+\caption{Lambda layers and the components that implement them}\label{tab:layers}
+\begin{tabularx}{\linewidth}{@{}lXl@{}}\toprule
+\textbf{Layer} & \textbf{In CryptoGuard} & \textbf{Technology}\\\midrule
+Ingestion & Collectors read exchange WebSocket feeds and Ethereum RPC and write raw topics. The normalizer converts them to canonical topics. & Kafka, PyFlink\\
+Master dataset & The archiver writes every Kafka record, including rejected ones, to hourly compressed files. & MinIO (S3 API)\\
+Batch layer & Spark builds Silver and Gold tables, hourly baselines, labels and wallet risk. Airflow schedules the jobs. MLflow versions the model. & Spark, Iceberg, Airflow\\
+Speed layer & The detector aggregates trades into one-minute event-time windows and applies the rule and the model. & PyFlink\\
+Serving layer & A sink writes alerts and features to MongoDB. Redis holds lookups. FastAPI serves the API and the web terminal. & MongoDB, Redis\\\bottomrule
+\end{tabularx}\end{table}
+
+Two links connect the batch layer to the speed layer. First, Spark computes hourly volume baselines for each symbol and exports them to Redis, where the detector reads them. Second, the retraining workflow registers a model in MLflow, and the detector loads the version marked as champion. The speed layer therefore decides in seconds using references that took the batch layer hours of history to build.
+
+The usual criticism of Lambda is that the same logic must be written twice. The team answers it with one shared feature function. The Flink detector and the Spark jobs both call the same Python function to turn trades into a minute feature, and a test compares their outputs (Section~\ref{sec:correctness}).
+
+\paragraph{Why not Kappa.} A Kappa design would keep only the stream and rebuild history by replaying Kafka \cite{kreps2014}. Kafka on this cluster keeps raw trades for three days and canonical trades for seven, while model training needs labelled events from 2018 to 2021 and the wallet graph needs months of transfers. The project needs a store that outlives the log, so it keeps a batch layer. That batch layer is itself fed continuously: a Spark Structured Streaming job merges canonical trades into Iceberg every minute. The lakehouse is at most a minute behind the stream, which keeps the main benefit of a streaming lakehouse inside a Lambda design.
+
+\section{Complete System}\label{sec:system}
+Figure~\ref{fig:system} shows every component and the topics, tables and stores between them. Each colour is the area of one or two roles.
+\begin{itemize}\setlength{\itemsep}{2pt}
+\item \textbf{Ingestion (blue).} Collectors write raw topics. The normalizer turns them into two canonical topics and sends rejected records to a dead-letter topic.
+\item \textbf{Detection (purple).} The detector validates trades, builds 60-second windows and compares each window with its baseline. V1 is the base rule. V2 adds an adaptive threshold, market signals and the model, and it is the pipeline that runs on the server.
+\item \textbf{Lakehouse and graph (green).} The archiver and Airflow fill Bronze, and Spark builds Silver, Gold and the wallet graph. Redis carries the baselines back to the detector.
+\item \textbf{Training (cyan).} A daily workflow trains the candidates on Gold data and registers the best one in MLflow, from where the detector loads it.
+\item \textbf{Serving (red).} The sink writes to MongoDB, and FastAPI serves the web terminal.
+\item \textbf{Replay (orange).} Historical trades run through the same detector on separate topics and collections, so a test never mixes with live data.
+\item \textbf{Platform (grey).} Kubernetes, the operators and the monitoring stack support all other areas.
+\end{itemize}
+\begin{figure}[p]\centering
+\makebox[\linewidth][c]{\includegraphics[width=1.14\linewidth]{figures/system-architecture.pdf}}
+\caption{Complete CryptoGuard system. Dashed lines and boxes are parts that a configuration switch turns on or off. On the server V2, market signals and model scoring are on, while risky inflows and Trino are off.}\label{fig:system}
+\end{figure}
+
+\section{End-to-End Data Flow}
+\subsection{Speed Path}
+Collectors publish raw events to Kafka. The PyFlink normalizer validates them and emits canonical trades. The detector groups trades by symbol and minute, compares each minute with its baseline, applies the rule and the model, and emits features and alerts. A sink consumes both topics and upserts them into MongoDB.
+\subsection{Batch Path}
+The archiver and the historical loaders fill Bronze. Spark parses Bronze into Silver, merging by event identity, and derives Gold features and baselines. A Structured Streaming job applies the same steps to new trades every minute.
+\subsection{Graph and ML Paths}
+A Spark job builds a directed wallet graph from Ethereum transfers and labels, then propagates risk. A daily workflow trains candidate models on Gold features and labelled events, compares them and registers the best one.
+
+\section{Technology Selection}
+Table~\ref{tab:tech} lists what each technology is used for and what it costs to operate.
+\begin{table}[htbp]\centering
+\caption{Technology choices and their operating cost}\label{tab:tech}
+\begin{tabularx}{\linewidth}{@{}lXX@{}}\toprule
+\textbf{Component} & \textbf{Purpose} & \textbf{Cost to manage}\\\midrule
+Kafka \cite{kafka} & Durable, replayable log between all stages & Offsets and lag per partition\\
+Flink \cite{flink} & Keyed event-time windows with state & Checkpoints and state compatibility\\
+Spark \cite{spark} & Batch tables, streaming merge, graph, training & Executor memory and shuffles\\
+Iceberg on MinIO & Versioned tables on object storage & Small files and snapshot retention\\
+Redis & Fast baseline and identity lookups & Expiry and stale values\\
+MongoDB & Alerts and cases by identity & Idempotent writes and indexes\\
+Kubernetes & One deployment model for all services & Requests, limits and access control\\\bottomrule
+\end{tabularx}\end{table}
+
+\paragraph{Why Flink for the speed layer.} Spark carries the batch layer and also runs a Structured Streaming job, so the team compared it with Flink for detection. Flink was chosen for three reasons. It processes each record as it arrives, while Structured Streaming processes micro-batches \cite{sstream}, so its latency does not depend on a trigger interval. Its keyed state and timers let one operator keep an open case for a symbol and expire it after thirty minutes. Its watermarks are tracked per input partition, which matters when exchanges deliver at different speeds. The cost is a second engine to operate and a Python bridge that needs CPU for both the JVM and the Python workers (Section~\ref{les:perf}). Structured Streaming remains the better fit where a one-minute delay is acceptable and the output is a table, which is how the batch layer uses it.
+
+\section{Data Contracts and Schema Management}
+A topic registry defines each topic, its producer and its key. JSON Schema defines each payload. Every record carries a schema version and UTC timestamps in integer microseconds. Producers validate their output against the schema in tests, so a contract change fails the build before it reaches a consumer.
+
+\section{Delivery Semantics and Data Consistency}
+Both Flink jobs write to Kafka with at-least-once delivery. A record can therefore be delivered twice after a restart. The design makes each consumer idempotent. Trades carry an event identifier and are merged by it. Alerts carry an identifier that the sink uses as the upsert key. Section~\ref{les:eos} explains why the team chose this over transactional exactly-once sinks.
+
+\section{Fault Tolerance and Recovery Strategy}
+Each Flink job checkpoints its state and Kafka offsets to MinIO every 30 seconds and restores from the latest checkpoint after a failure. Kafka retains 72 hours of raw input and 168 hours of canonical input, which bounds how far a job can rewind. Bronze keeps every record, so Silver and Gold can be rebuilt. Live and replay runs use separate topics and checkpoint directories. They share one Redis database for baselines, which Section~\ref{sec:limits} lists as a limitation.

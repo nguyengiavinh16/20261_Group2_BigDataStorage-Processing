@@ -1,0 +1,35 @@
+% !TeX root = ../main.tex
+\lesson{security}{11: Open to Five People, Closed to the Internet}{Security and Governance}
+\lhead{Problem Description}
+\begin{lpoints}
+\lp{Context and background} The server has a public address. Five members need Grafana, Airflow, MLflow, MinIO and the API, each from their own laptop.
+\lp{Challenges encountered} These interfaces can do damage: trigger a workflow, promote a model, delete data. Several of them have weak or no authentication of their own.
+\lp{System impact} Exposed as they are, any of them would let a stranger change what the detector runs or erase the lakehouse.
+\end{lpoints}
+\lhead{Approaches Tried}
+\begin{lpoints}
+\lp{Approach 1: open each interface behind a password} \emph{Trade-off:} the most convenient for users, and five login pages exposed to the world.
+\lp{Approach 2: a private network through a third-party service} \emph{Trade-off:} a clean network boundary, with one more account per person and an external dependency. The team considered it and dropped it.
+\lp{Approach 3: open only SSH} One account per member, with the interfaces reached through SSH tunnels to an allowed list of ports. \emph{Trade-off:} every user must set up a tunnel, and access depends on key hygiene.
+\end{lpoints}
+\lhead{Final Solution}
+\begin{lpoints}
+\lp{Solution} Approach 3, plus least privilege inside the cluster. Table~\ref{tab:security} states what is in place for each topic of the course and what is not.
+\lp{Implementation} The firewall admits SSH only. Service ports are bound to the loopback address. Each member has a Linux account and a Kubernetes client certificate, and role-based access control lets each role write only to its own namespaces. Each service has its own MinIO account. The main branch needs a pull request, one approval and a passing build.
+\lp{Metrics and results} One public port is open where there could have been six. Tightening had a price: the firewall first blocked the pod network and Kafka did not start, and a malformed MinIO policy sent an initialization job into a restart loop.
+\end{lpoints}
+\begin{table}[htbp]\centering
+\caption{Security and governance: in place and missing}\label{tab:security}
+\begin{tabularx}{\linewidth}{@{}lXX@{}}\toprule
+\textbf{Topic} & \textbf{In place} & \textbf{Missing}\\\midrule
+Access control & SSH keys only; service ports on loopback; role-based access per namespace; one MinIO account per service; protected main branch & MLflow has no login of its own and relies on the tunnel\\
+Encryption & SSH for all outside access & No TLS inside the cluster; Kafka listeners are plaintext; no encryption at rest\\
+Audit logging & Kubernetes API audit log for 7 days; rule and model version on each alert; approval tags on the champion model; Iceberg snapshots & No audit of reads in the web interfaces\\
+Compliance & Public market and blockchain data only; secrets in Kubernetes Secrets; pinned image versions & No written retention policy beyond the technical settings\\\bottomrule
+\end{tabularx}\end{table}
+\lhead{Key Takeaways}
+\begin{lpoints}
+\lp{Technical insight} A security change is also a network change. The firewall rule that protected the server broke traffic between pods.
+\lp{Best practice} Give each service the smallest set of rights it needs. The Kafka lecture warns against assuming an open cluster (Lecture 8). Governance also covers decisions: every alert can be traced to the rule or model version that made it.
+\lp{Recommendation} Run the full flow after every tightening. State openly where the cluster is still open inside: plaintext is acceptable here only because the data are public and no service port faces the Internet.
+\end{lpoints}

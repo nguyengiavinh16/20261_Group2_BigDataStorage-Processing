@@ -1,0 +1,78 @@
+% !TeX root = ../main.tex
+\chapter{Speed Layer: Real-Time Detection}\label{ch:detection}
+
+\section{Detection Objectives}
+The detector decides whether the trading within one minute warrants review. Each decision must say which conditions fired, which baseline applied and whether a later decline belongs to an existing case. A case groups related alerts, such as a pump and the dump that follows it.
+
+\section{Structure of the Flink Job}
+The detector is one PyFlink job that consumes canonical trades and emits one-minute features and alerts. Figure~\ref{fig:flinkjob} shows its operators on the running cluster. The job validates timestamps, drops duplicates by event identifier, assigns event time, aggregates each symbol into tumbling windows, compares the minute with a baseline and passes it to the decision step. A feature record is emitted for every minute that has trades, with or without an alert, so an analyst can tell a quiet period from a period without input.
+\shot{.9\linewidth}{shots/flink-detector-job.png}{Operators of the detector job in the Flink web interface}{flinkjob}
+
+The detector keeps one view per exchange and an aggregate view named \texttt{ALL}. A trade contributes to both. The evaluation scores Binance only, so that the two views are not counted as independent evidence.
+
+\section{Event-Time Processing}
+\subsection{Watermarks and Windows}
+The job assigns each trade to the minute in which it occurred. With event time $t$ in microseconds and $D=60\,000\,000$, the window starts at $s=D\lfloor t/D\rfloor$ and covers $[s,s+D)$. The watermark trails the largest event time seen by five seconds, and a window accepts late trades for a further thirty seconds. A partition that stays silent for 180 seconds is marked idle so that it does not hold the watermark back. Table~\ref{tab:params} lists all parameters. Table~\ref{tab:order} applies these rules to the three trades of Figure~\ref{fig:order}.
+\begin{table}[htbp]\centering
+\caption{Event-time assignment of three trades in arrival order}\label{tab:order}
+\begin{tabularx}{\linewidth}{@{}lllX@{}}\toprule
+\textbf{Trade} & \textbf{Event time} & \textbf{Arrival time} & \textbf{Assigned minute}\\\midrule
+A & 12:00:57 & 12:00:58 & 12:00\\
+B & 12:01:00 & 12:01:01 & 12:01\\
+C & 12:00:59 & 12:01:02 & 12:00, because the window is still open\\\bottomrule
+\end{tabularx}\end{table}
+\subsection{Late Events}
+A trade that arrives after its window has expired goes to the detector DLQ with the reason \texttt{LATE\_EVENT}. It does not stop the job, and a counter records it. Section~\ref{sec:dlq} reports how many such records the running system produced and when.
+
+\section{Stateful Feature Engineering}
+\subsection{Minute Features}
+The feature function orders the trades of a window by event time and trade identifier, then computes open, high, low, close, volume and trade count. With base quantity $q_i$ and quote amount $a_i$, the volume-weighted average price and the close-to-open change are
+\[
+ \mathrm{VWAP}=\frac{\sum_i a_i}{\sum_i q_i},
+ \qquad r=100\,\frac{p_{\mathrm{close}}-p_{\mathrm{open}}}{p_{\mathrm{open}}}.
+\]
+The taker-buy share $b$ divides buyer-initiated quantity by total quantity. The same function runs in Spark, which Section~\ref{sec:correctness} verifies.
+\subsection{Volume Baseline}
+The detector compares the minute's USD volume $V$ with a baseline for the same symbol, exchange and hour of day. The batch layer computes the baseline mean $\mu$ and standard deviation $\sigma$ and exports them to Redis. The volume score is
+\[
+ z=\frac{V-\mu}{\max(\sigma,0.05\mu)}.
+\]
+The floor limits sensitivity to a nearly constant history. When Redis has no baseline, the detector falls back to an exponential moving average kept in its own state.
+\subsection{Keyed State and Expiry}
+State is keyed by symbol and exchange. It holds the trade identifiers seen in open windows, the recent minutes, any open case and six hours of minute history for the model. A case closes thirty minutes after its last alert. Flink checkpoints this state together with the Kafka offsets, so a restart resumes with the same open cases.
+
+\section{Decision Logic}
+\subsection{Rule}
+The rule is a conjunction of four interpretable conditions. For a minute with $n$ trades it raises a pump alert when
+\[
+ (n\ge20)\land(z\ge5)\land(r\ge15)\land(b\ge0.75),
+\]
+where $r$ is in percentage points. A later minute with $r\le-10$ raises a dump alert only while a pump case is open for the same symbol and exchange. For example, a minute with 30 trades, $z=6$, $r=16$ and $b=0.80$ passes all four checks, and a fall of 12\% in the next minute adds a dump alert to the same case.
+\subsection{Model}
+The rule is strict and misses pumps that rise less than 15\% in one minute. The deployed detector therefore also scores each Binance minute with a gradient-boosted model, described in Chapter~\ref{ch:serving}. The model reads 18 features: the seven of the current minute and eleven that describe the preceding six hours. It raises an alert when its score exceeds the threshold stored with the model, and then stays silent for that symbol for sixty minutes. Each alert records the rule version or model version that produced it.
+\subsection{Default and Deployed Configuration}
+The code default is the rule alone, so a new installation behaves conservatively. The deployment on the server enables the extended pipeline and the model through environment variables in its manifest. The detector resolves the model by the alias \texttt{champion} in the MLflow registry and checks every five minutes whether the alias has moved. If the registry cannot be reached, it keeps the model it has. If no model can be loaded at all, it runs the rule.
+
+\subsection{Parameters}
+Table~\ref{tab:params} gathers the values used in this chapter. An experiment that overrides one of them records the override with its run.
+\begin{table}[htbp]\centering
+\caption{Detector parameters}\label{tab:params}
+\begin{tabularx}{\linewidth}{@{}Xl@{}}\toprule
+\textbf{Parameter} & \textbf{Value}\\\midrule
+Feature window & 60 s, tumbling, event time\\
+Watermark bound and allowed lateness & 5 s and 30 s\\
+Idle partition timeout & 180 s\\
+Checkpoint interval & 30 s\\
+Base rule: minimum trades and volume score & 20 and 5\\
+Base rule: price increase and taker-buy share & 15\% and 0.75\\
+Dump threshold and case horizon & $-10\%$ and 30 min\\
+Model threshold and cooldown & 0.941 and 60 min\\
+Model look-back & 6 hours\\
+Model alias check interval & 300 s\\\bottomrule
+\end{tabularx}\end{table}
+
+\section{Checkpoints and Recovery}
+The job checkpoints to MinIO every 30 seconds. Figure~\ref{fig:flinkchk} shows the checkpoint statistics of the running job. Since its last start on 26 December it had completed 3,903 checkpoints with one failure, with a median duration of 0.7 seconds and a median state size of 3.9~MB. After a failure the job restores the latest checkpoint and rewinds Kafka to the stored offsets. Section~\ref{sec:ops} reports the two real outages in which this path was exercised.
+\shot{.85\linewidth}{shots/flink-detector-checkpoints.png}{Checkpoint statistics of the detector job in the Flink web interface}{flinkchk}
+
+A restart can resend an alert that had already left the job. To keep the copy from looking like a second alert, the detector stores the identifier of each alert in Redis under a key built from the run, exchange, case, window and rule version, and reuses it on a retry. The sink then overwrites the same document. Section~\ref{les:eos} gives the measurement. A replay run carries a run identifier, so repeated experiments on the same dates stay separate in the store.

@@ -1,0 +1,56 @@
+\usepackage[margin=2.5cm]{geometry}
+% Works with pdfLaTeX (the Overleaf default) as well as XeLaTeX and LuaLaTeX.
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T5,T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+  \input{glyphtounicode}\pdfgentounicode=1
+  % Vietnamese letters need the T5 font encoding.
+  \newcommand{\vn}[1]{{\fontencoding{T5}\selectfont #1}}
+\else
+  \usepackage{fontspec}
+  \renewcommand{\rmdefault}{lmr}
+  \renewcommand{\ttdefault}{lmtt}
+  \newcommand{\vn}[1]{#1}
+\fi
+\usepackage{etoolbox,amsmath,graphicx,booktabs,tabularx,setspace,xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+\usepackage[bookmarksnumbered,colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue!45!black]{hyperref}
+\setstretch{1.5}
+% Table captions precede the rules. Figure captions stay below their images.
+\AtBeginEnvironment{table}{%
+  \setlength{\abovecaptionskip}{0pt}\setlength{\belowcaptionskip}{10pt}%
+  \setstretch{1.13}\renewcommand{\arraystretch}{1.2}}
+% The float resets font size on entry. Apply the small face to its cells only.
+\AtBeginEnvironment{tabularx}{\small}
+\clubpenalty=9000
+\widowpenalty=9000
+\displaywidowpenalty=9000
+\setcounter{tocdepth}{1}
+\raggedbottom
+% Keep a diagram and its discussion on the same page when space permits.
+\renewcommand{\floatpagefraction}{0.74}
+\renewcommand{\topfraction}{0.83}
+\renewcommand{\textfraction}{0.14}
+\setlength{\emergencystretch}{2em}
+\newif\ifdraft
+\definecolor{guide}{HTML}{40596F}
+\newcommand{\prompt}[1]{\ifdraft\par\noindent{\small\color{guide}\itshape #1\par}\fi}
+\newcommand{\frontchapter}[1]{\chapter*{#1}\phantomsection\addcontentsline{toc}{chapter}{#1}}
+\newcommand{\evidence}[3]{\IfFileExists{figures/#1}{%
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth,height=.71\textheight,keepaspectratio]{figures/#1}
+\caption{#2}\label{fig:#3}\end{figure}}{\prompt{Add #2 in \texttt{figures/#1}.}}}
+
+% A screenshot or chart with an explicit width. #1 width, #2 file, #3 caption, #4 label.
+\newcommand{\shot}[4]{\IfFileExists{figures/#2}{%
+\begin{figure}[!htbp]\centering
+\includegraphics[width=#1,height=.5\textheight,keepaspectratio]{figures/#2}
+\caption{#3}\label{fig:#4}\end{figure}}{\prompt{Add #3 in \texttt{figures/#2}.}}}
+% Lessons learned. Each lesson is one section with the four parts and the bullet points of the course template.
+\newcommand{\lesson}[3]{\section{Lesson #2}\label{les:#1}\noindent\emph{Category: #3}\par}
+\newcommand{\lhead}[1]{\subsection*{#1}}
+\newenvironment{lpoints}{\begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}\setlength{\topsep}{2pt}}{\end{itemize}}
+\newcommand{\lp}[1]{\item \textbf{#1.}\enspace}

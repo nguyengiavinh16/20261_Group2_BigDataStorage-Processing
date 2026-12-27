@@ -1,0 +1,27 @@
+% !TeX root = ../main.tex
+\lesson{perf}{7: The Bottleneck Was a CPU Limit, Not the Machine}{Performance Optimization}
+\lhead{Problem Description}
+\begin{lpoints}
+\lp{Context and background} The normalizer is a PyFlink job. Its TaskManager runs a JVM and Python workers and handles trades and Ethereum transfers in one job. It had a limit of half a CPU on a node with 12.
+\lp{Challenges encountered} The job fell behind while the node was only 22\% busy. Node-level CPU looked healthy, so the first suspects were Kafka and the Python code.
+\lp{System impact} Consumer lag swung between 1,000 and 3,000 records. Everything downstream, including the detector and the lakehouse, received trades late.
+\end{lpoints}
+\lhead{Approaches Tried}
+\begin{lpoints}
+\lp{Approach 1: higher parallelism} \emph{Trade-off:} more tasks share the work, but each runs in a container with the same limit and is throttled in the same way.
+\lp{Approach 2: split trades and transfers into two jobs} \emph{Trade-off:} less load per job, and twice as many jobs, checkpoints and dashboards to operate.
+\lp{Approach 3: raise the CPU limit to what the job needs} \emph{Trade-off:} the job reserves more of the node. The container metrics showed this was the cause: the kernel scheduler throttled the container in 80\% of its scheduling periods.
+\end{lpoints}
+\lhead{Final Solution}
+\begin{lpoints}
+\lp{Solution} Approach 3. The limit went from 0.5 to 1.5 CPUs.
+\lp{Implementation} One line in the FlinkDeployment manifest. The other performance topics were handled as follows. \emph{Caching}: the detector reads hourly baselines from Redis and never scans the lakehouse, and the API caches model metadata for 60 seconds. \emph{Query optimization}: tables are pruned by day, and the streaming job recomputes only the minutes that received new trades. \emph{Resource allocation}: every limit in Chapter~\ref{ch:deployment} was set after a measurement.
+\lp{Metrics and results} Throttling fell from 80\% to 2.7\% of periods, and lag fell to about 100 records. The same panel now points at the next bottleneck. Figure~\ref{fig:throttle} shows the detector TaskManager, which had one CPU and was throttled in 17\% of periods over the last 24 hours, with peaks above 80\%.
+\end{lpoints}
+\shot{.8\linewidth}{shots/grafana-cpu-throttling.png}{CPU throttling of the detector TaskManager over two days. The line marks 25\%.}{throttle}
+\lhead{Key Takeaways}
+\begin{lpoints}
+\lp{Technical insight} A container can be starved on an idle machine. Lag is a symptom, and its cause may be a request or a limit. A PyFlink job needs CPU for the JVM and for Python.
+\lp{Best practice} Look at container throttling and not only at node CPU, in the order of the Kubernetes lab on diagnosing a consumer. Measure before choosing between parallelism, splitting and limits.
+\lp{Recommendation} The detector's limit was raised to two CPUs after the outage of 27 December. Measure the window-to-feature delay again, since this is the first candidate for the missing ten seconds of Table~\ref{tab:ops}. The course notes that big data systems are bound by I/O more often than by CPU (Lecture 1). On a small shared node the binding constraint was a number in a manifest.
+\end{lpoints}

@@ -1,0 +1,35 @@
+% !TeX root = ../main.tex
+\lesson{storage}{5: A Commit Every Minute Makes Small Files}{Data Storage}
+\lhead{Problem Description}
+\begin{lpoints}
+\lp{Context and background} The batch layer stores Bronze as hourly gzip-compressed JSON lines and Silver and Gold as Iceberg tables on MinIO. A Structured Streaming job commits to each table every 60 seconds so that the lakehouse stays about a minute behind the stream.
+\lp{Challenges encountered} Sixty-second commits mean up to 1,440 commits per table per day. Each commit adds data files, a manifest and a snapshot. After five days the Silver trade table had 3,350 snapshots and the Gold feature table 3,297.
+\lp{System impact} Every query and every merge must open more files and more metadata. The cost appeared within days: on 25 and 26 December the nightly maintenance job was itself killed for lack of memory while it processed the table that receives a snapshot every minute, so nothing was compacted on those nights.
+\end{lpoints}
+\lhead{Approaches Tried}
+\begin{lpoints}
+\lp{Approach 1: a longer trigger interval} \emph{Trade-off:} fewer files and snapshots, and a staler lakehouse. The batch layer would lose its value as a near-real-time store.
+\lp{Approach 2: coarser partitions} \emph{Trade-off:} fewer files per commit, and no pruning by day, so every daily job would scan more data.
+\lp{Approach 3: keep the 60-second trigger and compact on a schedule} \emph{Trade-off:} a nightly job that needs resources of its own and must be monitored like any other.
+\end{lpoints}
+\lhead{Final Solution}
+\begin{lpoints}
+\lp{Solution} Approach 3, with a format and a tier chosen for each way of reading (Table~\ref{tab:tiers}).
+\lp{Implementation} An Airflow workflow runs at 03:00. For each table it rewrites small data files into larger ones, expires snapshots older than the retention period and removes orphan files. Its driver was raised from 1~GB to 2~GB after the two failures. Bronze keeps the row format in which data arrived. Silver and Gold are columnar tables with hidden partitions by day, so a daily job reads only the days it needs.
+\lp{Metrics and results} The maintenance run of 27 December completed in 15 minutes. The team has not yet timed the same query before and after compaction, so the gain in read time is not quantified.
+\end{lpoints}
+\begin{table}[htbp]\centering
+\caption{Storage tiers by access pattern}\label{tab:tiers}
+\begin{tabularx}{\linewidth}{@{}llX@{}}\toprule
+\textbf{Tier} & \textbf{Store} & \textbf{Content and retention}\\\midrule
+Hot & Redis & Hourly baselines and alert identities, with a time to live\\
+Hot & MongoDB & Alerts, cases and features; features expire through a TTL index\\
+Warm & Kafka & Raw topics 72 hours, canonical topics 168 hours\\
+Cold & Iceberg on MinIO & Bronze, Silver and Gold, full history\\\bottomrule
+\end{tabularx}\end{table}
+\lhead{Key Takeaways}
+\begin{lpoints}
+\lp{Technical insight} Large, splittable, columnar files beat many tiny compressed JSON files (Lecture 3). Row formats suit data in flight, and columnar formats suit analysis. Metadata grows with the number of commits, not with the amount of data.
+\lp{Best practice} Streaming into a lakehouse always comes with maintenance. Compaction and snapshot expiry belong in the schedule from the first day (Lecture 14). Redis is a cache and never the system of record (Lecture 5), so the hot tier can always be rebuilt from the cold tier.
+\lp{Recommendation} Alert when maintenance fails, because its failure is silent until reads slow down. Measure one query before and after compaction to set the retention and file-size targets from data.
+\end{lpoints}

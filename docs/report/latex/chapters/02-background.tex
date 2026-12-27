@@ -1,0 +1,17 @@
+% !TeX root = ../main.tex
+\chapter{Background and Related Work}\label{ch:background}
+
+\section{Pump-and-Dump Patterns}
+A pump combines a fast price rise, unusually high turnover and aggressive buying. The organizers announce a target coin to a private group and sell into the buying that follows, so the price often reverses within minutes. La Morgia et al.\ collected verified pump announcements and showed that such events can be detected from public trades shortly after they begin \cite{labels,doge}. CryptoGuard uses their announcements as historical labels. A detector that waits for a one-minute window to close gives up some speed for a stable, explainable decision.
+
+\section{Blockchain Transaction Graphs}
+Each wallet is a vertex and each transfer is a directed edge from sender to receiver. Direction matters, because receiving funds from a labelled address and paying it imply different exposure. Weber et al.\ classified Bitcoin transactions with graph neural networks \cite{weber}. CryptoGuard takes a simpler and more inspectable route: it propagates exposure from labelled Ethereum addresses along value-weighted edges, so a reviewer can follow the path behind a score.
+
+\section{Event Time and Watermarks}
+Event time records when a trade happened. Processing time records when the system received it. A watermark is the system's estimate of how far event time has progressed, and a window closes when the watermark passes its end \cite{dataflow}. Waiting longer admits more delayed records but delays the result. Figure~\ref{fig:order} follows three trades across a minute boundary. Trade C arrives last although it happened one second before B.
+\evidence{order.pdf}{Event time and arrival order for three illustrative trades}{order}
+
+Grouping by arrival time would put C in the 12:01 minute and change the closing price of 12:00. Grouping by event time puts it in the right minute as long as the window still accepts updates.
+
+\section{Lakehouse and Medallion Layers}
+A lakehouse stores tables as files on object storage and adds transactions, schema evolution and snapshots through a table format such as Apache Iceberg \cite{iceberg}. The medallion pattern separates three levels of trust. Bronze keeps what arrived, Silver holds typed and deduplicated records, and Gold holds the features and scores that applications read. Because Bronze is immutable, Silver and Gold can always be rebuilt from it.

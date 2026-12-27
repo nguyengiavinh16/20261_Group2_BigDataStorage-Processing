@@ -1,0 +1,27 @@
+% !TeX root = ../main.tex
+\lesson{monitor}{8: A Flink Job Stopped and Nobody Knew}{Monitoring and Debugging}
+\lhead{Problem Description}
+\begin{lpoints}
+\lp{Context and background} Prometheus scrapes every component, Grafana shows the dashboards and Loki keeps the logs. Until 25 December the alert rules watched pods, Kafka lag, node memory and Airflow, but not the Flink jobs themselves.
+\lp{Challenges encountered} On 25 December the detector failed at 10:02~UTC. When a Flink job fails, its metrics disappear. They do not drop to zero, so a rule of the form ``running jobs below one'' never fires.
+\lp{System impact} The job stayed down for two hours. Consumer lag reached 818,360 records before a member noticed it on a dashboard.
+\end{lpoints}
+\lhead{Approaches Tried}
+\begin{lpoints}
+\lp{Approach 1: alert on consumer lag only} \emph{Trade-off:} one rule covers many causes, but it fires late, after the lag has been high for ten minutes, and does not say why.
+\lp{Approach 2: alert on the running-jobs metric} \emph{Trade-off:} it is direct, and it misses exactly the case that happened, in which the metric is absent.
+\lp{Approach 3: rules that treat missing data as a failure} Separate rules cover a job that is not running, a job that restarts and a job that runs but processes nothing. \emph{Trade-off:} more rules to maintain, and a risk of noise during planned restarts.
+\end{lpoints}
+\lhead{Final Solution}
+\begin{lpoints}
+\lp{Solution} Approach 3. The team added three Flink rules the same day, for a total of nine (Figure~\ref{fig:alerts}).
+\lp{Implementation} The rules are provisioned from code with the monitoring chart. Root cause analysis used Loki, which keeps the logs of pods that no longer exist. One query over the hour of the failure returned the cause and the reason the job did not come back (Figure~\ref{fig:oomlog}): the direct buffer memory was exhausted, and recovery was suppressed by the restart strategy. The diagnosis followed the order of the Kubernetes lab: pod events, exit code, then requests and limits.
+\lp{Metrics and results} All nine rules evaluate and were in the normal state on \measuredate. One gap remains: no notification channel is configured. On 26 December the job failed again and was down for two and a half hours, with a rule in place that nobody was watching.
+\end{lpoints}
+\shot{.88\linewidth}{shots/grafana-logs-oom.png}{Loki query for the failure of 25 December in Grafana}{oomlog}
+\lhead{Key Takeaways}
+\begin{lpoints}
+\lp{Technical insight} A failed component often stops reporting, so alert on the absence of data as well as on bad values. Lag is the distance between the end of a partition and the committed offset (Lecture 8). It shows that something is wrong, and the logs show what.
+\lp{Best practice} The lakehouse lecture names Kafka lag as the core operational metric (Lecture 14). Keep logs outside the pod, because the pod that failed is the one that disappears.
+\lp{Recommendation} Alert on progress as well as on state. The streaming job of Section~\ref{sec:spark} was reported as running for a day while it processed nothing. An alert without a recipient is a dashboard, so configure a notification channel first. Check dashboard tiles as well: the tile for error log lines counted RocksDB statistics whose names contain the word ``error''.
+\end{lpoints}

@@ -1,0 +1,22 @@
+% !TeX root = ../main.tex
+\frontchapter{Team Members and Contributions}
+{\small\setstretch{1.1}\renewcommand{\arraystretch}{1.25}\noindent
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.3cm}@{}}
+\toprule \textbf{Member and role} & \textbf{Contribution} & \textbf{In this report}\\\midrule
+\vn{Phan Công Anh}\newline 20210078\newline R1: Platform &
+Kubernetes cluster on the server, deployment scripts, secrets and access control. Prometheus, Loki and Grafana with the alert rules. Integration of all parts and the model step in the detector. Design of the web terminal dashboard. &
+Chapters~\ref{ch:architecture} and~\ref{ch:deployment}\newline Section~\ref{sec:terminal}\newline Lessons \ref{les:integration}, \ref{les:perf}, \ref{les:monitor}, \ref{les:scaling}, \ref{les:security}\\\midrule
+\vn{Nguyễn Gia Vinh}\newline 202416766\newline R2: Ingestion &
+Collectors for the exchanges and Ethereum, the PyFlink normalizer, the Kafka topics and schemas, the Bronze archiver and the historical replay producer. Presentation slides. &
+Chapter~\ref{ch:ingestion}\newline Lesson \ref{les:ingest}\\\midrule
+\vn{Nguyễn Bá Đạt}\newline 202400097\newline R3: Detection &
+The PyFlink detector: event-time windows, minute features, pump and dump rules, cases, alert identity and recovery. Replay experiments on labelled events. Writing of the report. &
+Chapter~\ref{ch:detection}\newline Section~\ref{sec:correctness}\newline Lessons \ref{les:eos}, \ref{les:window}, \ref{les:fault}\\\midrule
+\vn{Nguyễn Quốc Thái}\newline 20225456\newline R4: Batch and graph &
+Spark jobs for Silver and Gold, the streaming lakehouse job, hourly baselines, the wallet graph, Airflow workflows and table maintenance. The daily comparison of model candidates. &
+Chapter~\ref{ch:lakehouse}\newline Table~\ref{tab:models}\newline Lessons \ref{les:spark}, \ref{les:storage}, \ref{les:quality}\\\midrule
+\vn{Nguyễn Lê Đức Anh}\newline 20235472\newline R5: ML and serving &
+Model training and the registry gate, the MongoDB sink, the FastAPI service and the evaluation against labelled events. &
+Chapters~\ref{ch:serving} and~\ref{ch:evaluation}\\\bottomrule
+\end{tabularx}\par}
+\medskip\noindent All five members took part in the evaluation and in the lessons learned. The labels R1 to R5 are used in Figure~\ref{fig:system} and in Chapter~\ref{ch:lessons}.

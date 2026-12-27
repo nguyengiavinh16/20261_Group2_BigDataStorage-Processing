@@ -1,0 +1,37 @@
+% !TeX root = ../main.tex
+\chapter{Introduction}\label{ch:introduction}
+
+\section{Background and Motivation}
+A price spike may reflect coordinated buying or just a few trades in a thin market. Figure~\ref{fig:gvt} shows why an analyst needs price and volume together. In this Binance case, the busiest minute came during the reversal \cite{market,labels}.
+\evidence{gvt-event.pdf}{GVT-BTC around the 17:59 UTC announcement \cite{market}}{gvt}
+
+At 17:59 UTC, 526 trades took GVT from 13,430 to 17,120 satoshis. A minute later, the price fell 16.36\% across 1,776 trades. CryptoGuard groups the rise and the reversal in one case so that an analyst can review both phases.
+
+\section{Problem Statement}
+The system answers two questions. Which market minutes deserve review? What transaction history might explain the risk attached to a wallet?
+\subsection{Cryptocurrency Market Manipulation}
+A suspected pump is a minute in which trading activity, price movement and buying pressure jointly cross a threshold. A sharp reversal while the case remains open may indicate a dump. Public trade records do not establish common ownership of the accounts involved, so the output is a review candidate and never a finding.
+\subsection{On-Chain Money Laundering}
+A wallet may receive funds indirectly from a labelled address. The system traces directed transfers and assigns a review score. An exchange pools deposits from many customers, so a transfer into an exchange cannot identify the trader behind a particular order.
+
+\section{Why Big Data?}
+The problem has the five properties the course uses to characterize big data.
+\begin{description}\setlength{\itemsep}{2pt}
+\item[Volume.] From \liveSince{} to \measuredate{} the platform normalized \liveTrades{} trades and \liveOnchain{} Ethereum transfers. The Silver trade table holds \silverTrades{} rows once historical archives are included.
+\item[Velocity.] Trades arrive at about \liveRate{} per second on average for two symbols. A daily batch would report a pump long after its reversal, so the detector must decide within the minute.
+\item[Variety.] Exchange WebSocket feeds, Ethereum logs, historical archives and dated event labels use different identifiers, units and clocks.
+\item[Veracity.] Feeds repeat messages, arrive out of order and omit values. A duplicate trade inflates volume, and a missing conversion rate makes a USD comparison undefined.
+\item[Value.] A flag is useful when a reviewer can trace it back to the trades and thresholds that produced it.
+\end{description}
+
+\section{Project Objectives}
+The project delivers five outputs for an analyst: a market view, an alert list, a case view, a wallet risk lookup and a wallet graph. The first three are pages of a web terminal, and the two wallet outputs are API routes. Three supporting outputs show whether those outputs can be trusted: historical evaluation against labelled events, daily data-quality reports and operational monitoring. Section~\ref{sec:achievement} records what each output achieved.
+
+\section{Project Scope and Constraints}
+The system runs on Kubernetes on one rented server with 12 virtual CPUs and 47~GB of memory. The team uses no managed cloud service. The live watchlist is BTC-USDT and ETH-USDT on Binance and OKX. Historical evaluation uses Binance archives for the labelled events. The report excludes trading recommendations, identification of account owners and legal findings about wallets. Section~\ref{sec:limits} lists the limitations in one place.
+
+\section{Project Contributions}
+The project connects a streaming detector to a versioned lakehouse through one shared feature definition, so that the model is trained on the numbers it later sees in production. It also shows how the pipeline behaves under real failures on a single node, and what each failure taught the team.
+
+\section{Report Organization}
+Chapter~\ref{ch:background} gives the background. Chapter~\ref{ch:architecture} presents the Lambda architecture. Chapters~\ref{ch:ingestion} to~\ref{ch:deployment} follow the data from ingestion through the speed layer, the batch layer, serving and deployment. Chapter~\ref{ch:evaluation} reports results. Chapter~\ref{ch:lessons} gives the lessons learned, and Chapter~\ref{ch:conclusion} concludes.
