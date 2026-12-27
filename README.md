@@ -40,7 +40,7 @@ Course project for *Big Data Storage and Processing* (2026.1), Group 2.
 | Lakehouse | Immutable Bronze archive in object storage, Silver and Gold Apache Iceberg tables, streaming ingestion with Spark Structured Streaming, data-quality gates and table maintenance |
 | On-chain analytics | Wallet transfer graph, label sources (OFAC sanctions list, community darklist, pump dataset), taint-style risk propagation, risk scores exported to Redis and MongoDB |
 | Machine learning | Offline evaluation on real historical pump events, Spark MLlib retraining (GBT + KMeans) with an MLflow registry and a champion/challenger gate |
-| Serving | FastAPI service and a JavaScript dashboard for alerts, cases, market summary, wallet risk, model scores and data quality |
+| Serving | FastAPI service for alerts, cases, market summary, wallet risk, model scores and data quality, and a market terminal for alerts, cases and the pump model |
 | Operations | One Grafana for metrics (Prometheus), logs (Loki) and pipeline status, smoke tests per profile, backup/restore, fault-injection targets |
 
 ## Architecture
@@ -91,7 +91,7 @@ Versions are pinned in [`infra/versions.env`](infra/versions.env).
 | Batch processing | Apache Spark 3.5 via the Spark Operator, Apache Airflow 2.10 |
 | Storage | MinIO (S3-compatible), Apache Iceberg (JDBC catalog on PostgreSQL), MongoDB, Redis |
 | Machine learning | Spark MLlib, scikit-learn, XGBoost, MLflow 3.18 |
-| Serving | FastAPI, vanilla JavaScript + SVG dashboard |
+| Serving | FastAPI, vanilla JavaScript terminal |
 | Observability | Prometheus, Grafana, Loki, Grafana Alloy (kube-prometheus-stack) |
 | Language | Python 3.11 |
 
@@ -175,7 +175,8 @@ see [ADR-0010](docs/decisions/ADR-0010-btc-replay.md).
 
 | Interface | URL | Purpose |
 |---|---|---|
-| Dashboard and API | `http://localhost:30800/ui` | Alerts, cases, market summary, wallet risk, model scores |
+| Terminal | `http://localhost:30800/terminal/` | Live market, alerts, cases, pump insights, model results |
+| API | `http://localhost:30800/docs` | Alerts, cases, market summary, wallet risk, data quality, model |
 | Grafana | `http://localhost:30300` | Metrics, logs and pipeline status (start with *CryptoGuard · Operations*) |
 | Airflow | `http://localhost:30808` | Batch DAGs |
 | MLflow | `http://localhost:30500` | Experiments and model registry |

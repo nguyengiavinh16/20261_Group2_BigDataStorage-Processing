@@ -95,7 +95,7 @@ def main():
     args = parser.parse_args()
     app = create_app(args.data_dir, with_model=not args.no_model)
     print(
-        f"OFFLINE Gold demo: http://localhost:{args.port}/ui/index.html?mode=replay&replay_run_id=r5-attached-gold-v1#/model",
+        f"OFFLINE Gold demo: http://localhost:{args.port}/terminal/  (API: /docs, replay_run_id=r5-attached-gold-v1)",
         flush=True,
     )
     uvicorn.run(app, host="127.0.0.1", port=args.port)

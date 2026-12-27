@@ -49,8 +49,7 @@ app = FastAPI(title="CryptoGuard API", version="0.1.0")
 log = get_logger("cg.api")
 FEED_POLL_SECONDS = 1.0
 FEED_BATCH = 200
-DASHBOARD_DIR = Path(__file__).resolve().parents[2] / "dashboard"
-# serving/terminal/build.py output (the serving image builds it): market terminal with the pump model.
+# serving/terminal/build.py output (the serving image builds it): the web UI.
 TERMINAL_DIR = Path(__file__).resolve().parents[2] / "terminal" / "dist"
 
 
@@ -338,7 +337,7 @@ async def ws_alerts(
 ) -> None:
     """Pushes alerts detected after the client connects (no backlog; use GET /alerts for history).
 
-    Polls Mongo every FEED_POLL_SECONDS. Design: serving/dashboard/DECISIONS.md.
+    Polls Mongo every FEED_POLL_SECONDS.
     """
     try:
         base = {
@@ -384,14 +383,19 @@ async def ws_alerts(
         obs.WS_CLIENTS.dec()
 
 
-# ---------- dashboard (MLS-05) ----------
+# ---------- web pages (MLS-05) ----------
+def home_page(terminal_dir: Path = TERMINAL_DIR) -> str:
+    """Page the site root opens: the terminal, or the API docs when the terminal is not built."""
+    return "/terminal/" if terminal_dir.is_dir() else "/docs"
+
+
 @app.get("/", include_in_schema=False)
+@app.get("/ui", include_in_schema=False)  # the former dashboard lived here: keep old links working
+@app.get("/ui/{_path:path}", include_in_schema=False)
 def root() -> RedirectResponse:
-    return RedirectResponse(url="/ui/index.html")
+    return RedirectResponse(url=home_page())
 
 
-if DASHBOARD_DIR.is_dir():
-    app.mount("/ui", StaticFiles(directory=DASHBOARD_DIR, html=True), name="ui")
 if TERMINAL_DIR.is_dir():
     app.mount("/terminal", StaticFiles(directory=TERMINAL_DIR, html=True), name="terminal")
 
